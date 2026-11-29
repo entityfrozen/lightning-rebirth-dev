@@ -29,7 +29,13 @@ function render(){const home=current.scene==='home';center.classList.toggle('hid
  if(home)return;
  if(current.scene==='settings')return renderSettings();
  if(current.scene==='account')return renderAccount();
- if(current.scene==='web'){const box=empty(current.label,'The new browser engine is not connected yet. Open this address directly in your browser.');box.append(link(current.url,'Open website ↗'));return;}
+ if(current.scene==='web'){
+  const box=empty(current.label,'VanilliaPXY · private test backend');
+  const message=make('p','Checking backend status…');
+  box.append(message,link(current.url,'Open website ↗'));
+  api('/api/browser/status').then(data=>{if(message.isConnected)message.textContent='VanilliaPXY '+data.version+' · '+data.mode;}).catch(e=>{if(message.isConnected)message.textContent=e.message;});
+  return;
+ }
  empty(current.label,`${current.label} is ready for its new implementation. No legacy app code is loaded.`);
 }
 function settingRow(title,description,control){const row=make('div',null,'settings-row');const copy=make('div',null,'settings-row-text');copy.append(make('div',title,'settings-row-title'),make('div',description,'settings-row-subtext'));const wrap=make('div',null,'settings-row-control');wrap.append(control);row.append(copy,wrap);return row;}

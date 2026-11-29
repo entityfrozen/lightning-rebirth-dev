@@ -36,6 +36,18 @@ async function api(req,res,url){
  const u=account(req),p=url.pathname,m=req.method;
  if(m==='GET'&&p==='/api/me')return reply(res,200,{user:publicUser(u)});
  if(m==='GET'&&p==='/api/health')return reply(res,200,{ok:true});
+ if(m==='GET'&&p==='/api/browser/status'){
+  if(!u)return fail(res,401,'Sign in required');
+  if(limited(req,'browser-status:'+u.id,15))return fail(res,429,'Try again later');
+  try{
+   const base='http://chroma-vanillia.railway.internal:8080';
+   const health=await fetch(base+'/health',{redirect:'error',signal:AbortSignal.timeout(5000)});
+   if(!health.ok)throw Error('Backend unavailable');
+   const info=await health.json();
+   if(info.status!=='ok'||info.version!=='0.4.0')throw Error('Unexpected backend version');
+   return reply(res,200,{ready:true,version:info.version,mode:'restricted test'});
+  }catch{return reply(res,503,{error:'VanilliaPXY is not ready yet.'});}
+ }
  if(m==='GET'&&p==='/api/admin/accounts'){
   if(!u||u.role!=='admin')return fail(res,403,'Not authorized');
   return reply(res,200,{accounts:db.users.map(accountRecord),roles});
