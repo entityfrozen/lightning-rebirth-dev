@@ -39,7 +39,7 @@ test('end-to-end account, chat, and community drop API', {timeout:90000}, async 
     const html=await homepage.text();
     const decodedTitle=html.match(/<title>([^<]+)<\/title>/)?.[1]
       .replace(/&#(\d+);/g,(_,number)=>String.fromCodePoint(Number(number)));
-    assert.equal(decodedTitle,'Asterfield Academy | Student Hub');
+    assert.equal(decodedTitle,'Viper · Workspace');
     assert.doesNotMatch(html,/Brightpath \| Learning Workspace/,'Production View Source should not include raw title copy');
     assert.match(html,/\/boba\/dist\/assets\/launch-/);
     for(const privateAsset of [
@@ -57,11 +57,11 @@ test('end-to-end account, chat, and community drop API', {timeout:90000}, async 
     assert.equal(loginPage.status,200);
     assert.match(await loginPage.text(),/\/boba\/dist\/assets\/auth-/);
     assert.doesNotMatch(html,/\/bundle\/main\.js/);
-    assert.match(html,/study-portal\.svg/);
+    assert.match(html,/celestial-star\.svg/);
     assert.doesNotMatch(html,/lightning-chan|mascotSprite|lightning-mark/);
     const appAsset=await fetch(url+'/bundle/main.js');
     assert.equal(appAsset.status,200);
-    assert.match(await appAsset.text(),/Celestial/);
+    assert.match(await appAsset.text(),/Celestial/); // Legacy React bundle retains its compatibility branding.
     const cssAsset=await fetch(url+'/bundle/style.css');
     assert.equal(cssAsset.status,200);
     assert.equal(cssAsset.headers.get('cross-origin-opener-policy'),'same-origin');
@@ -80,11 +80,11 @@ test('end-to-end account, chat, and community drop API', {timeout:90000}, async 
     assert.equal(guestAiStatus.response.status,401);
     const guestAiMessage=await call('/api/ai','POST',{messages:[{role:'user',content:'Hello'}]});
     assert.equal(guestAiMessage.response.status,401);
-    // The restored Brightpath star is a first-class asset, not the
+    // The Viper mark is a first-class asset, not the
     // old green book icon used by the previous rebrand.
-    const starAsset=await fetch(url+'/assets/brightpath-star.svg');
+    const starAsset=await fetch(url+'/assets/celestial-star.svg');
     assert.equal(starAsset.status,200);
-    assert.match(await starAsset.text(),/Brightpath star/);
+    assert.match(await starAsset.text(),/Viper mark/);
     const tabIcon=await fetch(url+'/assets/brightpath-icon.svg');
     assert.equal(tabIcon.status,200);
     assert.match(await tabIcon.text(),/<svg/);
