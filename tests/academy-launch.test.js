@@ -5,11 +5,11 @@ import {opaqueDomClasses} from '../scripts/opaque-dom.mjs';
 
 const read = file => readFileSync(new URL(file,import.meta.url),'utf8');
 
-test('the Viper startup screen is the initial source document, not the workspace',()=>{
+test('the Chroma startup screen is the initial source document, not the workspace',()=>{
   const html=read('../public/boba/index.template.html');
   assert.match(html,/<html lang="en" class="academy-loading"/);
   assert.match(html,/<main id="academyLanding"/);
-  assert.match(html,/Viper · Workspace/);
+  assert.match(html,/Chroma · Workspace/);
   assert.match(html,/<div id="root" aria-busy="true"><\/div>/);
   assert.doesNotMatch(html,/<select|wproxy|scramjet|ultraviolet|proxy/i);
 });
