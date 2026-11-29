@@ -33,8 +33,8 @@ export function applyPrefs(){
  root.dataset.fx=localStorage.getItem('boba.fx')||'full';
  const storedAccent=localStorage.getItem('boba.accent');
  const accent=storedAccent!==null?ACCENTS[Number(storedAccent)]:null;
- root.style.setProperty('--acc',v==='touhou'?'#bd2444':accent?.[0]||(v==='viper'?'#9eac79':'#8b9b86'));
- root.style.setProperty('--acc-ink',v==='touhou'?'#fff':accent?.[1]||(v==='viper'?'#181b13':'#fff'));
+ root.style.setProperty('--acc',v==='touhou'?'#bd2444':accent?.[0]||(v==='viper'?'#9ad9a9':'#8b9b86'));
+ root.style.setProperty('--acc-ink',v==='touhou'?'#fff':accent?.[1]||(v==='viper'?'#0c2117':'#fff'));
 }
 
 export function segThumb(seg){const b=seg.querySelector('button.on');if(b){seg.querySelector('.th').style.width=b.offsetWidth+'px';seg.querySelector('.th').style.transform='translateX('+(b.offsetLeft-3)+'px)'}}
