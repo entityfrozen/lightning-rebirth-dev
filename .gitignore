@@ -1,8 +1,4 @@
-data/store.json
-data/*.tmp
+data/
 node_modules/
-.DS_Store
-
-public/bundle/
 .env
-public/boba/dist/
+*.tmp
