@@ -38,7 +38,7 @@ export function mountHome(root,user,navigate,openBrowser){
           ${links.map(([id,name,icon])=>`<button type="button" data-go="${viewMarker(id)}"><span class="cel-simple-link-icon viper-link-icon">${ico(icon)}</span><span>${name}</span></button>`).join('')}
         </nav>
       </div>
-      <footer class="viper-home-footer"><span>Workspace</span><span>Jade</span></footer>
+      <footer class="viper-home-footer"><span>Viper</span><span>Ctrl + L · Address bar</span></footer>
     </main>`;
   mountViperShader(root.querySelector(".viper-home"));
   const updateGreeting=()=>{const label=root.querySelector('[data-greeting]');if(label)label.textContent=hello();};
