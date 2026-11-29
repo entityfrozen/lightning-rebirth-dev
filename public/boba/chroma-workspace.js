@@ -48,7 +48,7 @@ export function mountChroma(root,browser,user,navigate,items){
  </header>
  <section class="center-content" aria-label="Home"><h1 class="chroma-title">chroma</h1>
   <form class="search" data-form="home">${icon('search')}<input aria-label="Search" autocomplete="off" placeholder="Search anything..."></form>
-  <div class="quick-links">${[['browser','Browser','web'],['ai','AI','ai'],['chat','Chat','chat'],['settings','Settings','settings']].map(([key,name,i])=>`<button type="button" class="quick-link" data-app="${key}">${icon(i)}${name}</button>`).join('')}</div>
+  <div class="quick-links">${[['games','Games','games'],['music','Music','music'],['movies','Movies','movies'],['ai','AI','ai'],['chat','Chat','chat']].map(([key,name,i])=>`<button type="button" class="quick-link" data-app="${key}">${icon(i)}${name}</button>`).join('')}</div>
  </section><div class="home-status">chroma</div>`;
  root.append(shell);
  mountBackdrop(shell.querySelector('.chroma-bg'));
