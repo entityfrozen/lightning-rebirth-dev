@@ -9,6 +9,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
+import {decodeURL,rewriteHTML} from '../browser-gateway.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const temp=await mkdtemp(path.join(tmpdir(),'celestial-native-test-'));
@@ -64,6 +65,22 @@ try{
       await route.continue();return;
     }
     try{
+      // A deterministic authorized fixture exercises the actual rewritten
+      // document and production client runtime without relying on third-party markup.
+      if(url.pathname.startsWith('/browse/u/')){
+        const destination=decodeURL(url.pathname.slice('/browse/u/'.length));
+        if(destination.origin==='https://example.com'&&destination.pathname.startsWith('/viper-fixture/')){
+          const key=url.searchParams.get('key');
+          const next=destination.pathname.endsWith('/next');
+          const markup=next?'<title>Fixture next</title><h1>Second page</h1>':
+            '<title>Fixture start</title><h1>First page</h1><a href="./next">Next page</a>';
+          await route.fulfill({status:200,contentType:'text/html; charset=utf-8',
+            headers:{'content-security-policy':'sandbox allow-scripts allow-forms allow-popups allow-downloads',
+              'cross-origin-embedder-policy':'credentialless','cross-origin-resource-policy':'cross-origin'},
+            body:rewriteHTML(markup,destination.href,key)});
+          return;
+        }
+      }
       const response=await page.request.fetch(request);
       await route.fulfill({response});
     }catch(error){await route.abort('failed')}
@@ -108,6 +125,22 @@ try{
   assert.equal(await outer.locator('.native-browser-error').count(),0,
     'A successful page should not show the error panel');
   await page.screenshot({path:path.join(shots,'native-browser-example.png')});
+
+  // The browser must follow an in-frame link, update its real address,
+  // and return to the first document through its toolbar history.
+  const omni=outer.locator('[data-omni]');
+  await omni.fill('https://example.com/viper-fixture/start');
+  await omni.press('Enter');
+  await outer.frameLocator('iframe[title="Page"]').getByRole('heading',{name:'First page'}).waitFor({timeout:15000});
+  const firstSrc=new URL(await frame.getAttribute('src'),origin);
+  await outer.frameLocator('iframe[title="Page"]').getByRole('link',{name:'Next page'}).click();
+  await outer.frameLocator('iframe[title="Page"]').getByRole('heading',{name:'Second page'}).waitFor({timeout:15000});
+  await page.waitForFunction(()=>document.querySelector('[data-view="s1"] [data-omni]').value==='https://example.com/viper-fixture/next');
+  await outer.locator('[data-wb="back"]').click();
+  await outer.frameLocator('iframe[title="Page"]').getByRole('heading',{name:'First page'}).waitFor({timeout:15000});
+  const backSrc=new URL(await frame.getAttribute('src'),origin);
+  assert.notEqual(firstSrc.searchParams.get('key'),backSrc.searchParams.get('key'),'Each toolbar navigation gets a fresh grant');
+  assert.equal(await omni.inputValue(),'https://example.com/viper-fixture/start');
 
   await page.locator('#dock [data-section="s5"]').click();
   const check=page.locator('[data-browser-test]');
