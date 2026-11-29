@@ -5,7 +5,7 @@ import {chromaThemes,resolveChromaTheme} from '../public/boba/chroma-themes.js';
 test('Chroma exposes exactly three theme choices and migrates old palettes',()=>{
  assert.deepEqual(chromaThemes.map(([id])=>id),['dark','glassmorphic','frosted-glass']);
  for(const [id] of chromaThemes)assert.equal(resolveChromaTheme(id),id);
- for(const old of ['viper','boba','touhou',null,'invalid'])assert.equal(resolveChromaTheme(old),'glassmorphic');
+ for(const old of ['viper','boba','touhou',null,'invalid'])assert.equal(resolveChromaTheme(old),'dark');
 });
 test('Every Chroma theme has its own shared surface rules',()=>{
  const css=readFileSync(new URL('../public/boba/chroma-scenes.css',import.meta.url),'utf8');
