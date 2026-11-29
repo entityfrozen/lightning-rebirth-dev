@@ -15,3 +15,8 @@ body{color:#fff;font-family:Inter,Roboto,system-ui,sans-serif}
 .browser-message{max-width:440px;padding:28px;text-align:left;color:#eee}.browser-message h2{font-size:21px;letter-spacing:-.035em;margin:0 0 10px}.browser-message p{font-size:14px;line-height:1.55;color:#a4a4a4;margin:0 0 20px}
 .browser-message .browser-external,.browser-demo{display:inline-block;margin:4px 12px 4px 0;padding:8px 12px;border:1px solid #fff2;border-radius:7px;background:#fff1;color:#eee;font-size:12px;cursor:pointer}
 @media(max-width:600px){.browser-state{display:none}.browser-toolbar{padding:0 9px}}
+
+.browser-body.browser-live{display:flex;flex-direction:column;align-items:stretch;justify-content:stretch}
+.browser-live .browser-frame{flex:1;min-height:0;width:100%;height:100%;background:#fff}
+.browser-notice{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;padding:9px 14px;background:#171717;border-top:1px solid #ffffff12;color:#a4a4a4;font-size:11px;line-height:1.45}
+.browser-notice .browser-external{white-space:nowrap;color:#e6e6e6}

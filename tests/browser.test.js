@@ -26,3 +26,20 @@ test('browser history is tab-local and truncates forward entries',()=>{
  pushNavigation(a,'c');assert.equal(moveNavigation(a,1),null);
  assert.deepEqual(a.entries,['a','c']);assert.deepEqual(b.entries,['z']);
 });
+
+import {resolveView} from '../public/browser.js';
+test('ordinary HTTPS websites use a direct frame, never a proxy endpoint',()=>{
+ assert.deepEqual(resolveView('https://www.example.org/docs'),{mode:'frame',url:'https://www.example.org/docs',src:'https://www.example.org/docs'});
+ assert.equal(resolveView('https://example.com/').mode,'preview');
+ assert.equal(resolveView('https://www.google.com/search?q=youtube').mode,'external');
+});
+test('YouTube watch URLs map only to official video embeds',()=>{
+ assert.equal(resolveView('https://www.youtube.com/watch?v=dQw4w9WgXcQ').src,'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+ assert.equal(resolveView('https://youtu.be/dQw4w9WgXcQ').mode,'video');
+ assert.equal(resolveView('https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ').mode,'frame');
+ assert.equal(resolveView('https://www.youtube.com/watch?v=bad').mode,'external');
+});
+test('insecure, credentialed, private and app URLs never enter embedded view',()=>{
+ for(const input of ['http://example.org/','https://127.0.0.1/','https://[::1]/','https://db.railway.internal/','https://example.org:8080/','https://chroma.example.org/'])assert.equal(resolveView(input,'https://chroma.example.org').mode,'external');
+ for(const input of ['javascript:alert(1)','https://user:pass@example.org/'])assert.equal(resolveView(input).mode,'invalid');
+});
