@@ -1,12 +1,12 @@
-// The HTML entry remains a minimal Viper shell. Build the accessible
+// The HTML entry remains a minimal Chroma shell. Build the accessible
 // account form from the production bundle, then attach its event handlers.
 export function mountAuthShell(){
  const root=document.getElementById('root');
- if(!root)throw Error('Viper account container is missing');
+ if(!root)throw Error('Chroma account container is missing');
  root.innerHTML=`<div class="atmo" aria-hidden="true"><div class="amb"></div><div class="wash"></div><div class="veil"></div><div class="grain"></div></div>
 <main class="acct auth-page">
-<section class="auth gl g2 r" aria-label="Viper account">
-<header class="viper-auth-brand"><img class="auth-logo" src="/assets/viper-snake.svg" alt=""><strong>Viper</strong></header>
+<section class="auth gl g2 r" aria-label="Chroma account">
+<header class="viper-auth-brand"><img class="auth-logo" src="/assets/chroma/mark.svg" alt=""><strong>Chroma</strong></header>
 <div class="seg" data-amode role="group" aria-label="Account action"><span class="th"></span><button type="button" class="on" data-v="in" aria-pressed="true">Sign in</button><button type="button" data-v="up" aria-pressed="false">Create account</button></div>
 <h2 class="ah" data-atitle hidden></h2>
 <form data-aform>
