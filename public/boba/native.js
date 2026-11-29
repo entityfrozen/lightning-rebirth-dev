@@ -12,7 +12,7 @@ import {settings} from './settings.js';
 import {mountAdmin} from './admin.js';
 import {N} from './icons.js';
 mountShell();
-applyPrefs();
+// Apply account preferences only after hydration; avoid migrating another account's cache.
 mountReimuEffects();
 async function start(){
  const data=await api('/api/me');

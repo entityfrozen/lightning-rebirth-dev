@@ -2,7 +2,7 @@
 // The browser keeps a local cache for responsiveness; the server is the
 // durable source after the first successful account sync.
 const keys=[
- 'celestial.boba.theme','boba.accent','boba.fx','boba.dock.ai',
+ 'viper.appearance.version','celestial.boba.theme','boba.accent','boba.fx','boba.dock.ai','boba.preventClose',
  'boba.tab.preset','boba.tab.title','boba.tab.icon',
  'celestial.ai.effort','celestial.ai.web','boba.notes','boba.native.links',
  'celestial.game.2048.best'
