@@ -2,9 +2,9 @@ import {openAboutBlank} from './about-blank.js';
 import {installBrowserHealth} from './browser-health.js';
 import {$,$$,ico,lic,THEMES,ACCENTS,applyPrefs,segThumb,api} from './common.js';
 const identityPresets={
- celestial:['Viper | Your space','/assets/celestial-star.svg'],
- workspace:['Workspace','/assets/celestial-star.svg'],
- notes:['My Notes','/assets/celestial-star.svg'],
+ celestial:['Viper','/assets/viper-snake.svg'],
+ workspace:['Workspace','/assets/viper-snake.svg'],
+ notes:['My Notes','/assets/viper-snake.svg'],
  dcss:['DCSS Portal','https://www.google.com/s2/favicons?domain=portal.dcssga.org&sz=64'],
  classroom:['Google Classroom','https://ssl.gstatic.com/classroom/favicon.ico'],
  docs:['Google Docs','https://www.google.com/s2/favicons?domain=docs.google.com&sz=64'],
@@ -12,9 +12,9 @@ const identityPresets={
  clever:['Clever | Portal','https://clever.com/favicon.ico'],
  canvas:['Dashboard','https://canvas.instructure.com/favicon.ico'],
  wikipedia:['Wikipedia','https://www.wikipedia.org/static/favicon/wikipedia.ico'],
- custom:['','/assets/celestial-star.svg']
+ custom:['','/assets/viper-snake.svg']
 };
-const fallbackIcon='/assets/celestial-star.svg';
+const fallbackIcon='/assets/viper-snake.svg';
 const validIcon=value=>{try{const url=new URL(value,location.origin);return url.protocol==='https:'||url.origin===location.origin?url.href:fallbackIcon}catch{return fallbackIcon}};
 const tabIdentity=()=>{const stored=localStorage.getItem('boba.tab.preset')||'celestial';const preset=stored==='brightpath'?'celestial':stored;const item=identityPresets[preset]||identityPresets.celestial;const title=preset==='custom'?localStorage.getItem('boba.tab.title'):item[0];const customIcon=localStorage.getItem('boba.tab.icon');return {preset,title:String(title||'Viper').slice(0,70),icon:validIcon(preset==='custom'?customIcon:item[1])}};
 

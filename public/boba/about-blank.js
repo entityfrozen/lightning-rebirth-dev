@@ -16,7 +16,7 @@ export function openAboutBlank(target,appearance={}){
   doc.body.style.cssText='width:100%;height:100%;margin:0;overflow:hidden;background:#111621';
   // about:blank has no stable URL base; use an absolute favicon reference.
   const favicon=doc.createElement('link');favicon.rel='icon';favicon.type='image/svg+xml';
-  const defaultIcon=new URL('/assets/celestial-star.svg',location.origin).href;
+  const defaultIcon=new URL('/assets/viper-snake.svg',location.origin).href;
   try{
    const supplied=new URL(appearance.icon||defaultIcon,location.origin);
    favicon.href=supplied.protocol==='https:'||supplied.origin===location.origin?supplied.href:defaultIcon;

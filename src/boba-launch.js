@@ -37,7 +37,7 @@ async function begin() {
     app.removeAttribute('aria-busy');
     document.title = 'Viper';
     const favicon = document.querySelector('link[rel="icon"]');
-    if (favicon) favicon.href = '/assets/celestial-star.svg';
+    if (favicon) favicon.href = '/assets/viper-snake.svg';
     document.documentElement.classList.add('academy-finished');
     campus.setAttribute('aria-hidden', 'true');
     setTimeout(() => {

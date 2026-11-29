@@ -77,6 +77,22 @@ try{
  await page.locator('form button[type="submit"]').click();
  await page.locator('#dock [data-section="s0"]').waitFor({timeout:25000});
  assert.match(await page.title(),/Viper/,'The signed-in workspace should use Viper branding');
+ // Simulate a returning account whose saved server-side preferences predate Viper.
+ const legacy=await page.request.post(origin+'/api/account/workspace',{data:{values:{'celestial.boba.theme':'boba','boba.accent':'0','boba.fx':'lite','boba.notes':'keep this note'}}});
+ assert.equal(legacy.status(),200);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#academyLanding').waitFor({state:'detached',timeout:25000});
+ await page.locator('#dock [data-section="s0"]').waitFor({timeout:25000});
+ assert.equal(await page.locator('html').getAttribute('data-palette'),'viper');
+ assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()),'#9eac79');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('boba.notes')),'keep this note');
+ assert.equal(await page.locator('[data-view="s0"] header').getByText('Viper',{exact:true}).count(),1);
+ assert.equal(await page.locator('[data-view="s0"] header img').getAttribute('src'),'/assets/viper-snake.svg');
+ assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('[data-view="s0"] header img').parentElement).fontStyle),'italic');
+ await page.waitForTimeout(1200);
+ const saved=await (await page.request.get(origin+'/api/account/workspace')).json();
+ assert.equal(saved.workspace.values['celestial.boba.theme'],'viper');
+ assert.equal(saved.workspace.values['boba.notes'],'keep this note');
  assert.equal(await page.locator('#dock .dk').count(),7);
  assert.equal(await page.locator('#dock [data-section="s2"]').count(),0);
  const home=page.locator('[data-view="s0"].on');
