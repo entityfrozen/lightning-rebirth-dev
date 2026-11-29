@@ -1,4 +1,5 @@
 import './chroma.css';
+import './chroma-scenes.css';
 import {esc,ico} from './common.js';
 import {mountBackdrop} from './chroma-background.js';
 import {paths,brands} from './chroma-icons.js';
