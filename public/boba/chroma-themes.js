@@ -5,5 +5,5 @@ export const chromaThemes=[
  ['frosted-glass','Frosted Glass','Soft, diffuse glass with a heavier blur.']
 ];
 export function resolveChromaTheme(value){
- return chromaThemes.some(([id])=>id===value)?value:'glassmorphic';
+ return chromaThemes.some(([id])=>id===value)?value:'dark';
 }
