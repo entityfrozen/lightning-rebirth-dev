@@ -93,6 +93,8 @@ test('rewriter honors HTML base for relative assets',()=>{
   const result=rewriteHTML('<html><head><base href="/assets/"></head><body><img src="pic.png"></body></html>','https://example.com/page','key');
   assert.ok(result.includes('/browse/u/'+Buffer.from('https://example.com/assets/pic.png').toString('base64url')));
   assert.match(result,/<base>/);
+  assert.ok(result.includes('base='+Buffer.from('https://example.com/assets/').toString('base64url')));
+  assert.ok(result.includes('document='+Buffer.from('https://example.com/page').toString('base64url')));
 });
 test('gateway runtime carries document context and uses an absolute gateway origin',async()=>{
   const {clientRuntime}=await import('../browser-runtime.js');
@@ -100,4 +102,10 @@ test('gateway runtime carries document context and uses an absolute gateway orig
   assert.doesNotThrow(()=>new Function(script));
   assert.ok(script.includes('https://example.com/page'));
   assert.match(script,/credentials:\s*['"]omit['"]/);
+});
+
+test('gateway preserves anchors as client-side fragments',()=>{
+ const value=gatewayURL('/index#section','https://example.com','key');
+ assert.ok(value.endsWith('?key=key#section'));
+ assert.equal(decodeURL(value.split('/').at(-1).split('?')[0]).href,'https://example.com/index');
 });

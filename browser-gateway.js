@@ -106,7 +106,8 @@ export function rewriteHTML(html,base,key){
   walk(doc,resourceBase,key);
   if(head){
     const script='<script src="/browse/client.js?key='+encodeURIComponent(key)+
-      '&base='+encodeURIComponent(Buffer.from(base).toString('base64url'))+'"></script>';
+      '&base='+encodeURIComponent(Buffer.from(resourceBase).toString('base64url'))+
+      '&document='+encodeURIComponent(Buffer.from(base).toString('base64url'))+'"></script>';
     const nodes=parseFragment(script).childNodes;
     head.childNodes.unshift(...nodes);
     for(const node of nodes)node.parentNode=head;

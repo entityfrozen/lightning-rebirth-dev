@@ -49,6 +49,7 @@ export function decodeURL(token){
   return targetURL(text);
 }
 export function gatewayURL(input,base,key){
+  const fragment=new URL(input,base).hash;
   const url=targetURL(input,base);
-  return PREFIX+Buffer.from(url.href).toString('base64url')+'?key='+encodeURIComponent(key);
+  return PREFIX+Buffer.from(url.href).toString('base64url')+'?key='+encodeURIComponent(key)+fragment;
 }

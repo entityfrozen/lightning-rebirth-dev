@@ -27,7 +27,8 @@ export async function readLimited(stream,limit){
   }
   return Buffer.concat(parts);
 }
-export async function upstream(url,req,body,depth=0){
+export async function upstream(url,req,body,depth=0,deadline=Date.now()+22000){
+  if(Date.now()>=deadline)throw Error('Remote navigation timed out');
   if(depth>6)throw Error('Too many redirects');
   const headers={'accept-encoding':'identity'};
   for(const name of passHeaders){
@@ -40,8 +41,8 @@ export async function upstream(url,req,body,depth=0){
       method:req.method,headers,lookup:guardedLookup,timeout:14000,
       agent:false,maxHeaderSize:24576
     },resolve);
-    const deadline=setTimeout(()=>remote.destroy(Error('Remote request exceeded its deadline')),20000);
-    remote.once('close',()=>clearTimeout(deadline));
+    const timer=setTimeout(()=>remote.destroy(Error('Remote request exceeded its deadline')),Math.max(1,deadline-Date.now()));
+    remote.once('close',()=>clearTimeout(timer));
     remote.on('error',reject);
     remote.on('timeout',()=>remote.destroy(Error('Remote connection timed out')));
     if(body?.length)remote.end(body);
@@ -52,9 +53,9 @@ export async function upstream(url,req,body,depth=0){
     response.resume();
     const next=targetURL(response.headers.location,url);
     if([301,302,303].includes(code)&&req.method==='POST'){
-      return upstream(next,{method:'GET',headers:req.headers},null,depth+1);
+      return upstream(next,{method:'GET',headers:req.headers},null,depth+1,deadline);
     }
-    return upstream(next,req,body,depth+1);
+    return upstream(next,req,body,depth+1,deadline);
   }
   const type=String(response.headers['content-type']||'application/octet-stream');
   const length=Number(response.headers['content-length']);
@@ -62,7 +63,8 @@ export async function upstream(url,req,body,depth=0){
   const data=await readLimited(response,MAX_ASSET);
   const encoding=String(response.headers['content-encoding']||'identity');
   let decoded=data;
-  if(encoding==='gzip')decoded=gunzipSync(data,{maxOutputLength:MAX_ASSET});
+  if(req.method==='HEAD')decoded=Buffer.alloc(0);
+  else if(encoding==='gzip')decoded=gunzipSync(data,{maxOutputLength:MAX_ASSET});
   else if(encoding==='deflate')decoded=inflateSync(data,{maxOutputLength:MAX_ASSET});
   else if(encoding==='br')decoded=brotliDecompressSync(data,{maxOutputLength:MAX_ASSET});
   if(decoded.length>MAX_ASSET)throw Error('Remote response too large');
