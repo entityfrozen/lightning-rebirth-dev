@@ -1,0 +1,133 @@
+/* Viper / Jade. The shader is scenery, not an interface dependency. */
+:root[data-palette="viper"] {
+  --base:#080f10; --bg:#080f10; --ink:#e6eee9; --ink-2:#b0c2ba; --ink-3:#81978e;
+  --ink-4:#24352f; --g1:#0d1818; --g2:#142421; --g3:#21362e;
+  --hair:#23382f; --hair-2:#3a5547; --rim-a:#3a5547; --rim-b:#23382f;
+  --tile:#142421; --tile-hi:none; --sh:none; --sh-lg:0 24px 64px #0005;
+  --blur:none; color-scheme:dark;
+}
+.viper-shader {
+  position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
+  display:none; opacity:0; z-index:0;
+}
+:root[data-palette="viper"] .viper-shader.viper-shader-ready {display:block;opacity:1}
+:root[data-palette="viper"] .viper-home,
+:root[data-palette="viper"] .atmo {
+  background:radial-gradient(ellipse at 83% 45%,#183c32 0%,#102521 24%,#080f10 72%);
+}
+:root[data-palette="viper"] .viper-home {
+  overflow:hidden; isolation:isolate; padding:clamp(24px,4vw,64px);
+  height:100%; min-height:100%; position:relative;
+}
+:root[data-palette="viper"] .view:has(.viper-home) {padding:0}
+:root[data-palette="viper"] .viper-home > :not(canvas) {position:relative;z-index:1}
+:root[data-palette="viper"] .viper-top {
+  border:0; padding:0; gap:16px; align-items:center;
+}
+:root[data-palette="viper"] .viper-wordmark {
+  font-size:17px; font-style:italic; font-weight:650; letter-spacing:-.06em;
+}
+:root[data-palette="viper"] .viper-wordmark img {width:29px;height:29px}
+:root[data-palette="viper"] .viper-date {
+  font:500 11px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;
+  letter-spacing:.04em;color:var(--ink-2);
+}
+.viper-display {display:none}
+:root[data-palette="viper"] .viper-center {
+  margin:auto 0; width:min(100%,550px); padding:42px 0;
+}
+:root[data-palette="viper"] .viper-greeting {margin:0 0 18px;text-align:left}
+:root[data-palette="viper"] .viper-greeting h1 {
+  font-size:clamp(14px,1.6vw,19px);font-weight:450;letter-spacing:0;
+  color:var(--ink-2);line-height:1.5;margin:0 0 6px;text-wrap:initial;
+}
+:root[data-palette="viper"] .viper-display {
+  display:block; font-size:clamp(78px,12vw,160px); font-weight:750;
+  font-style:italic; line-height:.88; letter-spacing:-.095em; margin:0 0 28px -.045em;
+  color:#e0efe5;
+}
+:root[data-palette="viper"] .viper-search {
+  min-height:60px; background:#0e1c19f2; border:1px solid #4a6857;
+  border-radius:7px; padding:8px 8px 8px 16px; box-shadow:0 8px 32px #0003;
+}
+:root[data-palette="viper"] .viper-search:focus-within {
+  border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc),transparent 75%);
+}
+:root[data-palette="viper"] .viper-search input {font-size:15px;outline:none}
+:root[data-palette="viper"] .viper-search button {
+  width:40px;height:40px;border-radius:4px;background:var(--acc);color:var(--acc-ink);
+}
+:root[data-palette="viper"] .viper-links {
+  width:100%;margin:18px 0 0;gap:0;display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #30483b;
+}
+:root[data-palette="viper"] .viper-links button {
+  display:flex;justify-content:flex-start;align-items:center;gap:9px;
+  min-height:58px;padding:7px 5px;border:0;border-radius:0;text-align:left;
+  font-size:13px;position:relative;background:none;color:var(--ink-2);
+}
+:root[data-palette="viper"] .viper-links button:hover {background:#162820a8;color:var(--ink)}
+:root[data-palette="viper"] .viper-link-icon {
+  width:30px;height:30px;border-radius:4px;background:none;border:0;color:var(--acc);
+}
+:root[data-palette="viper"] .viper-links button:hover .viper-link-icon {background:none;transform:none}
+.viper-home-footer {display:none}
+:root[data-palette="viper"] .viper-home-footer {
+  display:flex;align-items:center;justify-content:space-between;
+  color:var(--ink-3);font-size:11px;letter-spacing:.03em;
+}
+:root[data-palette="viper"] .viper-home-footer span:first-child {display:flex;align-items:center;gap:7px}
+:root[data-palette="viper"] .viper-home-footer span:first-child::before {
+  content:'';width:5px;height:5px;border-radius:50%;background:var(--acc);
+}
+:root[data-palette="viper"] .views {border-radius:10px;box-shadow:none}
+:root[data-palette="viper"] .dock {
+  background:#0a1414; border-right:1px solid var(--hair);padding:16px 5px;gap:7px;
+}
+:root[data-palette="viper"] .dk {
+  height:56px;width:60px;border-radius:6px;background:transparent;color:var(--ink-3);
+  transition:background .15s,color .15s;
+}
+:root[data-palette="viper"] .dk.on {color:var(--acc);background:#172a24;box-shadow:inset 2px 0 var(--acc)}
+:root[data-palette="viper"] .dk:hover {background:#142421;color:var(--ink)}
+:root[data-palette="viper"] .dk .t {background:none;box-shadow:none}
+:root[data-palette="viper"] .viper-nav-label {font-size:10px;font-weight:500}
+:root[data-palette="viper"] .wbar,
+:root[data-palette="viper"] .native-messenger {background:var(--g1)}
+:root[data-palette="viper"] .wbar .addr,
+:root[data-palette="viper"] .wbar .wtab {border-radius:5px}
+:root[data-palette="viper"] .grp,
+:root[data-palette="viper"] .ai-box {border-radius:6px}
+:root[data-palette="viper"] .auth-page {justify-items:start;padding:clamp(24px,8vw,120px)}
+:root[data-palette="viper"] .auth {
+  margin:0;width:min(100%,430px);border-radius:10px;background:#0d1818f0;
+  border-color:#3a5547;box-shadow:0 20px 64px #0005;
+}
+:root[data-palette="viper"] .viper-auth-brand {align-self:flex-start;margin-bottom:18px}
+:root[data-palette="viper"] .auth .btn.k {border-radius:5px}
+@media(min-width:761px) {
+  :root[data-palette="viper"] {--rail:76px;--ft:10px;--fr:10px;--fl:86px;--fb:10px}
+  :root[data-palette="viper"] .dock {left:0;right:auto}
+  :root[data-palette="viper"] .dock.hide {transform:translateX(-100%)}
+}
+@media(max-width:760px) {
+  :root[data-palette="viper"] .viper-home {padding:24px 20px}
+  :root[data-palette="viper"] .viper-center {padding:28px 0}
+  :root[data-palette="viper"] .viper-display {font-size:clamp(68px,19vw,110px)}
+  :root[data-palette="viper"] .viper-links button {font-size:12px;gap:4px}
+  :root[data-palette="viper"] .viper-home .viper-shader {opacity:.66}
+  :root[data-palette="viper"] .dock {border-right:0;border-top:1px solid var(--hair);padding:3px}
+  :root[data-palette="viper"] .dk {flex:1 0 42px;width:auto;height:52px}
+  :root[data-palette="viper"] .dk.on {box-shadow:inset 0 -2px var(--acc)}
+  :root[data-palette="viper"] .auth-page {justify-items:center;padding:20px}
+}
+@media(max-height:540px) {
+  :root[data-palette="viper"] .viper-home {overflow:auto}
+  :root[data-palette="viper"] .viper-center {padding:24px 0}
+  :root[data-palette="viper"] .viper-display {font-size:72px}
+}
+@media(prefers-reduced-motion:reduce) {
+  :root[data-palette="viper"] .viper-home *, :root[data-palette="viper"] .dock * {
+    animation:none!important;transition:none!important;
+  }
+}
