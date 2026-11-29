@@ -133,6 +133,7 @@ try{
   await omni.press('Enter');
   await outer.frameLocator('iframe[title="Page"]').getByRole('heading',{name:'First page'}).waitFor({timeout:15000});
   const firstSrc=new URL(await frame.getAttribute('src'),origin);
+  await page.waitForFunction(()=>document.querySelector('[data-view="s1"] [data-bl]')?.classList.contains('off')===true);
   await outer.frameLocator('iframe[title="Page"]').getByRole('link',{name:'Next page'}).click();
   await outer.frameLocator('iframe[title="Page"]').getByRole('heading',{name:'Second page'}).waitFor({timeout:15000});
   await page.waitForFunction(()=>document.querySelector('[data-view="s1"] [data-omni]').value==='https://example.com/viper-fixture/next');

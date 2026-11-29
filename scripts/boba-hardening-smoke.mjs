@@ -113,10 +113,10 @@ try{
  assert.match(originalClasses,/^_bp[0-9a-f]{10}$/,'Semantic authored CSS names should be hashed');
  const rail=await page.locator('#dock').boundingBox();
  const canvas=await page.locator('#views').boundingBox();
- assert.ok(rail&&canvas&&rail.x===0&&canvas.x>=rail.width-1,'Desktop rail belongs to the left of a flush canvas');
+ assert.ok(rail&&canvas&&rail.x===0&&rail.width>=150&&Math.abs(canvas.x-rail.width)<2&&canvas.y===0&&Math.abs(canvas.width+rail.width-1440)<2,'Desktop rail belongs to the left of a flush canvas');
  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#views')).borderRadius),'0px');
  assert.match(await home.locator('main').evaluate(el=>getComputedStyle(el).backgroundImage),/radial-gradient/);
- await page.screenshot({path:path.join(shots,'boba-home.png')});
+ await page.screenshot({path:path.join(shots,'boba-home.png'),animations:'disabled'});
 
  // Reopen each tool through the actual dock. Bundled labels still render.
  await page.locator('#dock [data-section="s1"]').click();
