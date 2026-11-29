@@ -71,14 +71,24 @@ try{
  assert.equal(await page.locator('#academyLanding').count(),1,'The academy is the first rendered screen');
  assert.equal(await page.locator('#root[aria-busy="true"]').count(),1,'Workspace waits behind the introduction');
  await page.locator('#academyLanding').waitFor({state:'detached',timeout:25000});
- // Page bootstrap may redirect to sign-in asynchronously; verify the title after it settles.
+ // Reproduce the reported beige login: a stale local Boba preference must not style the form.
+ await page.locator('input[name="username"]').waitFor();
+ await page.evaluate(()=>{localStorage.setItem('celestial.boba.theme','boba');localStorage.setItem('boba.accent','0')});
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('input[name="username"]').waitFor();
+ assert.equal(await page.locator('html').getAttribute('data-palette'),'viper');
+ assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--base').trim()),'#101613');
+ const artwork=page.locator('img[src="/assets/viper-terrain.svg"]');
+ assert.ok(await artwork.isVisible());
+ assert.ok(await artwork.evaluate(img=>img.complete&&img.naturalWidth>0),'Artwork must load');
+ await page.screenshot({path:path.join(shots,'viper-login.png')});
  await page.locator('input[name="username"]').fill('BobaAdmin');
  await page.locator('input[name="password"]').fill(password);
  await page.locator('form button[type="submit"]').click();
  await page.locator('#dock [data-section="s0"]').waitFor({timeout:25000});
  assert.match(await page.title(),/Viper/,'The signed-in workspace should use Viper branding');
  // Simulate a returning account whose saved server-side preferences predate Viper.
- const legacy=await page.request.post(origin+'/api/account/workspace',{data:{values:{'celestial.boba.theme':'boba','boba.accent':'0','boba.fx':'lite','boba.notes':'keep this note'}}});
+ const legacy=await page.request.post(origin+'/api/account/workspace',{data:{values:{'celestial.boba.theme':'dark','boba.accent':'4','boba.fx':'lite','boba.notes':'keep this note'}}});
  assert.equal(legacy.status(),200);
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('#academyLanding').waitFor({state:'detached',timeout:25000});
@@ -92,6 +102,7 @@ try{
  await page.waitForTimeout(1200);
  const saved=await (await page.request.get(origin+'/api/account/workspace')).json();
  assert.equal(saved.workspace.values['celestial.boba.theme'],'viper');
+ assert.equal(saved.workspace.values['viper.appearance.version'],'2');
  assert.equal(saved.workspace.values['boba.notes'],'keep this note');
  assert.equal(await page.locator('#dock .dk').count(),7);
  assert.equal(await page.locator('#dock [data-section="s2"]').count(),0);
@@ -100,6 +111,11 @@ try{
  assert.match(await home.locator('h1').innerText(),/bobaadmin/i);
  const originalClasses=await home.locator('main').first().getAttribute('class');
  assert.match(originalClasses,/^_bp[0-9a-f]{10}$/,'Semantic authored CSS names should be hashed');
+ const rail=await page.locator('#dock').boundingBox();
+ const canvas=await page.locator('#views').boundingBox();
+ assert.ok(rail&&canvas&&rail.x===0&&canvas.x>=rail.width-1,'Desktop rail belongs to the left of a flush canvas');
+ assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#views')).borderRadius),'0px');
+ assert.match(await home.locator('main').evaluate(el=>getComputedStyle(el).backgroundImage),/radial-gradient/);
  await page.screenshot({path:path.join(shots,'boba-home.png')});
 
  // Reopen each tool through the actual dock. Bundled labels still render.
