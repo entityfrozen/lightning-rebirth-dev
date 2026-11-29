@@ -39,11 +39,12 @@ test('end-to-end account, chat, and community drop API', {timeout:90000}, async 
     const html=await homepage.text();
     const decodedTitle=html.match(/<title>([^<]+)<\/title>/)?.[1]
       .replace(/&#(\d+);/g,(_,number)=>String.fromCodePoint(Number(number)));
-    assert.equal(decodedTitle,'Viper · Workspace');
+    assert.equal(decodedTitle,'Chroma · Workspace');
     assert.doesNotMatch(html,/Brightpath \| Learning Workspace/,'Production View Source should not include raw title copy');
     assert.match(html,/\/boba\/dist\/assets\/launch-/);
     for(const privateAsset of [
       '/boba/browser.js','/boba/shell.js','/boba/auth-shell.js',
+      '/boba/chroma-workspace.js','/boba/chroma-background.js',
       '/boba/uv-proxy.js','/boba/index.template.html',
       '/boba/dist/.vite/manifest.json','/boba/dist/assets/development.js.map'
     ]){
@@ -57,7 +58,7 @@ test('end-to-end account, chat, and community drop API', {timeout:90000}, async 
     assert.equal(loginPage.status,200);
     assert.match(await loginPage.text(),/\/boba\/dist\/assets\/auth-/);
     assert.doesNotMatch(html,/\/bundle\/main\.js/);
-    assert.match(html,/viper-snake\.svg/);
+    assert.match(html,/chroma\/mark\.svg/);
     assert.doesNotMatch(html,/lightning-chan|mascotSprite|lightning-mark/);
     const appAsset=await fetch(url+'/bundle/main.js');
     assert.equal(appAsset.status,200);
@@ -80,11 +81,11 @@ test('end-to-end account, chat, and community drop API', {timeout:90000}, async 
     assert.equal(guestAiStatus.response.status,401);
     const guestAiMessage=await call('/api/ai','POST',{messages:[{role:'user',content:'Hello'}]});
     assert.equal(guestAiMessage.response.status,401);
-    // The Viper mark is a first-class asset, not the
+    // The Chroma mark is a first-class asset, not the
     // old green book icon used by the previous rebrand.
-    const starAsset=await fetch(url+'/assets/viper-snake.svg');
+    const starAsset=await fetch(url+'/assets/chroma/mark.svg');
     assert.equal(starAsset.status,200);
-    assert.match(await starAsset.text(),/Viper mark — snake/);
+    assert.match(await starAsset.text(),/<svg/);
     const tabIcon=await fetch(url+'/assets/brightpath-icon.svg');
     assert.equal(tabIcon.status,200);
     assert.match(await tabIcon.text(),/<svg/);
