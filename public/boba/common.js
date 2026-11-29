@@ -28,7 +28,7 @@ export function migrateViperAppearance(storage=localStorage){
 export function applyPrefs(){
  migrateViperAppearance();
  const root=document.documentElement;
- const v=localStorage.getItem('celestial.boba.theme')||'viper';
+ const v=localStorage.getItem('celestial.boba.theme')||'dark';
  root.dataset.chromaTheme=resolveChromaTheme(v);
  root.dataset.palette=root.dataset.chromaTheme;
  root.dataset.theme='dark';
