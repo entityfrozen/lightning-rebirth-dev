@@ -1,3 +1,4 @@
+import {chromaThemes,resolveChromaTheme} from './chroma-themes.js';
 import {openAboutBlank} from './about-blank.js';
 import {installBrowserHealth} from './browser-health.js';
 import {$,$$,ico,lic,THEMES,ACCENTS,applyPrefs,segThumb,api} from './common.js';
@@ -31,38 +32,52 @@ export function applyTabAppearance(){
 }
 const accountSave=()=>window.dispatchEvent(new Event('celestial:save-workspace'));
 export const settings = {
-  html: () => {
-    return '<div class="set"><h1 class="r">Settings</h1>' +
-      '<div class="gt r" style="--d:.04s">Look</div><section class="grp gl g2 r" style="--d:.04s">' +
-      '<div class="lr">' + lic("tv", "#7d8ba0", "#4a5566") + "<h3>Theme</h3></div>" +
-      '<div class="thms" data-themes>' + THEMES.map(([v, n, m]) => '<button class="thm" type="button" data-v="' + v + '" data-pal="' + v + '" data-mode="' + m + '" aria-label="' + n + '"><span class="pv"></span><span>' + n + "</span></button>").join("") + "</div>" +
-      '<div class="lr">' + lic("star", "#ffb547", "#ff7a1a") + '<h3>Accent</h3><div class="sws" data-acc>' +
-      ACCENTS.map((c, i) => '<button class="sw" data-i="' + i + '" aria-label="Accent ' + (i + 1) + '" style="background:' + c[0] + '"></button>').join("") + "</div></div>" +
-      '<div class="lr">' + lic("ask", "#c084fc", "#7c3aed") + '<h3>Effects</h3><div class="seg" data-fx><span class="th"></span><button data-v="full">Full</button><button data-v="lite">Lite</button></div></div>' +
-      '<div class="lr"><span class="lic">'+ico("ask")+'</span><h3>AI dock icon</h3><label class="native-pref-switch"><input type="checkbox" data-show-ai> Show AI in the dock</label></div></section>' +
-      '<div class="gt r" style="--d:.08s">Browsing</div><section class="grp gl g2 r" style="--d:.08s">' +
-      '<div class="lr">' + lic("link", "#2be0e6", "#0b8f86") + '<h3>Connection</h3><span class="netst"><i data-cn></i><span data-cnm>Checking</span></span></div>' +
-      '<div class="lr"><h3>Browser engine</h3><span>Chroma Core</span></div>' +
-      '<p class="native-tab-note">A new, self-contained document gateway. Sites requiring unsupported browser features may need to be opened directly.</p>' +
-      '<div class="lr"><h3>Page health</h3><button class="btn s" type="button" data-browser-test>Test page</button><button class="btn s" type="button" data-browser-copy>Copy report</button><button class="btn s" type="button" data-browser-clear>Clear</button></div>' +
-      '<p class="native-tab-note">The connection test loads an external webpage before reporting success; no page addresses or credentials are logged.</p>' +
-      '<pre data-browser-log aria-label="Browser diagnostics" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:210px;overflow:auto;font:11px/1.5 ui-monospace,monospace;padding:12px;border-radius:12px;background:#121923;color:#cbd5e1"></pre></section>' +
-      '<div class="gt r" style="--d:.12s">This tab</div><section class="grp gl g2 r" style="--d:.12s">' +
-      '<div class="lr">' + lic("tv", "#7d8ba0", "#4a5566") + '<h3>Tab appearance</h3><select data-tab aria-label="Tab appearance"><option value="celestial">Chroma</option><option value="workspace">Workspace</option><option value="notes">My Notes</option><option value="dcss">DCSS Portal</option><option value="classroom">Google Classroom</option><option value="docs">Google Docs</option><option value="drive">Google Drive</option><option value="clever">Clever Portal</option><option value="canvas">Canvas</option><option value="wikipedia">Wikipedia</option><option value="custom">Custom title & icon</option></select></div>' +
-      '<div class="lr" data-custom-tab hidden><h3>Custom title</h3><label class="fld"><input data-tab-title maxlength="70" aria-label="Tab title"></label></div>' +
-      '<div class="lr" data-custom-icon hidden><h3>Custom icon URL</h3><label class="fld"><input type="url" data-tab-icon maxlength="500" placeholder="https://example.com/favicon.ico" aria-label="Custom favicon URL"></label></div>' +
-      '<div class="lr native-tab-preview"><img data-preview-icon width="28" height="28" alt=""><div><h3 data-preview-title>Chroma</h3><small>Browser tab preview · title and icon only</small></div><button class="btn s" type="button" data-tab-reset>Reset</button></div>' +
-      '<p class="native-tab-note">Cloaking only changes how this tab looks. It does not change the address, browser history, network activity, or school monitoring.</p>' +
-      '<div class="lr"><h3>Confirm before closing</h3><label class="native-pref-switch"><input type="checkbox" data-prevent-close> Ask before closing or leaving this tab</label></div>' +
-      '<div class="lr"><h3>Open in about:blank</h3><button type="button" class="btn s" data-tab-blank>Open cloaked tab</button></div>' +
-      '<p class="native-tab-note">Some websites cannot run inside a sandbox. Opening them directly may be necessary.</p>' +
-      '<div class="lr"><h3>Account sync</h3><span class="netst" data-account-sync>Saving preferences across your devices</span></div>' +
-      '<div class="lr">' + lic("trash", "#ff6b6b", "#d62e4a") + '<h3>Reset appearance preferences</h3><button class="btn s" data-reset>Reset</button></div></section></div>';
-  },
+  html: () => `
+    <div class="set chroma-settings">
+      <header class="chroma-scene-heading"><h1>Settings</h1><p>Make Chroma yours.</p></header>
+      <nav class="chroma-settings-nav" aria-label="Settings sections">
+        <a href="#chroma-appearance">Appearance</a><a href="#chroma-browser-settings">Browser</a><a href="#chroma-tab-settings">Tab</a><a href="#chroma-preferences">Preferences</a>
+      </nav>
+      <section class="chroma-settings-section" id="chroma-appearance">
+        <h2>Appearance</h2><p class="chroma-setting-description">Choose how the workspace looks.</p>
+        <div class="chroma-theme-gallery" data-themes>
+          ${chromaThemes.map(([id,name,description])=>`<button class="thm chroma-theme-card" data-v="${id}" type="button" aria-label="${name}" aria-pressed="false"><span class="chroma-theme-preview" data-preview="${id}"><i></i><b><i></i><i></i><i></i></b></span><span class="chroma-theme-name">${name}</span><small>${description}</small></button>`).join('')}
+        </div>
+        <div class="chroma-settings-card">
+          <div class="lr"><div><h3>Visual effects</h3><small>Reduce background motion and blur on slower devices.</small></div><div class="seg" data-fx><span class="th"></span><button type="button" data-v="full">Full</button><button type="button" data-v="lite">Lite</button></div></div>
+          <div class="lr"><div><h3>AI in sidebar</h3><small>Show or hide the AI workspace.</small></div><label class="native-pref-switch"><input type="checkbox" data-show-ai aria-label="Show AI in sidebar"></label></div>
+        </div>
+      </section>
+      <section class="chroma-settings-section" id="chroma-browser-settings">
+        <h2>Browser</h2><div class="chroma-settings-card">
+          <div class="lr"><h3>Connection</h3><span class="netst"><i data-cn></i><span data-cnm>Checking</span></span></div>
+          <div class="lr"><h3>Browser engine</h3><span>Chroma Core</span></div>
+          <p class="native-tab-note">Some websites need features that the embedded browser does not support. Open those websites directly.</p>
+          <div class="lr"><h3>Page health</h3><div class="chroma-inline-actions"><button class="btn s" type="button" data-browser-test>Test page</button><button class="btn s" type="button" data-browser-copy>Copy report</button><button class="btn s" type="button" data-browser-clear>Clear</button></div></div>
+          <pre class="chroma-diagnostics" data-browser-log aria-label="Browser diagnostics"></pre>
+        </div>
+      </section>
+      <section class="chroma-settings-section" id="chroma-tab-settings">
+        <h2>Tab appearance</h2><div class="chroma-settings-card">
+          <div class="lr"><h3>Title and icon</h3><select data-tab aria-label="Tab appearance">${Object.entries(identityPresets).map(([id,[name]])=>`<option value="${id}">${name||'Custom title & icon'}</option>`).join('')}</select></div>
+          <div class="lr" data-custom-tab hidden><h3>Custom title</h3><label class="fld"><input data-tab-title maxlength="70" aria-label="Tab title"></label></div>
+          <div class="lr" data-custom-icon hidden><h3>Custom icon URL</h3><label class="fld"><input type="url" data-tab-icon maxlength="500" placeholder="https://example.com/favicon.ico" aria-label="Custom favicon URL"></label></div>
+          <div class="lr native-tab-preview"><img data-preview-icon width="28" height="28" alt=""><div><h3 data-preview-title>Chroma</h3><small>Tab preview</small></div><button class="btn s" type="button" data-tab-reset>Reset</button></div>
+          <p class="native-tab-note">Changes only affect the title and icon, not browser history or network activity.</p>
+          <div class="lr"><h3>Open in about:blank</h3><button type="button" class="btn s" data-tab-blank>Open tab</button></div>
+        </div>
+      </section>
+      <section class="chroma-settings-section" id="chroma-preferences"><h2>Preferences</h2><div class="chroma-settings-card">
+        <div class="lr"><div><h3>Confirm before closing</h3><small>Ask before leaving this tab.</small></div><label class="native-pref-switch"><input type="checkbox" data-prevent-close aria-label="Confirm before closing"></label></div>
+        <div class="lr"><h3>Account sync</h3><span class="netst" data-account-sync>Saving preferences across devices</span></div>
+        <div class="lr"><h3>Reset appearance preferences</h3><button class="btn s" type="button" data-reset>Reset</button></div>
+      </div></section>
+    </div>`,
+
 
   mount(root){
-    const paint=()=>{applyPrefs();const p=localStorage.getItem('celestial.boba.theme')||'viper';window.dispatchEvent(new Event('celestial:reimu-refresh'));for(const b of root.querySelectorAll('.thm'))b.classList.toggle('on',b.dataset.v===p);for(const b of root.querySelectorAll('.sw'))b.classList.toggle('on',Number(b.dataset.i)===Number(localStorage.getItem('boba.accent')??(p==='viper'?ACCENTS.length-1:0)));const seg=$('[data-fx]',root);for(const b of seg.querySelectorAll('button'))b.classList.toggle('on',b.dataset.v===document.documentElement.dataset.fx);segThumb(seg)};
-    root.addEventListener('click',e=>{const t=e.target.closest('.thm'),a=e.target.closest('.sw'),f=e.target.closest('[data-fx] button');if(t){localStorage.setItem('celestial.boba.theme',t.dataset.v);if(t.dataset.v==='touhou')requestAnimationFrame(()=>window.dispatchEvent(new Event('celestial:reimu-activated')))}if(a)localStorage.setItem('boba.accent',a.dataset.i);if(f)localStorage.setItem('boba.fx',f.dataset.v);if(e.target.closest('[data-reset]')){for(const k of ['celestial.boba.theme','boba.accent','boba.fx'])localStorage.removeItem(k)}paint();accountSave()});
+    const paint=()=>{applyPrefs();const p=resolveChromaTheme(localStorage.getItem('celestial.boba.theme'));window.dispatchEvent(new Event('celestial:reimu-refresh'));for(const b of root.querySelectorAll('.thm')){const active=b.dataset.v===p;b.classList.toggle('on',active);b.setAttribute('aria-pressed',String(active));}for(const b of root.querySelectorAll('.sw'))b.classList.toggle('on',Number(b.dataset.i)===Number(localStorage.getItem('boba.accent')??(p==='viper'?ACCENTS.length-1:0)));const seg=$('[data-fx]',root);for(const b of seg.querySelectorAll('button'))b.classList.toggle('on',b.dataset.v===document.documentElement.dataset.fx);segThumb(seg)};
+    root.addEventListener('click',e=>{const anchor=e.target.closest('.chroma-settings-nav a');if(anchor){e.preventDefault();root.querySelector(anchor.getAttribute('href'))?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;}const t=e.target.closest('.thm'),a=e.target.closest('.sw'),f=e.target.closest('[data-fx] button');if(t){localStorage.setItem('celestial.boba.theme',t.dataset.v);if(t.dataset.v==='touhou')requestAnimationFrame(()=>window.dispatchEvent(new Event('celestial:reimu-activated')))}if(a)localStorage.setItem('boba.accent',a.dataset.i);if(f)localStorage.setItem('boba.fx',f.dataset.v);if(e.target.closest('[data-reset]')){for(const k of ['celestial.boba.theme','boba.accent','boba.fx'])localStorage.removeItem(k)}paint();accountSave()});
     api('/api/browser/status').then(d=>{
       $('[data-cnm]',root).textContent=d.available?'Available':'Unavailable';
     }).catch(()=>{$('[data-cnm]',root).textContent='Offline'});
