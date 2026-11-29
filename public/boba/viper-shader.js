@@ -13,40 +13,37 @@ float hash(vec2 p) {
   p += dot(p, p + 19.19);
   return fract(p.x * p.y);
 }
-float ribbon(float x, float y, float t) {
-  return x - 0.27 - 0.31*sin(y*3.7 + t*0.18) - 0.13*sin(y*7.0 - t*0.12);
+// Folded glass field. Each surface contributes its own transmission and spectral rim.
+vec3 sheet(vec2 p, float t, float shift, float angle, vec3 tint) {
+  float c=cos(angle), s=sin(angle);
+  p=mat2(c,-s,s,c)*p;
+  float wave=p.x+shift+0.21*sin(p.y*3.8+t*0.21)+0.09*sin(p.y*8.4-t*0.14);
+  float width=0.12+0.05*cos(p.y*5.0+t*0.13);
+  float q=wave/width;
+  float transmission=exp(-q*q*0.38);
+  float fold=0.5+0.5*cos(q*4.6+p.y*3.0);
+  float edge=abs(q)-1.05;
+  float fresnel=exp(-edge*edge*38.0);
+  float caustic=pow(max(0.0,cos(q*16.0+sin(p.y*9.0))),9.0)*transmission;
+  vec3 spectral=0.5+0.5*cos(vec3(0.0,2.1,4.2)+p.y*6.0+t*0.15+q);
+  return tint*(transmission*0.16+fold*transmission*0.30+caustic*0.10)
+      + mix(tint,spectral,0.22)*fresnel*0.27;
 }
 void main() {
-  vec2 uv = gl_FragCoord.xy / uResolution;
-  vec2 p = (gl_FragCoord.xy - uResolution*0.5) / uResolution.y;
-  float aspect = uResolution.x / uResolution.y;
-  p.x -= aspect*0.23;
-  p += (uPointer - 0.5)*0.035;
-  float t = uTime;
-  float d = ribbon(p.x, p.y, t);
-  float curve = 0.31*3.7*cos(p.y*3.7+t*0.18) + 0.13*7.0*cos(p.y*7.0-t*0.12);
-  d /= sqrt(1.0 + curve*curve);
-  float width = 0.15 + 0.07*cos(p.y*4.0-t*0.1);
-  float q = d/width;
-  float band = exp(-q*q*1.3);
-  float ridge = 0.5 + 0.5*cos(q*39.0 + 1.1*sin(p.y*9.0+t*0.2));
-  float thread = pow(ridge, 12.0) * band;
-  float sheen = pow(max(0.0, cos(q*3.8 + p.y*2.0 - t*0.17)), 7.0)*band;
-  float edge = (abs(q)-0.87)*8.0;
-  float rim = exp(-edge*edge);
-  // Dark folds, fine engraved contours and a shifting jade specular edge.
-  vec3 color = vec3(0.018, 0.035, 0.033);
-  color += vec3(0.025,0.115,0.088)*exp(-q*q*0.13);
-  color += vec3(0.018,0.22,0.15)*band;
-  color += vec3(0.07,0.30,0.19)*thread;
-  color += vec3(0.16,0.46,0.28)*sheen*0.70;
-  color += vec3(0.14,0.31,0.17)*rim*0.40;
-  // Keep the search column quiet, even on narrow displays.
-  float light = mix(0.18,1.0,smoothstep(0.25,0.87,uv.x));
-  float vignette = 1.0-0.38*dot(uv-0.5,uv-0.5);
-  color *= light*vignette;
-  color += (hash(gl_FragCoord.xy)-0.5)*0.018;
-  gl_FragColor = vec4(max(color,vec3(0.0)),1.0);
+  vec2 uv=gl_FragCoord.xy/uResolution;
+  vec2 p=(gl_FragCoord.xy-uResolution*0.5)/uResolution.y;
+  p += (uPointer-0.5)*0.065;
+  float t=uTime;
+  float aura=exp(-dot(p-vec2(0.47,0.0),p-vec2(0.47,0.0))*2.4);
+  vec3 color=vec3(0.022,0.035,0.045)+vec3(0.032,0.075,0.066)*aura;
+  color+=sheet(p-vec2(0.42,0.0),t,0.04,-0.45,vec3(0.21,0.70,0.57));
+  color+=sheet(p-vec2(0.63,0.08),t+8.0,-0.12,0.60,vec3(0.27,0.47,0.77))*0.72;
+  color+=sheet(p+vec2(0.50,0.17),t+17.0,0.05,0.80,vec3(0.19,0.49,0.42))*0.50;
+  float spark=pow(max(0.0,cos(p.x*7.0+p.y*11.0+t*0.13)),24.0);
+  color+=spark*aura*vec3(0.037,0.055,0.064);
+  color*=1.0-0.42*dot(uv-0.5,uv-0.5);
+  color+=(hash(gl_FragCoord.xy)-0.5)*0.012;
+  gl_FragColor=vec4(max(color,vec3(0.0)),1.0);
 }`;
 
 function compile(gl, type, source) {
@@ -71,6 +68,7 @@ export function mountViperShader(host) {
 
   const root = document.documentElement;
   const view = host.closest('.view');
+  const dock = document.getElementById('dock');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let gl, program, buffer, uniforms, frame = 0, last = 0, elapsed = 0;
   let failed = false, ready = false, lost = false;
@@ -108,7 +106,7 @@ export function mountViperShader(host) {
   }
 
   function active() {
-    return !document.hidden && root.dataset.palette === 'viper' &&
+    return !document.hidden && root.dataset.palette === 'viper' && !root.querySelector('#dock.hide') &&
       (!view || view.classList.contains('on')) && !lost && !failed;
   }
   function still() { return reduced.matches || root.dataset.fx === 'lite'; }
@@ -156,6 +154,7 @@ export function mountViperShader(host) {
   const observer = new MutationObserver(refresh);
   observer.observe(root, {attributes:true, attributeFilter:['data-palette','data-fx']});
   if (view) observer.observe(view, {attributes:true, attributeFilter:['class']});
+  if (dock) observer.observe(dock, {attributes:true, attributeFilter:['class']});
   const size = new ResizeObserver(refresh);
   size.observe(host);
   const move = event => {
