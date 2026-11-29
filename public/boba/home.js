@@ -1,4 +1,3 @@
-import {mountViperShader} from './viper-shader.js';
 import {esc,ico} from './common.js';
 
 export function mountHome(root,user,navigate,openBrowser){
@@ -22,7 +21,6 @@ export function mountHome(root,user,navigate,openBrowser){
       <footer class="deck-home-bottom"><span>Ctrl + L <span class="deck-key-description">Address bar</span></span></footer>
     </main>`;
   const host=root.querySelector('.deck-home');
-  mountViperShader(host);
   const clock=host.querySelector('.deck-clock');
   const date=host.querySelector('.deck-date');
   const timeFormat=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',hour12:false});
@@ -38,7 +36,6 @@ export function mountHome(root,user,navigate,openBrowser){
   const timer=setInterval(update,1000*15);
   root.addEventListener('celestial:unmount',()=>{
     clearInterval(timer);
-    host.dispatchEvent(new Event('celestial:unmount'));
   },{once:true});
   root.querySelector('.deck-browser-link').onclick=()=>navigate('browser');
   root.querySelector('[data-search]').addEventListener('submit',event=>{
