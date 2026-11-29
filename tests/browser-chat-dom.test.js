@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 
 const source=file=>readFileSync(new URL(file,import.meta.url),'utf8');
 
-test('Boba retains its tabs, search bar, new-tab page and fullscreen UI',()=>{
+test('Chroma retains its tabs, search bar, new-tab page and fullscreen UI',()=>{
   const ui=source('../public/boba/browser.js');
   for(const marker of ['data-omni','data-bq','data-wnew','data-wmax',
     'data-tabs','data-ql','data-direct','data-wb="reload"']){
@@ -13,7 +13,7 @@ test('Boba retains its tabs, search bar, new-tab page and fullscreen UI',()=>{
   assert.match(ui,/aria-label="Browser tab /);
   assert.match(ui,/hostOf\(t\.url\)/);
   assert.match(ui,/data-engine-mode/);
-  assert.match(ui,/Viper Engine/);
+  assert.match(ui,/Chroma Engine/);
 });
 
 test('Remote page frames cannot read the app origin or control the Boba shell',()=>{
