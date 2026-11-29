@@ -111,3 +111,6 @@
 @media(max-width:1050px){:root.chroma-ui .native-messenger{grid-template-columns:155px minmax(0,1fr)}:root.chroma-ui .native-messenger .native-members{display:none}}
 @media(max-width:700px){:root.chroma-ui .ai{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}:root.chroma-ui .ai-side{flex-direction:row;max-height:86px;overflow:auto;border-right:0;border-bottom:1px solid var(--chroma-line)}:root.chroma-ui .ai-side .btn{width:auto;flex-shrink:0}:root.chroma-ui .ai-main{padding:10px}:root.chroma-ui .native-messenger{grid-template-columns:105px minmax(0,1fr)}:root.chroma-ui .native-messenger .native-rooms{padding:10px 6px}:root.chroma-ui .native-messenger .native-feed{padding:10px 5px}:root.chroma-ui .chroma-settings{padding:16px 8px 40px}.chroma-theme-gallery{grid-template-columns:1fr}.chroma-theme-preview{height:84px}.chroma-settings-card .lr{flex-wrap:wrap}:root.chroma-ui .acg{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.chroma-theme-card,.chroma-settings-nav a{transition:none!important}}
+
+.chroma-ai-heading{font-size:14px;font-weight:650;letter-spacing:-.02em;padding:3px 4px 5px;color:#eee}
+@media(max-width:700px){.chroma-ai-heading{display:none}}
