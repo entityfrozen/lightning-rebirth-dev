@@ -1,5 +1,4 @@
 import http from 'node:http';
-import {searchCatalog} from './catalog.js';
 import {readFile,mkdir,writeFile,rename,stat} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {randomBytes,createHash,scryptSync,timingSafeEqual} from 'node:crypto';
@@ -37,13 +36,6 @@ async function api(req,res,url){
  const u=account(req),p=url.pathname,m=req.method;
  if(m==='GET'&&p==='/api/me')return reply(res,200,{user:publicUser(u)});
  if(m==='GET'&&p==='/api/health')return reply(res,200,{ok:true});
- const catalog=p.match(/^\/api\/catalog\/(games|movies|music)$/);
- if(m==='GET'&&catalog){
-  if(!u)return fail(res,401,'Sign in required');
-  if(limited(req,'catalog:'+u.id,100))return fail(res,429,'Too many requests');
-  const {status,...result}=await searchCatalog(catalog[1],url.searchParams.get('q'));
-  return reply(res,status,result);
- }
  if(m==='GET'&&p==='/api/admin/accounts'){
   if(!u||u.role!=='admin')return fail(res,403,'Not authorized');
   return reply(res,200,{accounts:db.users.map(accountRecord),roles});
