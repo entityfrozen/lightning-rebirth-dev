@@ -1,9 +1,13 @@
-// Browser entry: the form is assembled by the shipped bundle, not in View Source.
 import '../public/boba/original.css';
 import '../public/boba/auth.css';
+import '../public/boba/chroma.css';
+import '../public/boba/chroma-auth.css';
 import {mountAuthShell} from '../public/boba/auth-shell.js';
 import {mountAuth} from '../public/boba/auth.js';
-import {mountViperShader} from '../public/boba/viper-shader.js';
+import {mountBackdrop} from '../public/boba/chroma-background.js';
 mountAuthShell();
 mountAuth();
-mountViperShader(document.querySelector('.atmo'));
+const bg=document.createElement('div');
+bg.className='chroma-auth-bg';
+document.querySelector('.atmo')?.prepend(bg);
+mountBackdrop(bg);
