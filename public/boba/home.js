@@ -18,14 +18,13 @@ export function mountHome(root,user,navigate,openBrowser){
       <header class="cel-simple-top">
         <div class="cel-simple-wordmark">
           <img src="/assets/celestial-star.svg" width="22" height="22" alt="">
-          <span>ⓥiper <small class="viper-edition">/ workspace</small></span>
+          <span>Viper</span>
         </div>
         <span class="cel-simple-date"></span>
       </header>
       <div class="cel-simple-center">
-        <div class="cel-simple-greeting"><span class="viper-kicker">YOUR SPACE / 01</span>
+        <div class="cel-simple-greeting">
           <h1><span data-greeting>${esc(hello())}</span>, ${esc(user.username)}.</h1>
-          <p>A little more room to think.</p>
         </div>
         <form class="cel-simple-search" data-search role="search">
           <span aria-hidden="true">${ico('search')}</span>
@@ -33,11 +32,10 @@ export function mountHome(root,user,navigate,openBrowser){
             placeholder="Search the web or enter a URL…" autocomplete="off" spellcheck="false">
           <button type="submit" aria-label="Search">↗</button>
         </form>
-        <div class="viper-link-label">WORKSPACE <span>QUICK ACCESS</span></div><nav class="cel-simple-links" aria-label="Quick access">
+        <nav class="cel-simple-links" aria-label="Quick access">
           ${links.map(([id,name,icon])=>`<button type="button" data-go="${viewMarker(id)}"><span class="cel-simple-link-icon">${ico(icon)}</span><span>${name}</span></button>`).join('')}
         </nav>
       </div>
-      <footer class="viper-home-foot"><span>● PERSONAL WORKSPACE</span><span>VIPER / 01</span></footer>
     </main>`;
   const updateGreeting=()=>{const label=root.querySelector('[data-greeting]');if(label)label.textContent=hello();};
   updateGreeting();
