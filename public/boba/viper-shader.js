@@ -32,7 +32,8 @@ void main() {
   float ridge = 0.5 + 0.5*cos(q*39.0 + 1.1*sin(p.y*9.0+t*0.2));
   float thread = pow(ridge, 12.0) * band;
   float sheen = pow(max(0.0, cos(q*3.8 + p.y*2.0 - t*0.17)), 7.0)*band;
-  float rim = exp(-pow((abs(q)-0.87)*8.0, 2.0));
+  float edge = (abs(q)-0.87)*8.0;
+  float rim = exp(-edge*edge);
   // Dark folds, fine engraved contours and a shifting jade specular edge.
   vec3 color = vec3(0.018, 0.035, 0.033);
   color += vec3(0.025,0.115,0.088)*exp(-q*q*0.13);
