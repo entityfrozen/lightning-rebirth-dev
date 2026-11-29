@@ -85,10 +85,11 @@ export function mountAuth() {
     finally { busy = sub.disabled = false; }
   });
   try {
-    const palette = localStorage.getItem('celestial.boba.theme') || 'boba';
-    if (['boba','light','dark','strawberry','matcha','mango','sky','taro','midnight','brown','black'].includes(palette)) {
+    const savedPalette = localStorage.getItem('celestial.boba.theme');
+    const palette = !savedPalette || savedPalette === 'boba' || savedPalette === 'brown' ? 'viper' : savedPalette;
+    if (['viper','light','dark','strawberry','touhou','matcha','mango','sky','taro','midnight','black'].includes(palette)) {
       document.documentElement.dataset.palette = palette;
-      document.documentElement.dataset.theme = ['dark','taro','midnight','brown','black'].includes(palette) ? 'dark' : 'light';
+      document.documentElement.dataset.theme = ['viper','dark','taro','midnight','black'].includes(palette) ? 'dark' : 'light';
     }
   } catch {}
   show('in');
