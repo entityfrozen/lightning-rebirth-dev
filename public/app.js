@@ -13,6 +13,8 @@ let current=tabs[0],user=null,history=[current.id],historyIndex=0;
 let browserEngine='scramjet',lastWebTab=null;
 const privacyCover=createPrivacyCover($('#root'));
 let privacyEnabled=false;
+function applyGallery(gallery){privacyCover.setImage(gallery.images.find(x=>x.id===gallery.selected)?.url||null);}
+async function refreshGallery(){try{applyGallery(await api('/api/privacy/gallery'));}catch{privacyCover.setImage(null);}}
 const scenes={games:'Games',music:'Music',movies:'Movies',roblox:'Roblox',ai:'AI',chat:'Chat',settings:'Settings',account:'Account'};
 const themeKey=()=>`chroma.theme.${user?.id||'guest'}`;
 function theme(name){const selected=['dark','glassmorphic','frosted-glass'].includes(name)?name:'dark';document.body.dataset.theme=selected;return selected;}
@@ -59,13 +61,45 @@ function renderBrowserSettings(content){
  const previous=lastWebTab&&tabs.includes(lastWebTab)?lastWebTab:null;
  if(previous){const resume=make('button','Return to browser','chroma-action secondary');resume.type='button';resume.onclick=()=>navigate(previous);content.append(resume);}
 }
+function mountGallery(content){
+ const area=make('section',null,'privacy-gallery');area.append(make('h3','Privacy artwork'));
+ const message=make('p','Loading saved images…','browser-setting-message');message.setAttribute('role','status');
+ const grid=make('div',null,'privacy-gallery-grid');area.append(grid,message);content.append(area);
+ const upload=make('input');upload.type='file';upload.accept='image/png,image/jpeg,image/webp';upload.setAttribute('aria-label','Upload privacy artwork');
+ const clear=make('button','Use default screen','chroma-action secondary');clear.type='button';area.append(upload,clear);
+ let busy=false;
+ function draw(gallery){
+  applyGallery(gallery);grid.replaceChildren();
+  clear.disabled=busy||!gallery.selected;
+  for(const image of gallery.images){
+   const card=make('div',null,'privacy-gallery-card'),thumb=make('img');thumb.src=image.url;thumb.alt='';thumb.loading='lazy';
+   const label=make('span',image.name),use=make('button',image.id===gallery.selected?'Selected':'Select','chroma-action secondary'),remove=make('button','Remove','chroma-action secondary');
+   use.type=remove.type='button';use.disabled=busy||image.id===gallery.selected;remove.disabled=busy;
+   use.onclick=()=>mutate({action:'select',id:image.id});remove.onclick=()=>mutate({action:'remove',id:image.id});
+   card.append(thumb,label,use,remove);grid.append(card);
+  }
+ }
+ async function mutate(input){
+  if(busy)return;busy=true;upload.disabled=clear.disabled=true;for(const button of grid.querySelectorAll('button'))button.disabled=true;
+  try{const result=await api('/api/admin/privacy/gallery',input);busy=false;draw(result);message.textContent='Saved for all signed-in users.';}
+  catch(e){message.textContent=e.message;busy=false;try{draw(await api('/api/privacy/gallery'));}catch{}}
+  finally{busy=false;upload.disabled=false;upload.value='';}
+ }
+ clear.onclick=()=>mutate({action:'select',id:null});
+ upload.onchange=()=>{
+  const file=upload.files?.[0];if(!file)return;
+  if(file.size>512*1024||!['image/png','image/jpeg','image/webp'].includes(file.type)){message.textContent='Choose a PNG, JPEG or WebP under 512 KB.';upload.value='';return;}
+  const reader=new FileReader();reader.onload=()=>mutate({action:'add',name:file.name,data:reader.result});reader.onerror=()=>{message.textContent='Could not read image.';};reader.readAsDataURL(file);
+ };
+ api('/api/privacy/gallery').then(gallery=>{if(!area.isConnected)return;draw(gallery);message.textContent='Up to six images. The selected artwork appears on the branded privacy screen.';}).catch(e=>{message.textContent=e.message;});
+}
 function renderPrivacySettings(content){
  content.append(make('h2','Privacy','settings-section-name'));
  const group=make('div',null,'settings-group'),toggle=make('input');
  toggle.type='checkbox';toggle.checked=privacyEnabled;toggle.setAttribute('aria-label','Automatic privacy screen');
  const message=make('p',null,'browser-setting-message');message.setAttribute('role','status');
  toggle.onchange=()=>{privacyEnabled=toggle.checked;privacyCover.setEnabled(privacyEnabled);const saved=savePrivacy(localStorage,user.id,privacyEnabled);message.textContent=saved?'Preference saved on this device.':'Preference applies this session only.';};
- group.append(settingRow('Privacy screen','Cover Chroma when the window loses focus. Automatically restore on return.',toggle),message);content.append(group);
+ group.append(settingRow('Privacy screen','Cover Chroma when the window loses focus. Automatically restore on return.',toggle),message);content.append(group);if(user.role==='admin')mountGallery(content);
 }
 function renderSettings(){const shell=make('div',null,'settings-shell'),side=make('aside',null,'settings-sidebar'),nav=make('nav',null,'settings-nav');side.append(make('h2','Settings','settings-sidebar-heading'),nav);const main=make('div',null,'settings-main'),content=make('div',null,'settings-content');main.append(content);shell.append(side,main);stage.append(shell);const sections=['Appearance','Browser','Privacy','Account'];for(const name of sections){const b=make('button',name,'settings-nav-item');b.type='button';b.onclick=()=>{for(const el of nav.children)el.classList.toggle('active',el===b);content.replaceChildren();if(name==='Browser'){renderBrowserSettings(content);return;}if(name==='Privacy'){renderPrivacySettings(content);return;}if(name==='Account'){const go=make('button','Manage account','chroma-action');go.onclick=()=>openScene('account');content.append(make('h2','Account','settings-section-name'),settingRow('Signed in as',user.username,go));return;}content.append(make('h2','Appearance','settings-section-name'));const group=make('div',null,'settings-group');const select=make('select');for(const [id,label] of [['dark','Dark'],['glassmorphic','Glassmorphic'],['frosted-glass','Frosted Glass']]){const option=make('option',label);option.value=id;select.append(option);}select.value=theme(localStorage.getItem(themeKey()));select.onchange=()=>localStorage.setItem(themeKey(),theme(select.value));group.append(settingRow('Theme','Dark is the original Achroma appearance.',select));const motion=make('input');motion.type='checkbox';motion.checked=localStorage.getItem('chroma.motion')!=='off';motion.onchange=()=>{localStorage.setItem('chroma.motion',motion.checked?'on':'off');updateMotion();};group.append(settingRow('Animated background','Play the original background video.',motion));content.append(group);};nav.append(b);}nav.firstChild.click();}
 async function renderAccount(){const box=empty(user.username,'Account · '+user.role);const logout=make('button','Sign out','chroma-action');logout.onclick=async()=>{logout.disabled=true;try{await api('/api/logout',{});location.reload();}catch(e){logout.disabled=false;box.append(make('p',e.message));}};box.append(logout);if(!['admin','account_manager'].includes(user.role))return;const pending=make('div');pending.append(make('h2','Pending accounts'));box.append(pending);const list=make('div');pending.append(list);async function refresh(){list.replaceChildren(make('p','Loading…'));try{const result=await api('/api/admin/accounts/pending');list.replaceChildren();if(!result.accounts.length)list.append(make('p','No pending requests.'));for(const account of result.accounts){const row=make('div',null,'account-row');row.append(make('span',account.username));for(const action of ['approve','reject']){const b=make('button',action==='approve'?'Approve':'Reject','chroma-action '+(action==='reject'?'secondary':''));b.onclick=async()=>{for(const b of $$('button',row))b.disabled=true;try{await api('/api/admin/accounts/decision',{id:account.id,action});await refresh();}catch(e){row.append(make('p',e.message));for(const b of $$('button',row))b.disabled=false;}};row.append(b);}list.append(row);}}catch(e){list.replaceChildren(make('p',e.message));}}await refresh();if(user.role!=='admin')return;
@@ -74,7 +108,7 @@ async function renderAccount(){const box=empty(user.username,'Account · '+user.
 }
 function updateMotion(){const video=$('#bg-video');if(localStorage.getItem('chroma.motion')==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches||document.hidden)video.pause();else video.play().catch(()=>{});}
 function authScreen(){const cover=make('div',null,'auth-cover');const card=make('section',null,'modal-card');const title=make('h1','Sign in to Chroma');const desc=make('p','Use your existing account.');const form=make('form',null,'chroma-form');const name=make('input',null,'chroma-field');name.placeholder='Username';name.autocomplete='username';name.required=true;name.maxLength=32;name.setAttribute('aria-label','Username');const pass=make('input',null,'chroma-field');pass.type='password';pass.placeholder='Password';pass.autocomplete='current-password';pass.required=true;pass.maxLength=128;pass.setAttribute('aria-label','Password');const msg=make('div',null,'chroma-status');msg.setAttribute('role','status');const submit=make('button','Sign in','chroma-action');submit.type='submit';const toggle=make('button','Request an account','chroma-action secondary');toggle.type='button';let registering=false;toggle.onclick=()=>{registering=!registering;title.textContent=registering?'Request an account':'Sign in to Chroma';desc.textContent=registering?'An administrator must approve your account.':'Use your existing account.';submit.textContent=registering?'Request account':'Sign in';toggle.textContent=registering?'Back to sign in':'Request an account';pass.autocomplete=registering?'new-password':'current-password';status(msg,'');};form.onsubmit=async e=>{e.preventDefault();submit.disabled=toggle.disabled=true;try{const data=await api(registering?'/api/register':'/api/login',{username:name.value,password:pass.value});pass.value='';if(registering){toggle.disabled=false;toggle.click();status(msg,'Request received. Wait for an administrator to approve it.');}else if(data.user){cover.remove();start(data.user);}}catch(e){status(msg,e.message,true);}finally{submit.disabled=toggle.disabled=false;}};form.append(name,pass,msg,submit,toggle);card.append(title,desc,form);cover.append(card);document.body.append(cover);$('#root').inert=true;}
-function start(account){user=account;browserEngine=readEngine(localStorage,user.id);lastWebTab=null;$('#root').inert=false;privacyEnabled=readPrivacy(localStorage,user.id);privacyCover.setEnabled(privacyEnabled);theme(localStorage.getItem(themeKey()));$('.cloud-sync-name').textContent=user.username;paintTabs();render();updateMotion();}
+function start(account){user=account;browserEngine=readEngine(localStorage,user.id);lastWebTab=null;$('#root').inert=false;privacyEnabled=readPrivacy(localStorage,user.id);privacyCover.setEnabled(privacyEnabled);refreshGallery();theme(localStorage.getItem(themeKey()));$('.cloud-sync-name').textContent=user.username;paintTabs();render();updateMotion();}
 const shortcutRoot=$('#sidebar-shortcuts'),shortcutModal=$('#shortcut-modal'),shortcutForm=$('#shortcut-form');
 const storedShortcuts=()=>{try{return JSON.parse(localStorage.getItem('chroma.shortcuts')||'[]').filter(x=>typeof x==='string'&&toURL(x)===x).slice(0,12);}catch{return [];}};
 function customShortcuts(){for(const el of $$('[data-custom-shortcut]',shortcutRoot))el.remove();for(const url of storedShortcuts()){const b=make('button',new URL(url).hostname.slice(0,8),'sidebar-shortcut');b.dataset.customShortcut=url;b.type='button';b.title=url;b.onclick=()=>openAddress(url);shortcutRoot.insertBefore(b,$('#add-shortcut-btn'));}}

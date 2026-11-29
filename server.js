@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {galleryState,galleryView,changeGallery,decodeImage} from './privacy-gallery.js';
 import {readPreview} from './browser-preview.js';
 import {readFile,mkdir,writeFile,rename,stat} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
@@ -32,11 +33,23 @@ const attempts=new Map();
 function limited(req,action,max){const key=(req.socket.remoteAddress||'')+action,now=Date.now();const arr=(attempts.get(key)||[]).filter(t=>now-t<600000);arr.push(now);attempts.set(key,arr);return arr.length>max;}
 function reply(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));}
 const fail=(res,status,error)=>reply(res,status,{error});
-async function body(req){if(!req.headers['content-type']?.startsWith('application/json'))throw Error('JSON required');let text='';for await(const chunk of req){text+=chunk;if(text.length>16000)throw Error('Request too large');}const data=JSON.parse(text||'{}');if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Invalid request');return data;}
+async function body(req,max=16000){if(!req.headers['content-type']?.startsWith('application/json'))throw Error('JSON required');let text='';for await(const chunk of req){text+=chunk;if(text.length>max)throw Error('Request too large');}const data=JSON.parse(text||'{}');if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Invalid request');return data;}
 async function api(req,res,url){
  const u=account(req),p=url.pathname,m=req.method;
  if(m==='GET'&&p==='/api/me')return reply(res,200,{user:publicUser(u)});
  if(m==='GET'&&p==='/api/health')return reply(res,200,{ok:true});
+ if(m==='GET'&&p==='/api/privacy/gallery'){
+  if(!u)return fail(res,401,'Sign in required');
+  return reply(res,200,galleryView(db,u.role==='admin'));
+ }
+ if(m==='GET'&&/^\/api\/privacy\/image\/[a-f0-9]{24}$/.test(p)){
+  if(!u)return fail(res,401,'Sign in required');
+  const gallery=galleryState(db),image=gallery.images.find(x=>x.id===p.split('/').at(-1));
+  if(!image||(u.role!=='admin'&&gallery.selected!==image.id))return fail(res,404,'Image not found');
+  const {type,bytes}=decodeImage(image.data);
+  res.writeHead(200,{'Content-Type':type,'Content-Length':bytes.length,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"});
+  return res.end(bytes);
+ }
  if(m==='GET'&&p==='/api/browser/document'){
   if(!u)return fail(res,401,'Sign in required');
   if(limited(req,'browser-document:'+u.id,30))return fail(res,429,'Too many requests. Try again later.');
@@ -65,6 +78,12 @@ async function api(req,res,url){
  }
  if(m!=='POST')return fail(res,404,'Not found');
  const origin=req.headers.origin;if(origin&&origin!==`https://${req.headers.host}`&&origin!==`http://${req.headers.host}`)return fail(res,403,'Invalid origin');
+ if(p==='/api/admin/privacy/gallery'){
+  if(!u||u.role!=='admin')return fail(res,403,'Administrator required');
+  if(limited(req,'privacy-gallery:'+u.id,30))return fail(res,429,'Try again later');
+  let result;try{const input=await body(req,710000);result=changeGallery(db,input);}catch(e){return fail(res,400,e.message);}
+  await persist();return reply(res,200,result);
+ }
  let b;try{b=await body(req)}catch(e){return fail(res,400,e.message)}
  if(p==='/api/register'){
   if(limited(req,'register',7))return fail(res,429,'Try again later');
@@ -112,4 +131,4 @@ const server=http.createServer(async(req,res)=>{try{
  let start=0,end=st.size-1,status=200;const range=req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);if(range&&path.extname(file)==='.mp4'){start=Number(range[1]);end=range[2]?Math.min(Number(range[2]),end):end;if(start>end){res.writeHead(416,{'Content-Range':`bytes */${st.size}`});return res.end();}status=206;headers['Content-Range']=`bytes ${start}-${end}/${st.size}`;headers['Accept-Ranges']='bytes';}
  headers['Content-Length']=end-start+1;res.writeHead(status,headers);if(req.method==='HEAD')return res.end();createReadStream(file,{start,end}).pipe(res);
  }catch(e){console.error(e.message);if(!res.headersSent)fail(res,500,'Request failed');else res.end();}});
-server.listen(Number(process.env.PORT||3080),'0.0.0.0',()=>console.log('Chroma ready'));
+server.listen(Number(process.env.PORT||3080),process.env.IP||'::',()=>console.log('Chroma ready'));
