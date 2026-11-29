@@ -84,3 +84,21 @@
  #chroma-shell .center-content{left:50vw}
 }
 @media(prefers-reduced-motion:reduce){#chroma-shell *{transition:none!important;animation:none!important}.chroma-bg::before,.chroma-auth-bg::before{animation:none}}
+
+#chroma-shell .chroma-shortcut-wrap{position:relative;min-width:0}
+#chroma-shell .chroma-shortcut-wrap .sidebar-shortcut{width:100%}
+#chroma-shell .chroma-shortcut-remove{position:absolute;top:2px;right:3px;width:18px;height:18px;border-radius:5px;background:#000a;color:#eee;opacity:0}
+#chroma-shell .chroma-shortcut-wrap:hover .chroma-shortcut-remove,#chroma-shell .chroma-shortcut-remove:focus-visible{opacity:1}
+#chroma-shell .sidebar-shortcuts{max-height:35vh;overflow:auto}
+.chroma-app{max-width:1200px;margin:auto;padding:20px 12px;color:#eee}
+.chroma-app header{margin:0 0 24px}
+.chroma-app h1{font-size:28px;font-weight:650;letter-spacing:-.04em;margin:0 0 6px}
+.chroma-app p,.chroma-app small{color:#aaa;font-size:13px}
+.chroma-app-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.chroma-app-card{min-height:100px;padding:16px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;gap:8px;background:#ffffff09;border:1px solid #ffffff14;border-radius:10px;color:#eee;text-decoration:none;overflow-wrap:anywhere;cursor:pointer}
+.chroma-app-card:hover{background:#ffffff14;border-color:#ffffff30}
+.chroma-app-card strong{font-size:14px;font-weight:550}
+.chroma-game-tools{display:flex;gap:8px;margin-bottom:12px}
+.chroma-game-tools input{flex:1;min-width:0;background:#080808;border:1px solid #ffffff24;border-radius:9px;color:#eee;padding:10px}
+.chroma-app button:not(.chroma-app-card),.chroma-app [data-selection] a{border:1px solid #ffffff24;border-radius:8px;padding:9px 12px;background:#ffffff0a;color:#eee;margin:4px;cursor:pointer}
+.chroma-app [data-selection]{padding:16px;background:#ffffff08;border:1px solid #ffffff14;border-radius:12px;margin-top:16px}
