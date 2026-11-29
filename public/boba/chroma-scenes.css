@@ -1,0 +1,113 @@
+/* Chroma's scene system. Shared surfaces change together without remounting apps. */
+:root[data-chroma-theme="dark"]{--chroma-page:#111;--chroma-panel:#171717;--chroma-inset:#1d1d1d;--chroma-bar:#0c0c0c;--chroma-line:#ffffff18;--chroma-hover:#ffffff10;--chroma-blur:0px;--chroma-shadow:none;--chroma-backdrop:0}
+:root[data-chroma-theme="glassmorphic"]{--chroma-page:#0d0d14a6;--chroma-panel:#22212e86;--chroma-inset:#ffffff0c;--chroma-bar:#0c0c12ad;--chroma-line:#ffffff24;--chroma-hover:#ffffff16;--chroma-blur:14px;--chroma-shadow:inset 0 1px 0 #ffffff12,0 10px 32px #0002;--chroma-backdrop:1}
+:root[data-chroma-theme="frosted-glass"]{--chroma-page:#1919239e;--chroma-panel:#b8b6cd26;--chroma-inset:#ffffff13;--chroma-bar:#5e5b6f55;--chroma-line:#ffffff36;--chroma-hover:#ffffff20;--chroma-blur:48px;--chroma-shadow:inset 0 1px 0 #ffffff28,0 10px 32px #0002;--chroma-backdrop:1}
+:root[data-fx="lite"]{--chroma-blur:0px;--chroma-shadow:none}
+:root[data-chroma-theme].chroma-ui{--g1:var(--chroma-page);--g2:var(--chroma-panel);--g3:var(--chroma-inset);--hair:var(--chroma-line);--hair-2:var(--chroma-line);--acc:#fff!important;--acc-ink:#111!important}
+:root.chroma-ui[data-chroma-theme] #views{background:var(--chroma-page);backdrop-filter:blur(var(--chroma-blur))}
+:root.chroma-home[data-chroma-theme] #views{background:transparent;backdrop-filter:none}
+:root[data-chroma-theme] #chroma-shell .chroma-bg,:root[data-chroma-theme] .chroma-auth-bg{opacity:var(--chroma-backdrop)}
+:root[data-chroma-theme] #chroma-shell .sidebar,:root[data-chroma-theme] #chroma-shell .topbar{background:var(--chroma-bar);border-color:var(--chroma-line);backdrop-filter:blur(var(--chroma-blur));-webkit-backdrop-filter:blur(var(--chroma-blur))}
+:root[data-chroma-theme] #chroma-shell .sidebar-shortcut,:root[data-chroma-theme] #chroma-shell .search,:root[data-chroma-theme] #chroma-shell .url-bar,:root[data-chroma-theme] #chroma-shell .quick-link{background:var(--chroma-panel);border:1px solid var(--chroma-line);box-shadow:var(--chroma-shadow);backdrop-filter:blur(var(--chroma-blur))}
+:root[data-chroma-theme] #chroma-shell .sidebar-tab.active{background:#f3f3f3;color:#111;box-shadow:none}
+:root[data-chroma-theme] #chroma-shell .sidebar-nav-item:hover,:root[data-chroma-theme] #chroma-shell .sidebar-nav-item[aria-current="page"]{background:var(--chroma-hover)}
+:root[data-chroma-theme] #chroma-shell .search:focus-within,:root[data-chroma-theme] #chroma-shell .url-bar:focus-within{border-color:#ffffff8c}
+:root[data-chroma-theme="dark"] #chroma-shell .chroma-title{filter:none}
+:root[data-chroma-theme="frosted-glass"] #chroma-shell .chroma-title{filter:drop-shadow(0 2px 20px #ffffff80)}
+:root[data-chroma-theme="frosted-glass"] .chroma-bg::before,:root[data-chroma-theme="frosted-glass"] .chroma-auth-bg::before{filter:blur(74px);opacity:.8}
+:root[data-fx="lite"] .chroma-bg::before,:root[data-fx="lite"] .chroma-auth-bg::before{animation:none}
+.chroma-scene-heading{margin-bottom:28px}
+:root.chroma-ui .chroma-scene-heading h1{font-size:32px;line-height:1.15;letter-spacing:-.045em;font-weight:650;margin:0 0 7px;color:#fff}
+.chroma-scene-heading p{font-size:13px;color:#b3b3bd;margin:0}
+:root.chroma-ui .chroma-settings{max-width:920px;padding:24px 20px 56px;margin:0 auto}
+.chroma-settings-nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:34px}
+.chroma-settings-nav a{padding:8px 13px;border:1px solid var(--chroma-line);border-radius:8px;color:#ccc;text-decoration:none;font-size:13px;background:var(--chroma-inset)}
+.chroma-settings-nav a:hover{background:var(--chroma-hover);color:white}
+.chroma-settings-section{margin:0 0 30px;scroll-margin-top:18px}
+.chroma-settings-section h2{font-size:17px;font-weight:620;margin:0 0 12px;letter-spacing:-.02em}
+.chroma-setting-description{color:#aaa;font-size:13px;margin:-5px 0 16px}
+.chroma-theme-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+:root.chroma-ui .chroma-theme-card{height:auto;display:flex;flex-direction:column;text-align:left;align-items:stretch;padding:8px 8px 12px;border-radius:12px;border:1px solid var(--chroma-line);background:var(--chroma-panel);box-shadow:var(--chroma-shadow);gap:5px;color:#ddd;min-width:0}
+:root.chroma-ui .chroma-theme-card.on{border-color:#fff;box-shadow:0 0 0 1px #fff}
+.chroma-theme-preview{display:flex;gap:5px;height:100px;padding:8px;border-radius:7px;border:1px solid #ffffff24;overflow:hidden;position:relative}
+.chroma-theme-preview[data-preview="dark"]{background:#141414}
+.chroma-theme-preview[data-preview="glassmorphic"]{background:radial-gradient(ellipse at 80% 90%,#735abd,#171526 65%,#101014)}
+.chroma-theme-preview[data-preview="frosted-glass"]{background:radial-gradient(ellipse at 80% 90%,#9b8eb7,#4b465d 70%,#292731)}
+.chroma-theme-preview>i{width:26%;border-radius:5px;background:#ffffff13;border:1px solid #ffffff22}
+.chroma-theme-preview>b{flex:1;display:flex;flex-direction:column;gap:6px}
+.chroma-theme-preview>b i{flex:1;border:1px solid #ffffff20;background:#ffffff0e;border-radius:5px}
+.chroma-theme-preview[data-preview="dark"]>i,.chroma-theme-preview[data-preview="dark"]>b i{background:#242424;border-color:#ffffff0d}
+.chroma-theme-preview[data-preview="frosted-glass"]>i,.chroma-theme-preview[data-preview="frosted-glass"]>b i{background:#ffffff28;backdrop-filter:blur(12px)}
+.chroma-theme-name{font-size:13px;font-weight:620;padding:3px 4px 0}
+.chroma-theme-card small{font-size:11px;font-weight:400;color:#aaa;line-height:1.4;padding:0 4px}
+.chroma-settings-card{background:var(--chroma-panel);border:1px solid var(--chroma-line);border-radius:12px;box-shadow:var(--chroma-shadow);overflow:hidden}
+:root.chroma-ui .chroma-settings-card .lr{min-height:58px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--chroma-line)}
+.chroma-settings-card .lr:last-child{border-bottom:0}
+.chroma-settings-card .lr h3{font-size:13px;font-weight:550;margin:0}
+.chroma-settings-card small{display:block;font-size:12px;color:#a9a9b3;margin-top:5px}
+.chroma-settings-card [hidden]{display:none!important}
+.chroma-inline-actions{display:flex;flex-wrap:wrap;gap:6px}
+.chroma-diagnostics{white-space:pre-wrap;overflow-wrap:anywhere;max-height:210px;overflow:auto;font:11px/1.6 ui-monospace,monospace;padding:14px;margin:10px 16px;border-radius:8px;background:#0005;color:#d4d4dc}
+:root.chroma-ui .chroma-settings-card .native-tab-note{padding:0 16px;color:#aaa;font-size:12px}
+:root.chroma-ui .chroma-settings-card .btn,:root.chroma-ui .chroma-settings-card .fld,:root.chroma-ui .chroma-settings-card select{background:var(--chroma-inset);border:1px solid var(--chroma-line);color:#eee;box-shadow:none;border-radius:8px}
+:root.chroma-ui .chroma-settings-card .seg{background:var(--chroma-inset);border:1px solid var(--chroma-line)}
+:root.chroma-ui .chroma-settings-card input[type="checkbox"]{accent-color:#fff}
+:root.chroma-ui .chroma-app-card{background:var(--chroma-panel);border-color:var(--chroma-line);box-shadow:var(--chroma-shadow);border-radius:12px}
+:root.chroma-ui .chroma-app-card:hover{background:var(--chroma-hover)}
+:root.chroma-ui .chroma-app{padding:28px 12px}
+:root.chroma-ui .chroma-app header h1{font-size:32px}
+:root.chroma-ui .chroma-game-tools input{background:var(--chroma-panel);border-color:var(--chroma-line)}
+/* AI: a dedicated writing workspace, rather than the previous colored chat UI. */
+:root.chroma-ui .ai{display:grid;grid-template-columns:220px minmax(0,1fr);height:100%;min-height:0;background:transparent}
+:root.chroma-ui .ai-side{padding:18px 12px;background:var(--chroma-bar);border-right:1px solid var(--chroma-line);box-shadow:none;gap:12px}
+:root.chroma-ui .ai-side .btn.k{background:#f4f4f4;color:#111;border-radius:8px;height:36px;font-weight:600}
+:root.chroma-ui .ai-main{background:transparent;padding:16px 22px 20px}
+:root.chroma-ui .ai-find,:root.chroma-ui .ai-it.on,:root.chroma-ui .ai-u{background:var(--chroma-inset);border:1px solid var(--chroma-line);box-shadow:none}
+:root.chroma-ui .ai-box{background:var(--chroma-panel);border:1px solid var(--chroma-line);box-shadow:var(--chroma-shadow);border-radius:16px;padding:14px}
+:root.chroma-ui .ai-hi h1{font-weight:550;font-size:clamp(22px,3vw,36px);letter-spacing:-.045em}
+:root.chroma-ui .sugs button{background:var(--chroma-panel);border:1px solid var(--chroma-line);border-radius:10px;color:#d4d4dc}
+:root.chroma-ui .ai-thread .ai-in{max-width:760px;margin:auto}
+:root.chroma-ui .ai-tools .cb{background:#fff;color:#111}
+:root.chroma-ui .ai-a{color:#eee}
+:root.chroma-ui .ai-u{border-radius:12px}
+:root.chroma-ui .ai-menu{background:#202024;border:1px solid var(--chroma-line)}
+/* Community: retain the actual message and member handlers, reduce chrome. */
+:root.chroma-ui .native-messenger{grid-template-columns:190px minmax(0,1fr) 180px;background:transparent;border-radius:0;box-shadow:none}
+:root.chroma-ui .native-messenger .cel-chat-rail{display:none}
+:root.chroma-ui .native-messenger .native-rooms,:root.chroma-ui .native-messenger .native-members{background:var(--chroma-bar);border-color:var(--chroma-line);padding:16px 12px}
+:root.chroma-ui .native-messenger .native-conversation{background:transparent;padding:0}
+:root.chroma-ui .native-messenger .native-chat-head{height:59px;padding:12px 18px;border-color:var(--chroma-line)}
+:root.chroma-ui .native-messenger .native-chat-link.on{background:var(--chroma-hover);box-shadow:none;color:white}
+:root.chroma-ui .native-messenger .native-chat-link{border-radius:7px;padding:8px 9px}
+:root.chroma-ui .native-messenger .native-feed{padding:18px 14px;gap:5px}
+:root.chroma-ui .native-messenger .native-message{border-radius:8px;padding:9px}
+:root.chroma-ui .native-messenger .native-person-icon{border:1px solid var(--chroma-line);background:var(--chroma-inset);border-radius:10px;color:#eee}
+:root.chroma-ui .native-messenger .native-compose{background:var(--chroma-panel);border-color:var(--chroma-line);box-shadow:var(--chroma-shadow);border-radius:12px}
+:root.chroma-ui .native-messenger .native-compose textarea{background:transparent}
+:root.chroma-ui .native-messenger .native-compose .cb{background:#fff;color:#111}
+:root.chroma-ui .native-messenger .native-members .fld,:root.chroma-ui .native-messenger select{background:var(--chroma-inset);border-color:var(--chroma-line)}
+/* Account and staff console */
+:root.chroma-ui .acct{max-width:880px;padding:22px 12px;margin:auto}
+:root.chroma-ui .acg{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+:root.chroma-ui .acg .pass{grid-column:1/-1;background:var(--chroma-panel);border:1px solid var(--chroma-line);box-shadow:var(--chroma-shadow);border-radius:14px;padding:22px;color:#fff}
+:root.chroma-ui .acg .pass .av{background:var(--chroma-inset);border:1px solid var(--chroma-line);color:#fff}
+:root.chroma-ui .acg .pass .pb{border:1px solid var(--chroma-line);background:var(--chroma-inset);color:#fff}
+:root.chroma-ui .acg .grp,:root.chroma-ui .native-admin .grp{background:var(--chroma-panel);border:1px solid var(--chroma-line);box-shadow:var(--chroma-shadow);border-radius:12px}
+:root.chroma-ui .acg .wide{grid-column:1/-1}
+:root.chroma-ui .acg .lic{background:var(--chroma-inset)!important;color:#ddd}
+:root.chroma-ui .native-admin{max-width:920px;padding:24px 20px 50px}
+:root.chroma-ui .native-admin .gt{font-size:13px;text-transform:none;letter-spacing:0;font-weight:620;color:#eee;margin:22px 0 10px}
+:root.chroma-ui .native-admin .fld,:root.chroma-ui .native-admin select,:root.chroma-ui .native-announce-editor{background:var(--chroma-inset);border:1px solid var(--chroma-line);box-shadow:none;color:#eee}
+:root.chroma-ui .native-admin .btn.k{background:#fff;color:#111}
+:root.chroma-ui .native-admin .lr{border-color:var(--chroma-line)}
+/* Browser new-tab page: uses the same centered search as Home. */
+:root.chroma-ui .wv .page{background:transparent}
+:root.chroma-ui .wv .home{background:transparent}
+:root.chroma-ui .wv .home .hwm{display:none}
+:root.chroma-ui .wv .home .hcol{width:min(480px,90%);margin:auto}
+:root.chroma-ui .wv .big-q{background:var(--chroma-panel);border:1px solid var(--chroma-line);box-shadow:var(--chroma-shadow);border-radius:14px}
+:root.chroma-ui .wv .clock .t{color:#eee;font-weight:400;letter-spacing:-.06em}
+:root.chroma-ui .wv .native-browser-error{background:var(--chroma-panel);border:1px solid var(--chroma-line);box-shadow:var(--chroma-shadow)}
+@media(max-width:1050px){:root.chroma-ui .native-messenger{grid-template-columns:155px minmax(0,1fr)}:root.chroma-ui .native-messenger .native-members{display:none}}
+@media(max-width:700px){:root.chroma-ui .ai{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}:root.chroma-ui .ai-side{flex-direction:row;max-height:86px;overflow:auto;border-right:0;border-bottom:1px solid var(--chroma-line)}:root.chroma-ui .ai-side .btn{width:auto;flex-shrink:0}:root.chroma-ui .ai-main{padding:10px}:root.chroma-ui .native-messenger{grid-template-columns:105px minmax(0,1fr)}:root.chroma-ui .native-messenger .native-rooms{padding:10px 6px}:root.chroma-ui .native-messenger .native-feed{padding:10px 5px}:root.chroma-ui .chroma-settings{padding:16px 8px 40px}.chroma-theme-gallery{grid-template-columns:1fr}.chroma-theme-preview{height:84px}.chroma-settings-card .lr{flex-wrap:wrap}:root.chroma-ui .acg{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.chroma-theme-card,.chroma-settings-nav a{transition:none!important}}
