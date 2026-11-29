@@ -11,4 +11,4 @@
 
 :root[data-chroma-theme] .auth-page .auth{background:var(--chroma-panel);border-color:var(--chroma-line);box-shadow:var(--chroma-shadow);backdrop-filter:blur(var(--chroma-blur))}
 :root[data-chroma-theme] .auth .fld{background:var(--chroma-inset);border-color:var(--chroma-line)}
-:root[data-chroma-theme="dark"] .viper-auth-brand strong{filter:none}
+:root[data-chroma-theme="dark"] .viper-auth-brand strong{filter:drop-shadow(0 0 14px #ffffff65)}
