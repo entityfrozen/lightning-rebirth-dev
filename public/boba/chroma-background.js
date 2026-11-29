@@ -11,8 +11,9 @@ export function mountBackdrop(host){
  video.src=src;
  video.addEventListener('error',()=>{video.remove();URL.revokeObjectURL(src)},{once:true});
  host.append(video);
- function refresh(){if(motion.matches||document.hidden)video.pause();else video.play().catch(()=>{});}
+ function refresh(){if(motion.matches||document.hidden||document.documentElement.dataset.chromaTheme==='dark'||document.documentElement.dataset.fx==='lite')video.pause();else video.play().catch(()=>{});}
  motion.addEventListener('change',refresh);
  document.addEventListener('visibilitychange',refresh);
+ new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:['data-chroma-theme','data-fx']});
  refresh();
 }
