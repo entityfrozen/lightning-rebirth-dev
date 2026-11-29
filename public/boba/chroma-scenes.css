@@ -1,5 +1,5 @@
 /* Chroma's scene system. Shared surfaces change together without remounting apps. */
-:root[data-chroma-theme="dark"]{--chroma-page:#111;--chroma-panel:#171717;--chroma-inset:#1d1d1d;--chroma-bar:#0c0c0c;--chroma-line:#ffffff18;--chroma-hover:#ffffff10;--chroma-blur:0px;--chroma-shadow:none;--chroma-backdrop:0}
+:root[data-chroma-theme="dark"]{--chroma-page:#080808e6;--chroma-panel:#080808d9;--chroma-inset:#ffffff0d;--chroma-bar:#000000a6;--chroma-line:#ffffff14;--chroma-hover:#ffffff14;--chroma-blur:40px;--chroma-shadow:none;--chroma-backdrop:1}
 :root[data-chroma-theme="glassmorphic"]{--chroma-page:#0d0d14a6;--chroma-panel:#22212e86;--chroma-inset:#ffffff0c;--chroma-bar:#0c0c12ad;--chroma-line:#ffffff24;--chroma-hover:#ffffff16;--chroma-blur:14px;--chroma-shadow:inset 0 1px 0 #ffffff12,0 10px 32px #0002;--chroma-backdrop:1}
 :root[data-chroma-theme="frosted-glass"]{--chroma-page:#1919239e;--chroma-panel:#b8b6cd26;--chroma-inset:#ffffff13;--chroma-bar:#5e5b6f55;--chroma-line:#ffffff36;--chroma-hover:#ffffff20;--chroma-blur:48px;--chroma-shadow:inset 0 1px 0 #ffffff28,0 10px 32px #0002;--chroma-backdrop:1}
 :root[data-fx="lite"]{--chroma-blur:0px;--chroma-shadow:none}
@@ -12,7 +12,23 @@
 :root[data-chroma-theme] #chroma-shell .sidebar-tab.active{background:#f3f3f3;color:#111;box-shadow:none}
 :root[data-chroma-theme] #chroma-shell .sidebar-nav-item:hover,:root[data-chroma-theme] #chroma-shell .sidebar-nav-item[aria-current="page"]{background:var(--chroma-hover)}
 :root[data-chroma-theme] #chroma-shell .search:focus-within,:root[data-chroma-theme] #chroma-shell .url-bar:focus-within{border-color:#ffffff8c}
-:root[data-chroma-theme="dark"] #chroma-shell .chroma-title{filter:none}
+:root[data-chroma-theme="dark"] #chroma-shell .chroma-title{filter:drop-shadow(0 0 14px #ffffff8c) drop-shadow(0 0 34px #ffffff4d)}
+/* Default Achroma colors and geometry, taken from the captured live DOM. */
+:root[data-chroma-theme="dark"] #chroma-shell .sidebar{background:#000000a6;border-right:1px solid #ffffff14}
+:root[data-chroma-theme="dark"] #chroma-shell .topbar{background:#000000c7;border-bottom:1px solid #ffffff14}
+:root[data-chroma-theme="dark"] #chroma-shell .sidebar-shortcut{background:#ffffff0d;border:none;backdrop-filter:none}
+:root[data-chroma-theme="dark"] #chroma-shell .sidebar-shortcut:hover{background:#ffffff1a}
+:root[data-chroma-theme="dark"] #chroma-shell .sidebar-tab.active{background:#fff;color:#111}
+:root[data-chroma-theme="dark"] #chroma-shell .url-bar{background:#080808e6;border:1px solid #ffffff24;backdrop-filter:none;width:min(620px,calc(100% - 245px))}
+:root[data-chroma-theme="dark"] #chroma-shell .search{background:#080808d9;border:1px solid #ffffff2e;backdrop-filter:blur(30px)}
+:root[data-chroma-theme="dark"] #chroma-shell .quick-link{background:#080808d9;border:1px solid #ffffff1a;backdrop-filter:none}
+:root[data-chroma-theme="dark"] #chroma-shell .quick-link:hover{background:#ffffff14;border-color:#ffffff4d}
+:root[data-chroma-theme="dark"] .chroma-bg,:root[data-chroma-theme="dark"] .chroma-auth-bg{background:#000}
+:root[data-chroma-theme="dark"] .chroma-bg video,:root[data-chroma-theme="dark"] .chroma-auth-bg video{filter:none;object-position:50% calc(100% + max(0px,calc(.5 * max(100vh,62.5vw) - 43vh)))}
+:root[data-chroma-theme="dark"] .chroma-bg::before,:root[data-chroma-theme="dark"] .chroma-auth-bg::before{inset:0;filter:none;background:radial-gradient(ellipse 83% 58% at 50% -3%,#000 94%,transparent 100%),radial-gradient(ellipse at 59% 74%,#2473a7 0%,transparent 38%),radial-gradient(ellipse at 95% 95%,#7049b9 0%,transparent 62%),radial-gradient(ellipse at 8% 55%,#7253b3 0%,transparent 46%),#030305}
+:root[data-chroma-theme="dark"][data-fx="lite"] #chroma-shell .search{backdrop-filter:none}
+@media(max-width:700px){:root[data-chroma-theme="dark"] #chroma-shell .url-bar{width:calc(100% - 190px)}}
+
 :root[data-chroma-theme="frosted-glass"] #chroma-shell .chroma-title{filter:drop-shadow(0 2px 20px #ffffff80)}
 :root[data-chroma-theme="frosted-glass"] .chroma-bg::before,:root[data-chroma-theme="frosted-glass"] .chroma-auth-bg::before{filter:blur(74px);opacity:.8}
 :root[data-fx="lite"] .chroma-bg::before,:root[data-fx="lite"] .chroma-auth-bg::before{animation:none}
@@ -30,13 +46,13 @@
 :root.chroma-ui .chroma-theme-card{height:auto;display:flex;flex-direction:column;text-align:left;align-items:stretch;padding:8px 8px 12px;border-radius:12px;border:1px solid var(--chroma-line);background:var(--chroma-panel);box-shadow:var(--chroma-shadow);gap:5px;color:#ddd;min-width:0}
 :root.chroma-ui .chroma-theme-card.on{border-color:#fff;box-shadow:0 0 0 1px #fff}
 .chroma-theme-preview{display:flex;gap:5px;height:100px;padding:8px;border-radius:7px;border:1px solid #ffffff24;overflow:hidden;position:relative}
-.chroma-theme-preview[data-preview="dark"]{background:#141414}
+.chroma-theme-preview[data-preview="dark"]{background:radial-gradient(ellipse 90% 65% at 50% -6%,#000 90%,transparent 100%),radial-gradient(ellipse at 60% 74%,#2473a7,transparent 45%),radial-gradient(ellipse at 95% 95%,#7049b9,transparent 80%),#09090c}
 .chroma-theme-preview[data-preview="glassmorphic"]{background:radial-gradient(ellipse at 80% 90%,#735abd,#171526 65%,#101014)}
 .chroma-theme-preview[data-preview="frosted-glass"]{background:radial-gradient(ellipse at 80% 90%,#9b8eb7,#4b465d 70%,#292731)}
 .chroma-theme-preview>i{width:26%;border-radius:5px;background:#ffffff13;border:1px solid #ffffff22}
 .chroma-theme-preview>b{flex:1;display:flex;flex-direction:column;gap:6px}
 .chroma-theme-preview>b i{flex:1;border:1px solid #ffffff20;background:#ffffff0e;border-radius:5px}
-.chroma-theme-preview[data-preview="dark"]>i,.chroma-theme-preview[data-preview="dark"]>b i{background:#242424;border-color:#ffffff0d}
+.chroma-theme-preview[data-preview="dark"]>i,.chroma-theme-preview[data-preview="dark"]>b i{background:#000000a6;border-color:#ffffff14}
 .chroma-theme-preview[data-preview="frosted-glass"]>i,.chroma-theme-preview[data-preview="frosted-glass"]>b i{background:#ffffff28;backdrop-filter:blur(12px)}
 .chroma-theme-name{font-size:13px;font-weight:620;padding:3px 4px 0}
 .chroma-theme-card small{font-size:11px;font-weight:400;color:#aaa;line-height:1.4;padding:0 4px}
