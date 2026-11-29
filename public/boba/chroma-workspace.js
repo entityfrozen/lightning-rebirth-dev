@@ -1,30 +1,31 @@
 import './chroma.css';
 import {esc,ico} from './common.js';
 import {mountBackdrop} from './chroma-background.js';
+import {paths,brands} from './chroma-icons.js';
 
-const paths={
- home:'<path d="M3 10 12 3l9 7v11H3z"/><path d="M9 21v-8h6v8"/>',
- toggle:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
- back:'<path d="m12 19-7-7 7-7M19 12H5"/>',
- fwd:'<path d="M5 12h14m-7-7 7 7-7 7"/>',
- reload:'<path d="M3 12a9 9 0 0 1 16-6l2 2m0-5v5h-5M21 12a9 9 0 0 1-16 6l-2-2m0 5v-5h5"/>',
- search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.34-4.34"/>',
- focus:'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/>',
- plus:'<path d="M5 12h14m-7-7v14"/>',
- web:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
- chat:'<path d="M21 11a9 9 0 0 1-9 9c-2 0-4-.5-5-1l-5 2 2-5a9 9 0 1 1 17-5Z"/>',
- ai:'<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/><path d="M9 2v2m6-2v2M9 20v2m6-2v2M2 9h2m-2 6h2m16-6h2m-2 6h2"/>'
-};
-const icon=key=>paths[key]?'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">'+paths[key]+'</svg>':ico(key);
-const shortcuts=[
- ['youtube','YouTube','https://www.youtube.com/','<svg viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="4" fill="#f03"/><path d="m10 8 6 4-6 4z" fill="white"/></svg>'],
+const icon=key=>paths[key]?'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">'+paths[key]+'</svg>':ico(key);
+const defaults=[
+ ['youtube','YouTube','https://www.youtube.com/',brands.youtube],
  ['discord','Discord','https://discord.com/app',ico('discord')],
- ['spotify','Spotify','https://open.spotify.com/','<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#1ed760"/><path d="M6 9c5-2 10-1 13 1M7 13c4-1 8-.5 11 1M8 16c3-.8 6-.4 8 1" stroke="#111" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg>'],
- ['instagram','Instagram','https://www.instagram.com/','<svg viewBox="0 0 24 24" fill="none" stroke="#ed73bc" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#ed73bc"/></svg>']
+ ['google','Google','https://www.google.com/',brands.google],
+ ['spotify','Spotify','https://open.spotify.com/',brands.spotify],
+ ['instagram','Instagram','https://www.instagram.com/',ico('web')]
 ];
+function validSite(value){
+ try{const url=new URL(value.includes('://')?value:'https://'+value);
+ return ['https:','http:'].includes(url.protocol)&&!url.username&&!url.password?url.href:null;}catch{return null;}
+}
+function readShortcuts(key){
+ try{const saved=JSON.parse(localStorage.getItem(key));
+ if(Array.isArray(saved))return saved.filter(a=>Array.isArray(a)&&typeof a[0]==='string'&&typeof a[1]==='string'&&typeof a[2]==='string'&&validSite(a[2])).slice(0,15).map(([id,name,url])=>[id,name.slice(0,60),validSite(url),defaults.find(d=>d[0]===id)?.[3]||icon('web')]);
+ }catch{}
+ return defaults.slice();
+}
 
 export function mountChroma(root,browser,user,navigate,items){
  const html=document.documentElement;
+ const shortcutKey='chroma.shortcuts.'+String(user.id||user.username);
+ let shortcuts=readShortcuts(shortcutKey);
  html.classList.add('chroma-ui');
  const shell=document.createElement('div');
  shell.id='chroma-shell';
@@ -33,7 +34,7 @@ export function mountChroma(root,browser,user,navigate,items){
  shell.innerHTML=`
  <div class="chroma-bg" aria-hidden="true"></div>
  <aside class="sidebar" aria-label="Workspace">
-  <div class="sidebar-shortcuts">${shortcuts.map(([id,name,url,svg])=>`<button class="sidebar-shortcut" type="button" data-shortcut="${id}" title="${name}" aria-label="${name}">${svg}</button>`).join('')}</div>
+  <div class="sidebar-shortcuts"></div>
   <div class="sidebar-divider"></div>
   <div class="sidebar-section-label">Tabs <button class="sidebar-section-add" type="button" data-action="new">${icon('plus')} New Tab</button></div>
   <div class="sidebar-tabs" aria-label="Open tabs"></div>
@@ -51,6 +52,15 @@ export function mountChroma(root,browser,user,navigate,items){
  </section><div class="home-status">chroma</div>`;
  root.append(shell);
  mountBackdrop(shell.querySelector('.chroma-bg'));
+ const shortcutGrid=shell.querySelector('.sidebar-shortcuts');
+ function paintShortcuts(){
+  shortcutGrid.innerHTML=shortcuts.map(([id,name,url,svg])=>`<div class="chroma-shortcut-wrap"><button class="sidebar-shortcut" type="button" data-shortcut="${esc(id)}" title="${esc(name)}" aria-label="${esc(name)}">${svg}</button><button class="chroma-shortcut-remove" type="button" data-remove-shortcut="${esc(id)}" aria-label="Remove ${esc(name)}">−</button></div>`).join('')+`<button class="sidebar-shortcut" type="button" data-action="add-shortcut" aria-label="Add shortcut">${icon('plus')}</button>`;
+ }
+ function saveShortcuts(){
+  try{localStorage.setItem(shortcutKey,JSON.stringify(shortcuts.map(([id,name,url])=>[id,name,url])));}catch{}
+  paintShortcuts();
+ }
+ paintShortcuts();
  let current='home';
  const home=shell.querySelector('.center-content'),status=shell.querySelector('.home-status'),list=shell.querySelector('.sidebar-tabs'),address=shell.querySelector('#chroma-address');
  const browserView=()=>document.querySelector('#views [aria-label="Browser"]');
@@ -78,10 +88,18 @@ export function mountChroma(root,browser,user,navigate,items){
  shell.addEventListener('click',event=>{
   const button=event.target.closest('button');if(!button)return;
   if(button.dataset.app){navigate(button.dataset.app);html.classList.remove('chroma-mobile-rail');return;}
+  if(button.dataset.removeShortcut){shortcuts=shortcuts.filter(x=>x[0]!==button.dataset.removeShortcut);saveShortcuts();return;}
   if(button.dataset.shortcut){const item=shortcuts.find(s=>s[0]===button.dataset.shortcut);if(item)open(item[2]);html.classList.remove('chroma-mobile-rail');return;}
   if(button.dataset.browserTab){navigate('browser');action(`[data-tab="${Number(button.dataset.browserTab)}"]`);html.classList.remove('chroma-mobile-rail');return;}
   if(button.dataset.closeTab){browserView()?.querySelector(`[data-tab="${Number(button.dataset.closeTab)}"]`)?.querySelector('[data-close]')?.click();return;}
   switch(button.dataset.action){
+   case 'add-shortcut':{
+    if(shortcuts.length>=15)return;
+    const input=prompt('Website address');if(input===null)return;
+    const url=validSite(input.trim());if(!url){alert('Enter a valid HTTP or HTTPS address.');return;}
+    const label=prompt('Shortcut name',new URL(url).hostname);if(!label?.trim())return;
+    shortcuts.push([crypto.randomUUID(),label.trim().slice(0,60),url,icon('web')]);saveShortcuts();break;
+   }
    case 'toggle':html.classList.toggle(matchMedia('(max-width:700px)').matches?'chroma-mobile-rail':'chroma-rail-hidden');break;
    case 'new':openNew();html.classList.remove('chroma-mobile-rail');break;
    case 'back':case 'fwd':case 'reload':action(`[data-wb="${button.dataset.action}"]`);break;
