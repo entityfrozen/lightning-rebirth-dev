@@ -8,3 +8,7 @@
 .viper-auth-brand .auth-logo{display:none}
 .auth .fld{background:#080808d9;border:1px solid #ffffff2e}
 .auth .btn.k{background:#fff;color:#111;border-radius:9px}
+
+:root[data-chroma-theme] .auth-page .auth{background:var(--chroma-panel);border-color:var(--chroma-line);box-shadow:var(--chroma-shadow);backdrop-filter:blur(var(--chroma-blur))}
+:root[data-chroma-theme] .auth .fld{background:var(--chroma-inset);border-color:var(--chroma-line)}
+:root[data-chroma-theme="dark"] .viper-auth-brand strong{filter:none}
