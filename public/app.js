@@ -1,3 +1,4 @@
+import {mountBrowser,newNavigation,moveNavigation,pushNavigation} from './browser.js';
 const $=(selector,root=document)=>root.querySelector(selector);
 const $$=(selector,root=document)=>[...root.querySelectorAll(selector)];
 const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node;};
@@ -22,7 +23,7 @@ function paintTabs(){
 function navigate(tab,record=true){current=tab;if(record){history.splice(historyIndex+1);if(history.at(-1)!==tab.id)history.push(tab.id);historyIndex=history.length-1;}paintTabs();render();}
 function openScene(scene){const found=tabs.find(t=>t.scene===scene);if(found)return navigate(found);const tab={id:crypto.randomUUID(),scene,label:scenes[scene]||'New tab'};tabs.push(tab);navigate(tab);}
 function newTab(){const tab={id:crypto.randomUUID(),scene:'home',label:'New tab'};tabs.push(tab);navigate(tab);address.focus();}
-function openAddress(value){const url=toURL(value);if(!url)return;const tab={id:crypto.randomUUID(),scene:'web',label:new URL(url).hostname,url};tabs.push(tab);navigate(tab);}
+function openAddress(value){const url=toURL(value);if(!url)return;if(current.scene==='web'){pushNavigation(current.navigation,url);current.url=url;current.label=new URL(url).hostname;paintTabs();render();return;}const tab={id:crypto.randomUUID(),scene:'web',label:new URL(url).hostname,url,navigation:newNavigation(url)};tabs.push(tab);navigate(tab);}
 function closeTab(tab){if(tab.id==='home')return;const index=tabs.indexOf(tab);tabs.splice(index,1);history=history.filter(id=>id!==tab.id);historyIndex=Math.max(0,history.length-1);if(current===tab)navigate(tabs[Math.max(0,index-1)]);else paintTabs();}
 function empty(title,description){const box=make('section',null,'empty-scene');box.append(make('h1',title),make('p',description));stage.append(box);return box;}
 function render(){const home=current.scene==='home';center.classList.toggle('hidden',!home);overlay.classList.toggle('open',!home);stage.replaceChildren();address.value=home?'':current.url||`chroma://${current.scene}`;$('#nav-back-btn').disabled=historyIndex<=0;$('#nav-forward-btn').disabled=historyIndex>=history.length-1;
@@ -30,11 +31,11 @@ function render(){const home=current.scene==='home';center.classList.toggle('hid
  if(current.scene==='settings')return renderSettings();
  if(current.scene==='account')return renderAccount();
  if(current.scene==='web'){
-  const box=empty(current.label,'VanilliaPXY · private test backend');
-  const message=make('p','Checking backend status…');
-  box.append(message,link(current.url,'Open website ↗'));
-  api('/api/browser/status').then(data=>{if(message.isConnected)message.textContent='VanilliaPXY '+data.version+' · '+data.mode;}).catch(e=>{if(message.isConnected)message.textContent=e.message;});
-  return;
+  const tab=current;tab.navigation??=newNavigation(tab.url);
+  tab.openApproved=url=>{if(current===tab)openAddress(url);};
+  $('#nav-back-btn').disabled=tab.navigation.index===0&&historyIndex<=0;
+  $('#nav-forward-btn').disabled=tab.navigation.index===tab.navigation.entries.length-1&&historyIndex>=history.length-1;
+  mountBrowser(stage,tab,api);return;
  }
  empty(current.label,`${current.label} is ready for its new implementation. No legacy app code is loaded.`);
 }
@@ -59,7 +60,7 @@ actions.addEventListener('click',e=>{const b=e.target.closest('[data-tab-id]');i
 for(const b of $$('[data-scene]'))b.onclick=()=>openScene(b.dataset.scene);
 $('#new-tab-btn').onclick=newTab;$('#cloud-sync-btn').onclick=()=>openScene('account');
 for(const input of [address,$('.search input')])input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();openAddress(input.value);}});
-$('#nav-back-btn').onclick=()=>{if(historyIndex>0){historyIndex--;const tab=tabs.find(t=>t.id===history[historyIndex]);if(tab)navigate(tab,false);}};$('#nav-forward-btn').onclick=()=>{if(historyIndex<history.length-1){historyIndex++;const tab=tabs.find(t=>t.id===history[historyIndex]);if(tab)navigate(tab,false);}};$('#nav-reload-btn').onclick=render;
+$('#nav-back-btn').onclick=()=>{if(current.scene==='web'){const url=moveNavigation(current.navigation,-1);if(url){current.url=url;current.label=new URL(url).hostname;paintTabs();render();return;}}if(historyIndex>0){historyIndex--;const tab=tabs.find(t=>t.id===history[historyIndex]);if(tab)navigate(tab,false);}};$('#nav-forward-btn').onclick=()=>{if(current.scene==='web'){const url=moveNavigation(current.navigation,1);if(url){current.url=url;current.label=new URL(url).hostname;paintTabs();render();return;}}if(historyIndex<history.length-1){historyIndex++;const tab=tabs.find(t=>t.id===history[historyIndex]);if(tab)navigate(tab,false);}};$('#nav-reload-btn').onclick=render;
 $('#sidebar-toggle-btn').onclick=()=>{if(matchMedia('(max-width:760px)').matches)document.body.classList.toggle('drawer-nav-open');else{const collapsed=document.body.classList.toggle('sidebar-collapsed');document.body.style.setProperty('--sidebar-w',collapsed?'64px':'240px');document.body.style.setProperty('--rail-w',collapsed?'64px':'240px');}$('#sidebar-toggle-btn').setAttribute('aria-expanded',String(!document.body.classList.contains('sidebar-collapsed')));};
 $('#sidebar-nav-collapse-btn').onclick=()=>{const collapsed=$('#sidebar-nav-section').classList.toggle('collapsed');$('#sidebar-nav-collapse-label').textContent=collapsed?'Expand':'Collapse';$('#sidebar-nav-collapse-btn').setAttribute('aria-expanded',String(!collapsed));};
 $('#focus-btn').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{}};

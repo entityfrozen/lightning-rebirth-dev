@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {readPreview} from './browser-preview.js';
 import {readFile,mkdir,writeFile,rename,stat} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {randomBytes,createHash,scryptSync,timingSafeEqual} from 'node:crypto';
@@ -36,6 +37,12 @@ async function api(req,res,url){
  const u=account(req),p=url.pathname,m=req.method;
  if(m==='GET'&&p==='/api/me')return reply(res,200,{user:publicUser(u)});
  if(m==='GET'&&p==='/api/health')return reply(res,200,{ok:true});
+ if(m==='GET'&&p==='/api/browser/document'){
+  if(!u)return fail(res,401,'Sign in required');
+  if(limited(req,'browser-document:'+u.id,30))return fail(res,429,'Too many requests. Try again later.');
+  const {status,...data}=await readPreview(url.searchParams.get('url'));
+  return reply(res,status,data);
+ }
  if(m==='GET'&&p==='/api/browser/status'){
   if(!u)return fail(res,401,'Sign in required');
   if(limited(req,'browser-status:'+u.id,15))return fail(res,429,'Try again later');
@@ -101,7 +108,7 @@ const server=http.createServer(async(req,res)=>{try{
  const name=url.pathname==='/'||url.pathname==='/login'?'index.html':decodeURIComponent(url.pathname).slice(1);
  const file=path.resolve(publicDir,name);if(!file.startsWith(publicDir+path.sep)||!mime[path.extname(file)])return fail(res,404,'Not found');
  let st;try{st=await stat(file)}catch{return fail(res,404,'Not found');}if(!st.isFile())return fail(res,404,'Not found');
- const headers={'Content-Type':mime[path.extname(file)],'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'",'Cache-Control':name==='index.html'?'no-store':'public, max-age=3600'};
+ const headers={'Content-Type':mime[path.extname(file)],'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self'; frame-src 'self' about:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'",'Cache-Control':name==='index.html'?'no-store':'public, max-age=3600'};
  let start=0,end=st.size-1,status=200;const range=req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);if(range&&path.extname(file)==='.mp4'){start=Number(range[1]);end=range[2]?Math.min(Number(range[2]),end):end;if(start>end){res.writeHead(416,{'Content-Range':`bytes */${st.size}`});return res.end();}status=206;headers['Content-Range']=`bytes ${start}-${end}/${st.size}`;headers['Accept-Ranges']='bytes';}
  headers['Content-Length']=end-start+1;res.writeHead(status,headers);if(req.method==='HEAD')return res.end();createReadStream(file,{start,end}).pipe(res);
  }catch(e){console.error(e.message);if(!res.headersSent)fail(res,500,'Request failed');else res.end();}});
