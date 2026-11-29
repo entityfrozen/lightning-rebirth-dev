@@ -27,10 +27,25 @@ function closeTab(tab){if(tab.id==='home')return;const index=tabs.indexOf(tab);t
 function empty(title,description){const box=make('section',null,'empty-scene');box.append(make('h1',title),make('p',description));stage.append(box);return box;}
 function render(){const home=current.scene==='home';center.classList.toggle('hidden',!home);overlay.classList.toggle('open',!home);stage.replaceChildren();address.value=home?'':current.url||`chroma://${current.scene}`;$('#nav-back-btn').disabled=historyIndex<=0;$('#nav-forward-btn').disabled=historyIndex>=history.length-1;
  if(home)return;
+ if(['games','movies','music'].includes(current.scene))return renderCatalog(current.scene);
  if(current.scene==='settings')return renderSettings();
  if(current.scene==='account')return renderAccount();
  if(current.scene==='web'){const box=empty(current.label,'The new browser engine is not connected yet. Open this address directly in your browser.');box.append(link(current.url,'Open website ↗'));return;}
  empty(current.label,`${current.label} is ready for its new implementation. No legacy app code is loaded.`);
+}
+function renderCatalog(kind){
+ const labels={games:['Games','Find a game'],movies:['Movies','Find a movie or series'],music:['Music','Find a song or artist']};
+ const [label,placeholder]=labels[kind];
+ const page=make('section',null,'catalog-scene');page.append(make('h1',label));
+ const form=make('form',null,'catalog-search'),field=make('input',null,'chroma-field'),button=make('button','Search','chroma-action');
+ field.type='search';field.placeholder=placeholder;field.maxLength=120;field.required=true;field.setAttribute('aria-label',placeholder);button.type='submit';form.append(field,button);
+ const message=make('p','Search the catalog.','catalog-message'),list=make('div',null,'catalog-results');page.append(form,message,list);stage.append(page);
+ form.onsubmit=async e=>{
+  e.preventDefault();button.disabled=true;list.replaceChildren();status(message,'Searching…');
+  try{const {items}=await api('/api/catalog/'+kind+'?q='+encodeURIComponent(field.value));if(!page.isConnected)return;status(message,items.length?items.length+' results':'Nothing found. Try another search.');
+   for(const item of items){const row=make('article',null,'catalog-result');row.append(make('h2',item.name),make('p',item.detail||item.source||''));if(item.description)row.append(make('p',item.description));if(item.url)row.append(link(item.url,kind==='music'?'Open on provider ↗':'View title ↗'));list.append(row);}
+  }catch(e){status(message,e.message,true);}finally{button.disabled=false;}
+ };
 }
 function settingRow(title,description,control){const row=make('div',null,'settings-row');const copy=make('div',null,'settings-row-text');copy.append(make('div',title,'settings-row-title'),make('div',description,'settings-row-subtext'));const wrap=make('div',null,'settings-row-control');wrap.append(control);row.append(copy,wrap);return row;}
 function renderSettings(){const shell=make('div',null,'settings-shell'),side=make('aside',null,'settings-sidebar'),nav=make('nav',null,'settings-nav');side.append(make('h2','Settings','settings-sidebar-heading'),nav);const main=make('div',null,'settings-main'),content=make('div',null,'settings-content');main.append(content);shell.append(side,main);stage.append(shell);const sections=['Appearance','Account'];for(const name of sections){const b=make('button',name,'settings-nav-item');b.type='button';b.onclick=()=>{for(const el of nav.children)el.classList.toggle('active',el===b);content.replaceChildren();if(name==='Account'){const go=make('button','Manage account','chroma-action');go.onclick=()=>openScene('account');content.append(make('h2','Account','settings-section-name'),settingRow('Signed in as',user.username,go));return;}content.append(make('h2','Appearance','settings-section-name'));const group=make('div',null,'settings-group');const select=make('select');for(const [id,label] of [['dark','Dark'],['glassmorphic','Glassmorphic'],['frosted-glass','Frosted Glass']]){const option=make('option',label);option.value=id;select.append(option);}select.value=theme(localStorage.getItem(themeKey()));select.onchange=()=>localStorage.setItem(themeKey(),theme(select.value));group.append(settingRow('Theme','Dark is the original Achroma appearance.',select));const motion=make('input');motion.type='checkbox';motion.checked=localStorage.getItem('chroma.motion')!=='off';motion.onchange=()=>{localStorage.setItem('chroma.motion',motion.checked?'on':'off');updateMotion();};group.append(settingRow('Animated background','Play the original background video.',motion));content.append(group);};nav.append(b);}nav.firstChild.click();}
