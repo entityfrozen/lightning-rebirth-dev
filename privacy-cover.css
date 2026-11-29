@@ -1,0 +1,9 @@
+/* Neutral branded privacy artwork layout. */
+.privacy-cover[hidden],.privacy-artwork[hidden]{display:none!important}
+.privacy-cover{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#111;color:#ededed;isolation:isolate}
+.privacy-cover-inner{padding:32px;text-align:center;max-width:420px}
+.privacy-symbol{font-size:48px;line-height:1;color:#b9b9b9;margin-bottom:18px}
+.privacy-mark{font:italic 400 34px/1.15 Georgia,serif;letter-spacing:-.05em;color:#d7d7d7;margin-bottom:28px}
+.privacy-cover h1{font-size:20px;letter-spacing:-.025em;font-weight:550;margin:0 0 12px}
+.privacy-cover p{font-size:13px;color:#a4a4a4;line-height:1.65;margin:0}
+.privacy-artwork{display:block;width:min(100%,340px);height:clamp(100px,30vh,220px);object-fit:contain;margin:0 auto 22px;border-radius:9px}

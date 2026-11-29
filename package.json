@@ -1,16 +1,13 @@
 {
-  "name": "chroma",
+  "name": "chroma-ui-utilities",
   "version": "1.0.0",
-  "private": true,
   "type": "module",
-  "engines": {
-    "node": ">=20"
-  },
-  "scripts": {
-    "start": "node server.js",
-    "prestart": "node scripts/assemble-media.js",
-    "test": "node --test",
-    "build": "node scripts/assemble-media.js && node --check server.js && node --check public/app.js && npm test",
-    "postinstall": "npm run build"
-  }
+  "license": "MIT",
+  "exports": "./privacy-preferences.js",
+  "files": [
+    "privacy-preferences.js",
+    "privacy-cover.css",
+    "LICENSE",
+    "README.md"
+  ]
 }
