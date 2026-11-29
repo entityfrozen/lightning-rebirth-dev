@@ -13,7 +13,7 @@ test('Boba retains its tabs, search bar, new-tab page and fullscreen UI',()=>{
   assert.match(ui,/aria-label="Browser tab /);
   assert.match(ui,/hostOf\(t\.url\)/);
   assert.match(ui,/data-engine-mode/);
-  assert.match(ui,/Celestial Engine/);
+  assert.match(ui,/Viper Engine/);
 });
 
 test('Remote page frames cannot read the app origin or control the Boba shell',()=>{

@@ -56,7 +56,7 @@ const home = {
     '<button class="cb sm gh" data-wb="reload" aria-label="Reload">' + ico("reload") + "</button>" +
     '<label class="addr">' + ico("lock") + '<input data-omni placeholder="Search or enter a link" aria-label="Address" autocomplete="off" spellcheck="false">' +
     '<span class="disp" data-disp></span><div class="sugg gl g3" data-sugg></div></label>' +
-    '<select class="engine-switch" data-engine-mode aria-label="Browsing engine"><option value="native">Celestial Engine</option></select>' +
+    '<select class="engine-switch" data-engine-mode aria-label="Browsing engine"><option value="native">Viper Engine</option></select>' +
     '<span class="engine-active" data-active-engine title="Active browser engine" aria-live="polite"></span>' +
     '<span class="wsep"></span><div class="wtabs" data-tabs></div>' +
     '<button class="cb sm gh" data-wnew aria-label="New tab">' + ico("plus") + "</button>" +
@@ -135,7 +135,7 @@ const home = {
         '<span class="x" data-close>'+ico('x')+'</span></button>').join('');
       for(const x of st.tabs)if(x.frame)x.frame.style.display=(x.id===st.active?'block':'none');
       if(document.activeElement!==omni)omni.value=t?.url?hostOf(t.url):'';
-      indicator.textContent=t?.url?'Celestial':'';
+      indicator.textContent=t?.url?'Viper':'';
       indicator.hidden=!t?.url;
       const domain=t?.url?hostOf(t.url):'';
       address.classList.toggle('show',!!domain);

@@ -2,7 +2,7 @@ import {openAboutBlank} from './about-blank.js';
 import {installBrowserHealth} from './browser-health.js';
 import {$,$$,ico,lic,THEMES,ACCENTS,applyPrefs,segThumb,api} from './common.js';
 const identityPresets={
- celestial:['Celestial | Your space','/assets/celestial-star.svg'],
+ celestial:['Viper | Your space','/assets/celestial-star.svg'],
  workspace:['Workspace','/assets/celestial-star.svg'],
  notes:['My Notes','/assets/celestial-star.svg'],
  dcss:['DCSS Portal','https://www.google.com/s2/favicons?domain=portal.dcssga.org&sz=64'],
@@ -16,7 +16,7 @@ const identityPresets={
 };
 const fallbackIcon='/assets/celestial-star.svg';
 const validIcon=value=>{try{const url=new URL(value,location.origin);return url.protocol==='https:'||url.origin===location.origin?url.href:fallbackIcon}catch{return fallbackIcon}};
-const tabIdentity=()=>{const stored=localStorage.getItem('boba.tab.preset')||'celestial';const preset=stored==='brightpath'?'celestial':stored;const item=identityPresets[preset]||identityPresets.celestial;const title=preset==='custom'?localStorage.getItem('boba.tab.title'):item[0];const customIcon=localStorage.getItem('boba.tab.icon');return {preset,title:String(title||'Celestial').slice(0,70),icon:validIcon(preset==='custom'?customIcon:item[1])}};
+const tabIdentity=()=>{const stored=localStorage.getItem('boba.tab.preset')||'celestial';const preset=stored==='brightpath'?'celestial':stored;const item=identityPresets[preset]||identityPresets.celestial;const title=preset==='custom'?localStorage.getItem('boba.tab.title'):item[0];const customIcon=localStorage.getItem('boba.tab.icon');return {preset,title:String(title||'Viper').slice(0,70),icon:validIcon(preset==='custom'?customIcon:item[1])}};
 
 export function applyTabAppearance(){
  const identity=tabIdentity();document.title=identity.title;
@@ -42,16 +42,16 @@ export const settings = {
       '<div class="lr"><span class="lic">'+ico("ask")+'</span><h3>AI dock icon</h3><label class="native-pref-switch"><input type="checkbox" data-show-ai> Show AI in the dock</label></div></section>' +
       '<div class="gt r" style="--d:.08s">Browsing</div><section class="grp gl g2 r" style="--d:.08s">' +
       '<div class="lr">' + lic("link", "#2be0e6", "#0b8f86") + '<h3>Connection</h3><span class="netst"><i data-cn></i><span data-cnm>Checking</span></span></div>' +
-      '<div class="lr"><h3>Browser engine</h3><span>Celestial Core</span></div>' +
+      '<div class="lr"><h3>Browser engine</h3><span>Viper Core</span></div>' +
       '<p class="native-tab-note">A new, self-contained document gateway. Sites requiring unsupported browser features may need to be opened directly.</p>' +
       '<div class="lr"><h3>Page health</h3><button class="btn s" type="button" data-browser-test>Test page</button><button class="btn s" type="button" data-browser-copy>Copy report</button><button class="btn s" type="button" data-browser-clear>Clear</button></div>' +
       '<p class="native-tab-note">The connection test loads an external webpage before reporting success; no page addresses or credentials are logged.</p>' +
       '<pre data-browser-log aria-label="Browser diagnostics" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:210px;overflow:auto;font:11px/1.5 ui-monospace,monospace;padding:12px;border-radius:12px;background:#121923;color:#cbd5e1"></pre></section>' +
       '<div class="gt r" style="--d:.12s">This tab</div><section class="grp gl g2 r" style="--d:.12s">' +
-      '<div class="lr">' + lic("tv", "#7d8ba0", "#4a5566") + '<h3>Tab appearance</h3><select data-tab aria-label="Tab appearance"><option value="celestial">Celestial</option><option value="workspace">Workspace</option><option value="notes">My Notes</option><option value="dcss">DCSS Portal</option><option value="classroom">Google Classroom</option><option value="docs">Google Docs</option><option value="drive">Google Drive</option><option value="clever">Clever Portal</option><option value="canvas">Canvas</option><option value="wikipedia">Wikipedia</option><option value="custom">Custom title & icon</option></select></div>' +
+      '<div class="lr">' + lic("tv", "#7d8ba0", "#4a5566") + '<h3>Tab appearance</h3><select data-tab aria-label="Tab appearance"><option value="celestial">Viper</option><option value="workspace">Workspace</option><option value="notes">My Notes</option><option value="dcss">DCSS Portal</option><option value="classroom">Google Classroom</option><option value="docs">Google Docs</option><option value="drive">Google Drive</option><option value="clever">Clever Portal</option><option value="canvas">Canvas</option><option value="wikipedia">Wikipedia</option><option value="custom">Custom title & icon</option></select></div>' +
       '<div class="lr" data-custom-tab hidden><h3>Custom title</h3><label class="fld"><input data-tab-title maxlength="70" aria-label="Tab title"></label></div>' +
       '<div class="lr" data-custom-icon hidden><h3>Custom icon URL</h3><label class="fld"><input type="url" data-tab-icon maxlength="500" placeholder="https://example.com/favicon.ico" aria-label="Custom favicon URL"></label></div>' +
-      '<div class="lr native-tab-preview"><img data-preview-icon width="28" height="28" alt=""><div><h3 data-preview-title>Celestial</h3><small>Browser tab preview · title and icon only</small></div><button class="btn s" type="button" data-tab-reset>Reset</button></div>' +
+      '<div class="lr native-tab-preview"><img data-preview-icon width="28" height="28" alt=""><div><h3 data-preview-title>Viper</h3><small>Browser tab preview · title and icon only</small></div><button class="btn s" type="button" data-tab-reset>Reset</button></div>' +
       '<p class="native-tab-note">Cloaking only changes how this tab looks. It does not change the address, browser history, network activity, or school monitoring.</p>' +
       '<div class="lr"><h3>Confirm before closing</h3><label class="native-pref-switch"><input type="checkbox" data-prevent-close> Ask before closing or leaving this tab</label></div>' +
       '<div class="lr"><h3>Open in about:blank</h3><button type="button" class="btn s" data-tab-blank>Open cloaked tab</button></div>' +

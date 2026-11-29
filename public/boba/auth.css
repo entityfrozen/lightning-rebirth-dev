@@ -9,3 +9,20 @@
 .auth [hidden]{display:none!important}
 .auth .msg{overflow-wrap:anywhere}
 @media(max-height:540px){.auth-page .auth{margin:12px auto}}
+
+:root[data-palette="viper"]{--base:#101510;--ink:#eff4ea;--ink-2:#b2bfb0;--ink-3:#879484;--ink-4:#263027;--g1:#151c16;--g2:#1b241b;--g3:#253126;--hair:#2a362a;--hair-2:#3b4a39;--acc:#bcf36b;--acc-ink:#101710;--sh:none;--blur:none;color-scheme:dark}
+:root[data-palette="viper"] .atmo{background:radial-gradient(ellipse at 15% 20%,#2e432a,#101510 70%)}
+:root[data-palette="viper"] .atmo .wash,:root[data-palette="viper"] .atmo .grain,:root[data-palette="viper"] .atmo .veil,:root[data-palette="viper"] .atmo .amb{display:none}
+.auth-page{display:grid;place-items:center;padding:24px}
+.auth{width:min(100%,480px);max-width:480px;background:var(--g1);border:1px solid var(--hair-2);border-radius:14px;padding:clamp(24px,5vw,42px);box-shadow:0 24px 90px #0004;text-align:left;backdrop-filter:none}
+.viper-auth-brand{display:flex;align-items:center;gap:12px;margin-bottom:36px}
+.viper-auth-brand .auth-logo{width:48px;height:48px;margin:0}
+.viper-auth-brand strong{display:block;font-size:30px;letter-spacing:-.09em;line-height:1.05}
+.viper-auth-brand small{font:9px/1.5 ui-monospace,monospace;color:var(--ink-3);letter-spacing:.13em}
+.viper-auth-intro h1{font-size:32px;letter-spacing:-.06em;line-height:1.1;margin:0 0 9px}
+.viper-auth-intro p{font-size:14px;color:var(--ink-2);margin:0 0 24px}
+.auth .seg,.auth .fld,.auth .btn{border-radius:8px}
+.auth .fld{border:1px solid var(--hair-2);background:var(--g2)}
+.auth .btn.k{background:var(--acc);color:var(--acc-ink);box-shadow:none;font-weight:750}
+.auth button:focus-visible,.auth input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.auth,.auth *{animation:none!important;transition:none!important}}

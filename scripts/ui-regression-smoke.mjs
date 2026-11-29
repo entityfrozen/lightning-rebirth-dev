@@ -89,7 +89,7 @@ try{
  const loginSource=await (await page.request.get(base+'/login')).text();
  const loginTitle=loginSource.match(/<title>([^<]+)<\/title>/)?.[1]
    .replace(/&#(\d+);/g,(_,number)=>String.fromCodePoint(Number(number)));
- assert.match(loginTitle,/Celestial/,'Encoded source must preserve its browser title');
+ assert.match(loginTitle,/Viper/,'Encoded source must preserve its browser title');
  assert.ok(loginSource.includes('href="/assets/celestial-star.svg"'));
  assert.match(loginSource,/<div id="root"><\/div>/);
  assert.match(loginSource,/\/boba\/dist\/assets\/auth-[a-zA-Z0-9_-]+\.js/);
