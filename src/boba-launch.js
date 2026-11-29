@@ -35,9 +35,9 @@ async function begin() {
     await import('./boba-client.js');
     await waitForWorkspace();
     app.removeAttribute('aria-busy');
-    document.title = 'Viper';
+    document.title = 'Chroma';
     const favicon = document.querySelector('link[rel="icon"]');
-    if (favicon) favicon.href = '/assets/viper-snake.svg';
+    if (favicon) favicon.href = '/assets/chroma/mark.svg';
     document.documentElement.classList.add('academy-finished');
     campus.setAttribute('aria-hidden', 'true');
     setTimeout(() => {
