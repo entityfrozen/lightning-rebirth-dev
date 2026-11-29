@@ -1,1 +1,16 @@
-{"name":"chroma","version":"1.0.0","private":true,"type":"module","engines":{"node":">=20"},"scripts":{"start":"node server.js","test":"node --test","build":"node --check server.js && node --check public/app.js && npm test"}}
+{
+  "name": "chroma",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "prestart": "node scripts/assemble-media.js",
+    "test": "node --test",
+    "build": "node scripts/assemble-media.js && node --check server.js && node --check public/app.js && npm test",
+    "postinstall": "npm run build"
+  }
+}
