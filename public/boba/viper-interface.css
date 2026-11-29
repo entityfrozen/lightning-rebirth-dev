@@ -4,7 +4,7 @@
   --ink-4:#24352f; --g1:#0d1818; --g2:#142421; --g3:#21362e;
   --hair:#23382f; --hair-2:#3a5547; --rim-a:#3a5547; --rim-b:#23382f;
   --tile:#142421; --tile-hi:none; --sh:none; --sh-lg:0 24px 64px #0005;
-  --blur:none; color-scheme:dark;
+  --blur:none; --acc:#9ad9a9; --acc-ink:#0c2117; color-scheme:dark;
 }
 .viper-shader {
   position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
