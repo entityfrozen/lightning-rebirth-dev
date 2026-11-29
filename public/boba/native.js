@@ -6,8 +6,8 @@ import {viewMarker} from './view-markers.js';
 import {$,$$,ico,api,applyPrefs,migrateViperAppearance} from './common.js';
 import {mountBrowser} from './browser.js';
 import {mountHome} from './home.js';
-import {mountDeck} from './viper-deck.js';
 import {mountViperShader} from './viper-shader.js';
+import {mountDeck} from './viper-deck.js';
 import {mountAsk,mountAccount} from './native-views.js';
 import {mountChat} from './chat.js';
 import {settings} from './settings.js';
@@ -50,7 +50,7 @@ async function start(){
  const open=url=>{navigate('browser');browser.navigate(url,true)};
  mountSafely('Home',view('home'),()=>mountHome(view('home'),user,navigate,open));
  function navigate(id){
-  if(!items.some(x=>x[0]===id))id='home';
+  if(!items.some(x=>x[0]===id)||(id==='ai'&&localStorage.getItem('boba.dock.ai')==='false'))id='home';
   current=id;
   if(id!=='browser'){$('[data-wv]')?.classList.remove('max');dock.classList.remove('hide')}
   const active=id;
