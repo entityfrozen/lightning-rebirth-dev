@@ -10,7 +10,7 @@ export function openAboutBlank(target,appearance={}){
  if(!popup)return {ok:false,message:'The browser blocked the new tab. Allow popups and try again.'};
  try{
   const doc=popup.document;
-  doc.title=String(appearance.title||'Celestial').slice(0,70);
+  doc.title=String(appearance.title||'Viper').slice(0,70);
   doc.body.replaceChildren();
   doc.documentElement.style.cssText='width:100%;height:100%;margin:0';
   doc.body.style.cssText='width:100%;height:100%;margin:0;overflow:hidden;background:#111621';
@@ -43,7 +43,7 @@ export function openAboutBlank(target,appearance={}){
   notice.dataset.cloakStatus='true';
   notice.style.cssText='position:fixed;left:14px;bottom:14px;z-index:10;display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:9px 12px;border-radius:11px;background:#202936;color:white;font:12px system-ui;box-shadow:0 2px 12px #0006;max-width:calc(100% - 28px)';
   const label=doc.createElement('span');
-  label.textContent='Starting Celestial browser…';
+  label.textContent='Starting Viper browser…';
   const restart=doc.createElement('button');
   restart.type='button';
   restart.textContent='Restart browser';
@@ -69,7 +69,7 @@ export function openAboutBlank(target,appearance={}){
    popup.clearTimeout(watchdog);
    watchdog=popup.setTimeout(()=>{
     if(ready)return;
-    display('Celestial did not finish opening. Restart the browser to reconnect.',true);
+    display('Viper did not finish opening. Restart the browser to reconnect.',true);
    },22000);
   };
   const restartFrame=()=>{
@@ -113,18 +113,18 @@ export function openAboutBlank(target,appearance={}){
    }
    if(message.type==='celestial:auth-required'){
     ready=true;popup.clearTimeout(watchdog);
-    display('Sign in to Celestial in this window to enable the browser.');
+    display('Sign in to Viper in this window to enable the browser.');
     return;
    }
    if(message.type==='celestial:workspace-failed'){
     ready=false;popup.clearTimeout(watchdog);
-    display('Celestial could not finish starting. Restart the browser.',true);
+    display('Viper could not finish starting. Restart the browser.',true);
     return;
    }
    if(message.type==='celestial:workspace-ready'){
     ready=true;failures=0;
     popup.clearTimeout(watchdog);
-    display('Celestial browser ready');
+    display('Viper browser ready');
     popup.setTimeout(()=>{if(ready)notice.style.display='none'},1800);
     return;
    }

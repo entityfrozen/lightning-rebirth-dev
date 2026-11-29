@@ -1,6 +1,6 @@
 import './boba-launch.css';
 
-// The full workspace is not imported until the campus introduction has played.
+// Show a branded startup screen while the workspace bundle initializes.
 const INTRO_MS = 3000;
 const FADE_MS = 720;
 const startedAt = performance.now();
@@ -31,7 +31,7 @@ async function waitForWorkspace() {
 async function begin() {
   if (!campus || !app) return;
   try {
-    // Vite loads the workspace and its styles on demand, after the introduction.
+    // Vite loads the workspace and its styles on demand, after the startup screen.
     await import('./boba-client.js');
     await waitForWorkspace();
     app.removeAttribute('aria-busy');
