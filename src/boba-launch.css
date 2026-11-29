@@ -1,10 +1,10 @@
-html.academy-loading,html.academy-loading body{margin:0;overflow:hidden;background:#151614}
-#academyLanding{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#151614;color:#e6e7df;font-family:Inter,system-ui,sans-serif;transition:opacity .72s ease,transform .72s ease}
+html.academy-loading,html.academy-loading body{margin:0;overflow:hidden;background:#080f10}
+#academyLanding{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#080f10;color:#e6eee9;font-family:Inter,system-ui,sans-serif;transition:opacity .72s ease,transform .72s ease}
 #academyLanding .viper-launch-inner{text-align:center;padding:28px}
 #academyLanding h1{font-size:44px;font-style:italic;font-weight:700;letter-spacing:-.045em;line-height:1;margin:12px 0 18px}
-#academyLanding p{font-size:13px;color:#b6b9ad;letter-spacing:.04em}
-.viper-progress{width:150px;height:2px;margin:28px auto;background:#444b3e;overflow:hidden;border-radius:9px}
-.viper-progress::after{content:'';display:block;width:45%;height:100%;background:#9eac79;animation:viper-load 1.4s ease-in-out infinite}
+#academyLanding p{font-size:13px;color:#b0c2ba;letter-spacing:.04em}
+.viper-progress{width:150px;height:2px;margin:28px auto;background:#3a5547;overflow:hidden;border-radius:9px}
+.viper-progress::after{content:'';display:block;width:45%;height:100%;background:#9ad9a9;animation:viper-load 1.4s ease-in-out infinite}
 @keyframes viper-load{from{transform:translateX(-100%)}to{transform:translateX(330%)}}
 #academyLanding .ac-error{color:#ffab9e}
 .academy-finished #academyLanding{opacity:0;transform:scale(1.02);pointer-events:none}
