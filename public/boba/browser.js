@@ -90,7 +90,6 @@ const home = {
     const suggestions=$('[data-sugg]',root);
     select.value='native';
     select.disabled=true;
-    let access=null;
     const active=()=>st.tabs.find(x=>x.id===st.active);
     function normalise(input){
       const text=String(input||'').trim();
@@ -133,8 +132,11 @@ const home = {
         '" data-tab="'+x.id+'" aria-label="Browser tab '+x.id+'">'+
         (x.url?'<img alt="" src="'+favicon(hostOf(x.url))+'">':'<span class="ph"></span>')+
         '<span class="x" data-close>'+ico('x')+'</span></button>').join('');
-      for(const x of st.tabs)if(x.frame)x.frame.style.display=(x.id===st.active?'block':'none');
-      if(document.activeElement!==omni)omni.value=t?.url?hostOf(t.url):'';
+      for(const x of st.tabs){
+        if(x.frame)x.frame.style.display=(x.id===st.active?'block':'none');
+        if(x.errorEl)x.errorEl.hidden=x.id!==st.active;
+      }
+      if(document.activeElement!==omni)omni.value=t?.url||'';
       indicator.textContent=t?.url?'Viper':'';
       indicator.hidden=!t?.url;
       const domain=t?.url?hostOf(t.url):'';
@@ -167,8 +169,18 @@ const home = {
       page.append(panel);t.errorEl=panel;
       repaint();
     }
-    function finished(t,title){
-      if(!t.busy)return;
+    function finished(t,title,remoteURL){
+      // The iframe reports display state only. Never use it to grant access.
+      if(remoteURL){try{
+        const url=new URL(remoteURL);
+        if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw Error('Invalid page URL');
+        if(url.href!==t.url){
+          if(t.busy&&t.position>=0)t.history[t.position]=url.href;
+          else {t.history=t.history.slice(0,t.position+1);t.history.push(url.href);t.position=t.history.length-1;}
+          t.url=url.href;t.title=hostOf(t.url)||'Page';
+        }
+      }catch{}}
+
       clearTimeout(t.timer);
       t.busy=false;
       if(title)t.name=String(title).slice(0,100);
@@ -178,21 +190,20 @@ const home = {
     }
     const receive=event=>{
       const t=st.tabs.find(x=>x.frame?.contentWindow===event.source);
-      if(!t||event.data?.type!=='celestial:browse')return;
+      if(!t||event.origin!=='null'||event.data?.type!=='celestial:browse')return;
       if(event.data.state==='error'){
         failure(t,'The remote page returned a connection error.');
       }else if(event.data.state==='ready'){
-        finished(t,event.data.title);
+        finished(t,event.data.title,event.data.url);
       }
     };
     window.addEventListener('message',receive);
     async function token(){
-      if(access)return access;
       const response=await fetch('/api/browser/token',{credentials:'same-origin'});
       if(!response.ok)throw Error('Sign in to use the browser.');
       const data=await response.json();
-      access=data.token;
-      return access;
+      if(typeof data.token!=='string'||!data.token)throw Error('Browser session unavailable');
+      return data.token;
     }
     function newTab(){
       const t={id:st.next++,url:'',title:'New tab',name:'New tab',
@@ -213,6 +224,8 @@ const home = {
       const t=existing||(fresh||!active()?newTab():active());
       clearTimeout(t.timer);
       clearError(t);
+      // A new frame prevents delayed readiness messages from an earlier page.
+      t.frame?.remove();t.frame=null;
       t.url=url;t.title=hostOf(url)||'Page';
       t.busy=true;st.active=t.id;
       if(!noHistory){
@@ -232,7 +245,8 @@ const home = {
           // The injected client reports readiness after the remote DOM loads.
         }
         t.timer=setTimeout(()=>{if(t.ticket===ticket)failure(t,'The page did not respond within 30 seconds.')},30000);
-        t.frame.src='/browse/u/'+encode(url)+'?key='+encodeURIComponent(key);
+        const destination=new URL(url);const fragment=destination.hash;destination.hash='';
+        t.frame.src='/browse/u/'+encode(destination.href)+'?key='+encodeURIComponent(key)+fragment;
         repaint();
       }catch(error){
         if(t.ticket===ticket)failure(t,error.message);

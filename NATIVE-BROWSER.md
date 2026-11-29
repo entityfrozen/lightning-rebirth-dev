@@ -1,4 +1,4 @@
-# Celestial Native Browser
+# Viper browser core
 
 This rewrite keeps the Boba browser interface but replaces its original engine dependencies with a small, auditable HTTP gateway.
 
@@ -20,6 +20,10 @@ A response-level CSP sandbox forces an opaque origin even if someone manually op
 - The Boba tabs, address bar, navigation history, fullscreen controls and Community layout
 - A real external-page test in Settings, not just a socket handshake
 - Rejected private-IP and private-DNS destinations
+
+## Core V2
+
+Address validation, upstream HTTP transport and client runtime now live in separate modules. Each top-level navigation requests a fresh grant; a replacement frame prevents stale readiness events. The runtime reports its final document URL so browser history follows page navigation and redirects. HTML base resolution, UTF-8 normalization and active-document sandbox headers have been tightened. These changes do not add a full JavaScript rewriter or a remote browser process.
 
 ## Known limitations
 

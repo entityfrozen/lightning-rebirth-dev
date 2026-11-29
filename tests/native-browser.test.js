@@ -83,3 +83,21 @@ test('sandboxed UI never provides app-origin permissions to remote pages',async(
   assert.doesNotMatch(src,/allow-same-origin/);
   assert.match(src,/contentWindow===event\.source/);
 });
+
+
+test('public-address checks reject transition and special-use networks',()=>{
+  for(const ip of ['2002:7f00:1::','2001::1','2001:10::1','2001:db8::1','::ffff:127.0.0.1','3fff::1','192.88.99.1'])assert.equal(validPublicIp(ip),false,ip);
+  assert.equal(validPublicIp('2606:4700:4700::1111'),true);
+});
+test('rewriter honors HTML base for relative assets',()=>{
+  const result=rewriteHTML('<html><head><base href="/assets/"></head><body><img src="pic.png"></body></html>','https://example.com/page','key');
+  assert.ok(result.includes('/browse/u/'+Buffer.from('https://example.com/assets/pic.png').toString('base64url')));
+  assert.match(result,/<base>/);
+});
+test('gateway runtime carries document context and uses an absolute gateway origin',async()=>{
+  const {clientRuntime}=await import('../browser-runtime.js');
+  const script=clientRuntime('test','https://example.com/assets/','https://example.com/page');
+  assert.doesNotThrow(()=>new Function(script));
+  assert.ok(script.includes('https://example.com/page'));
+  assert.match(script,/credentials:\s*['"]omit['"]/);
+});
