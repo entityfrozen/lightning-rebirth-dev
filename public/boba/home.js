@@ -1,3 +1,4 @@
+import {mountViperShader} from './viper-shader.js';
 import {esc,ico} from './common.js';
 import {viewMarker,originalView} from './view-markers.js';
 
@@ -14,29 +15,32 @@ function hello(){
 
 export function mountHome(root,user,navigate,openBrowser){
   root.innerHTML=`
-    <main class="cel-simple-home">
-      <header class="cel-simple-top">
-        <div class="cel-simple-wordmark">
+    <main class="cel-simple-home viper-home">
+      <header class="cel-simple-top viper-top">
+        <div class="cel-simple-wordmark viper-wordmark">
           <img src="/assets/viper-snake.svg" width="22" height="22" alt="">
           <span>Viper</span>
         </div>
-        <span class="cel-simple-date"></span>
+        <span class="cel-simple-date viper-date"></span>
       </header>
-      <div class="cel-simple-center">
-        <div class="cel-simple-greeting">
+      <div class="cel-simple-center viper-center">
+        <div class="cel-simple-greeting viper-greeting">
           <h1><span data-greeting>${esc(hello())}</span>, ${esc(user.username)}.</h1>
         </div>
-        <form class="cel-simple-search" data-search role="search">
+        <div class="viper-display" aria-hidden="true">Viper</div>
+        <form class="cel-simple-search viper-search" data-search role="search">
           <span aria-hidden="true">${ico('search')}</span>
           <input type="search" aria-label="Search the web or enter a URL"
             placeholder="Search the web or enter a URL…" autocomplete="off" spellcheck="false">
           <button type="submit" aria-label="Search">↗</button>
         </form>
-        <nav class="cel-simple-links" aria-label="Quick access">
-          ${links.map(([id,name,icon])=>`<button type="button" data-go="${viewMarker(id)}"><span class="cel-simple-link-icon">${ico(icon)}</span><span>${name}</span></button>`).join('')}
+        <nav class="cel-simple-links viper-links" aria-label="Quick access">
+          ${links.map(([id,name,icon])=>`<button type="button" data-go="${viewMarker(id)}"><span class="cel-simple-link-icon viper-link-icon">${ico(icon)}</span><span>${name}</span></button>`).join('')}
         </nav>
       </div>
+      <footer class="viper-home-footer"><span>Workspace</span><span>Jade</span></footer>
     </main>`;
+  mountViperShader(root.querySelector(".viper-home"));
   const updateGreeting=()=>{const label=root.querySelector('[data-greeting]');if(label)label.textContent=hello();};
   updateGreeting();
   const greetingTimer=setInterval(updateGreeting,60_000);
