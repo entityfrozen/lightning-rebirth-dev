@@ -1,5 +1,5 @@
 /* Authentication is deliberately independent of a previously signed-in user's theme. */
-:root[data-palette="viper"]{
+:root[data-theme="dark"][data-palette="viper"]{
  --base:#101613;--ink:#edf0e7;--ink-2:#bac4b9;--ink-3:#9aa99a;--ink-4:#27332b;
  --g1:#151e19;--g2:#1c2921;--g3:#2a3a2e;--hair:#303e33;--hair-2:#435448;
  --acc:#9eac79;--acc-ink:#141b12;--blur:none;--sh:none;--sh-lg:none;color-scheme:dark
