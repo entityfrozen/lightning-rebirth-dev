@@ -57,11 +57,11 @@ test('end-to-end account, chat, and community drop API', {timeout:90000}, async 
     assert.equal(loginPage.status,200);
     assert.match(await loginPage.text(),/\/boba\/dist\/assets\/auth-/);
     assert.doesNotMatch(html,/\/bundle\/main\.js/);
-    assert.match(html,/study-portal\.svg/);
+    assert.match(html,/celestial-star\.svg/);
     assert.doesNotMatch(html,/lightning-chan|mascotSprite|lightning-mark/);
     const appAsset=await fetch(url+'/bundle/main.js');
     assert.equal(appAsset.status,200);
-    assert.match(await appAsset.text(),/Viper/);
+    assert.match(await appAsset.text(),/Celestial/); // Legacy React bundle retains its compatibility branding.
     const cssAsset=await fetch(url+'/bundle/style.css');
     assert.equal(cssAsset.status,200);
     assert.equal(cssAsset.headers.get('cross-origin-opener-policy'),'same-origin');
@@ -82,7 +82,7 @@ test('end-to-end account, chat, and community drop API', {timeout:90000}, async 
     assert.equal(guestAiMessage.response.status,401);
     // The Viper mark is a first-class asset, not the
     // old green book icon used by the previous rebrand.
-    const starAsset=await fetch(url+'/assets/brightpath-star.svg');
+    const starAsset=await fetch(url+'/assets/celestial-star.svg');
     assert.equal(starAsset.status,200);
     assert.match(await starAsset.text(),/Viper mark/);
     const tabIcon=await fetch(url+'/assets/brightpath-icon.svg');
