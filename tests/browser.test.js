@@ -43,3 +43,19 @@ test('insecure, credentialed, private and app URLs never enter embedded view',()
  for(const input of ['http://example.org/','https://127.0.0.1/','https://[::1]/','https://db.railway.internal/','https://example.org:8080/','https://chroma.example.org/'])assert.equal(resolveView(input,'https://chroma.example.org').mode,'external');
  for(const input of ['javascript:alert(1)','https://user:pass@example.org/'])assert.equal(resolveView(input).mode,'invalid');
 });
+
+import {normalizeEngine,readEngine,writeEngine,engineRoute} from '../public/browser-engines.js';
+test('engine preference is account-scoped, defaults to Scramjet and validates stored values',()=>{
+ const values=new Map(),storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
+ assert.equal(readEngine(storage,'a'),'scramjet');
+ assert.equal(writeEngine(storage,'a','vanillia'),true);
+ assert.equal(readEngine(storage,'a'),'vanillia');
+ assert.equal(readEngine(storage,'b'),'scramjet');
+ assert.equal(normalizeEngine('unknown'),'scramjet');
+});
+test('engine routing never claims an inactive runtime is running',()=>{
+ assert.deepEqual(engineRoute('scramjet',{mode:'frame'}),{preferred:'scramjet',actual:'direct',fallback:true});
+ assert.deepEqual(engineRoute('vanillia',{mode:'preview'}),{preferred:'vanillia',actual:'vanillia',fallback:false});
+ assert.equal(engineRoute('vanillia',{mode:'frame'}).actual,'direct');
+ assert.equal(engineRoute('direct',{mode:'preview'}).actual,'direct');
+});

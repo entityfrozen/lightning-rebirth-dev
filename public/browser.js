@@ -1,3 +1,4 @@
+import {engineRoute,engines} from './browser-engines.js';
 const approved='https://example.com/';
 
 const blockedHost=host=>{
@@ -35,13 +36,19 @@ export function pushNavigation(state,url){
 }
 const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
 function externalLink(url){const link=node('a','browser-external','Open externally ↗');link.href=url;link.target='_blank';link.rel='noopener noreferrer';return link;}
-export function mountBrowser(stage,tab,api){
+export function mountBrowser(stage,tab,api,preference='scramjet'){
  const shell=node('section','browser-viewport'),bar=node('div','browser-toolbar'),dot=node('span','browser-indicator'),hostname=node('span','browser-host',new URL(tab.url).hostname),state=node('span','browser-state',''),body=node('div','browser-body');
  bar.append(dot,hostname,state,externalLink(tab.url));shell.append(bar,body);stage.append(shell);
  const showMessage=(heading,description)=>{
   const panel=node('div','browser-message');panel.append(node('h2','',heading),node('p','',description));body.replaceChildren(panel);return panel;
  };
- const view=resolveView(tab.url,location.origin);
+ let view=resolveView(tab.url,location.origin);
+ const route=engineRoute(preference,view);
+ const engineName=id=>engines.find(engine=>engine.id===id).name;
+ const engineLabel=node('span','browser-engine-label',route.fallback?engineName(route.preferred)+' → Direct':engineName(route.actual));
+ engineLabel.title=route.fallback?'Preferred engine unavailable for this address; using Direct.':'Active engine: '+engineName(route.actual);
+ bar.insertBefore(engineLabel,state);
+ if(route.actual==='direct'&&view.mode==='preview')view={...view,mode:'frame',src:view.url};
  if(view.mode==='invalid'||view.mode==='external'){
   state.textContent='Open in browser';dot.dataset.state='idle';
   const panel=showMessage('Open this website','This address needs a normal browser tab. Chroma does not override website embedding or network restrictions.');
