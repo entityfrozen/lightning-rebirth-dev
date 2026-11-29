@@ -156,7 +156,8 @@ try{
  }
  const bounds=await home.locator('main').boundingBox();
  assert.ok(bounds&&bounds.width>300&&bounds.height>100,'Home layout must be visible');
- await page.screenshot({path:path.join(screenshots,'home.png')});
+ await page.locator('#academyLanding').waitFor({state:'detached',timeout:20000});
+ await page.screenshot({path:path.join(screenshots,'home.png'),animations:'disabled'});
  // Games are retired. View Source should contain only the small
  // application shell, not the original feature modules.
  const documentSource=await (await page.request.get(base+'/')).text();

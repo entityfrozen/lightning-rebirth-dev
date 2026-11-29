@@ -1,25 +1,31 @@
-/* Only the Bolt account compatibility additions; original.css supplies the design. */
-.auth-page{position:relative;z-index:1;height:100dvh;overflow:auto;padding:20px}
-.auth-page .auth{flex-shrink:0}
-.auth-logo{width:64px;object-fit:contain}
+/* Authentication is deliberately independent of a previously signed-in user's theme. */
+:root[data-theme="dark"][data-palette="viper"]{
+ --base:#101613;--ink:#edf0e7;--ink-2:#bac4b9;--ink-3:#9aa99a;--ink-4:#27332b;
+ --g1:#151e19;--g2:#1c2921;--g3:#2a3a2e;--hair:#303e33;--hair-2:#435448;
+ --acc:#9eac79;--acc-ink:#141b12;--blur:none;--sh:none;--sh-lg:none;color-scheme:dark
+}
+:root[data-palette="viper"] .atmo{background:var(--base)}
+:root[data-palette="viper"] .atmo .amb,:root[data-palette="viper"] .atmo .wash,:root[data-palette="viper"] .atmo .veil,:root[data-palette="viper"] .atmo .grain{display:none}
+:root[data-palette] .auth-page{position:relative;z-index:1;max-width:none;width:100%;height:100dvh;min-height:0;display:grid;grid-template-columns:minmax(0,1.18fr) minmax(360px,.82fr);align-items:stretch;padding:16px;gap:16px;overflow:auto;margin:0}
+.viper-auth-art{position:relative;overflow:hidden;border-radius:14px;min-height:0;background:radial-gradient(ellipse at 70% 45%,#3b5942 0%,#20382b 42%,#14241b 78%);border:1px solid #405748}
+.viper-auth-art img{position:absolute;width:100%;height:100%;inset:0;object-fit:cover;opacity:.88}
+:root[data-palette] .auth-page .auth{width:min(100%,410px);max-width:410px;display:flex;flex-direction:column;align-items:stretch;gap:20px;align-self:center;justify-self:center;background:transparent;border:0;box-shadow:none;border-radius:0;padding:24px 28px;margin:0;text-align:left;min-width:0}
+.viper-auth-brand{display:flex;align-items:center;gap:13px;margin-bottom:12px}
+.viper-auth-brand .auth-logo{width:44px;height:44px;object-fit:contain;margin:0}
+.viper-auth-brand strong{font-size:35px;font-style:italic;font-weight:730;letter-spacing:-.055em;line-height:1}
+:root[data-palette] .auth .seg{align-self:stretch;background:#1c2921;border:1px solid var(--hair);border-radius:8px}
+:root[data-palette] .auth .seg button{flex:1;white-space:nowrap;height:36px;font-size:13px}
+:root[data-palette] .auth .seg .th{height:36px;border-radius:5px;background:#324334;box-shadow:none}
+.auth form{gap:12px}
+:root[data-palette] .auth .fld{height:52px;border:1px solid var(--hair-2);background:#171f19;border-radius:8px}
+.auth .fld:focus-within{border-color:var(--acc)}
+:root[data-palette] .auth .btn.k{height:50px;border-radius:8px;background:var(--acc);color:var(--acc-ink);box-shadow:none;font-weight:700}
 .auth .reveal{font-size:12px;color:var(--ink-3);font-weight:600}
 .auth .reveal:hover{color:var(--ink)}
 .auth .note{font-size:12px}
-.auth .seg button{white-space:nowrap}
-.auth [hidden]{display:none!important}
 .auth .msg{overflow-wrap:anywhere}
-@media(max-height:540px){.auth-page .auth{margin:12px auto}}
-
-:root[data-palette="viper"]{--base:#151614;--ink:#e6e7df;--ink-2:#b6b9ad;--ink-3:#93998a;--ink-4:#30342d;--g1:#1a1c19;--g2:#222520;--g3:#2d312a;--hair:#30352d;--hair-2:#444b3e;--acc:#9eac79;--acc-ink:#181b13;--sh:none;--blur:none;color-scheme:dark}
-:root[data-palette="viper"] .atmo{background:var(--base)}
-:root[data-palette="viper"] .atmo .wash,:root[data-palette="viper"] .atmo .grain,:root[data-palette="viper"] .atmo .veil,:root[data-palette="viper"] .atmo .amb{display:none}
-.auth-page{display:grid;place-items:center;padding:24px}
-.auth{width:min(100%,480px);max-width:480px;background:var(--g1);border:1px solid var(--hair-2);border-radius:14px;padding:clamp(24px,5vw,42px);box-shadow:0 24px 90px #0004;text-align:left;backdrop-filter:none}
-.viper-auth-brand{display:flex;align-items:center;gap:12px;margin-bottom:36px}
-.viper-auth-brand .auth-logo{width:48px;height:48px;margin:0}
-.viper-auth-brand strong{display:block;font-size:32px;font-style:italic;font-weight:700;letter-spacing:-.045em;line-height:1.05}
-.auth .seg,.auth .fld,.auth .btn{border-radius:8px}
-.auth .fld{border:1px solid var(--hair-2);background:var(--g2)}
-.auth .btn.k{background:var(--acc);color:var(--acc-ink);box-shadow:none;font-weight:750}
+.auth [hidden]{display:none!important}
 .auth button:focus-visible,.auth input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media(max-width:760px){:root[data-palette] .auth-page{grid-template-columns:1fr;padding:12px;gap:0;align-content:center}.viper-auth-art{position:absolute;inset:0;opacity:.27;border:0;border-radius:0}:root[data-palette] .auth-page .auth{position:relative;background:#101613ec;border:1px solid #435448;border-radius:16px;padding:28px;max-width:390px}}
+@media(max-height:520px){:root[data-palette] .auth-page{align-content:start}:root[data-palette] .auth-page .auth{margin-top:48px;margin-bottom:24px}}
 @media(prefers-reduced-motion:reduce){.auth,.auth *{animation:none!important;transition:none!important}}

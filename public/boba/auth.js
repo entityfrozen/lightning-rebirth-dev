@@ -84,13 +84,10 @@ export function mountAuth() {
     } catch (error) { say(error.message || 'Something went wrong.'); }
     finally { busy = sub.disabled = false; }
   });
-  try {
-    const palette = localStorage.getItem('celestial.boba.theme') || 'boba';
-    if (['boba','light','dark','strawberry','matcha','mango','sky','taro','midnight','brown','black'].includes(palette)) {
-      document.documentElement.dataset.palette = palette;
-      document.documentElement.dataset.theme = ['dark','taro','midnight','brown','black'].includes(palette) ? 'dark' : 'light';
-    }
-  } catch {}
+  // Authentication has its own fixed appearance, independent of account preferences.
+  document.documentElement.dataset.palette='viper';
+  document.documentElement.dataset.theme='dark';
+  document.documentElement.dataset.fx='full';
   show('in');
   window.addEventListener('resize', thumb);
   document.fonts?.ready.then(thumb);

@@ -11,6 +11,13 @@ export const THEMES=[['viper','Viper','dark'],['light','Light','light'],['dark',
 export const ACCENTS=[['#8b9b86','#181b13'],['#ea6b96','#fff'],['#4c9461','#fff'],['#d69c31','#fff'],['#397cc9','#fff'],['#8d62db','#fff'],['#252b39','#fff'],['#9eac79','#181b13']];
 // Retire the old Boba palette after local or server-side preference hydration.
 export function migrateViperAppearance(storage=localStorage){
+ // One-time migration to the new visual identity, including old dark/blue settings.
+ if(storage.getItem('viper.appearance.version')!=='2'){
+  storage.setItem('viper.appearance.version','2');
+  storage.setItem('celestial.boba.theme','viper');
+  storage.removeItem('boba.accent');
+  return true;
+ }
  const theme=storage.getItem('celestial.boba.theme');
  const accent=storage.getItem('boba.accent');
  let changed=false;

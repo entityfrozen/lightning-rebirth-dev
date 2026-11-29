@@ -1,5 +1,5 @@
-html.academy-loading,html.academy-loading body{margin:0;overflow:hidden;background:#151614}
-#academyLanding{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#151614;color:#e6e7df;font-family:Inter,system-ui,sans-serif;transition:opacity .72s ease,transform .72s ease}
+html.academy-loading,html.academy-loading body{margin:0;overflow:hidden;background:#101613}
+#academyLanding{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 60%,#263f2c,#101613 70%);color:#e6e7df;font-family:Inter,system-ui,sans-serif;transition:opacity .72s ease,transform .72s ease}
 #academyLanding .viper-launch-inner{text-align:center;padding:28px}
 #academyLanding h1{font-size:44px;font-style:italic;font-weight:700;letter-spacing:-.045em;line-height:1;margin:12px 0 18px}
 #academyLanding p{font-size:13px;color:#b6b9ad;letter-spacing:.04em}
