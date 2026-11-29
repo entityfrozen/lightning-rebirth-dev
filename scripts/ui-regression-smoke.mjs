@@ -90,7 +90,7 @@ try{
  const loginTitle=loginSource.match(/<title>([^<]+)<\/title>/)?.[1]
    .replace(/&#(\d+);/g,(_,number)=>String.fromCodePoint(Number(number)));
  assert.match(loginTitle,/Viper/,'Encoded source must preserve its browser title');
- assert.ok(loginSource.includes('href="/assets/celestial-star.svg"'));
+ assert.ok(loginSource.includes('href="/assets/viper-snake.svg"'));
  assert.match(loginSource,/<div id="root"><\/div>/);
  assert.match(loginSource,/\/boba\/dist\/assets\/auth-[a-zA-Z0-9_-]+\.js/);
  assert.doesNotMatch(loginSource,/<input|<form|data-aform|<section/);
@@ -134,22 +134,22 @@ try{
  await home.locator('h1').waitFor({timeout:10000});
  assert.match(await home.locator('h1').textContent(),/uiadmin/i);
  assert.equal(await home.locator('nav[aria-label="Quick access"] button').count(),3);
- // Guard against a rebrand accidentally replacing the original star art.
+ // Verify the new snake icon in the header, navigation and favicon.
  const starIcon=home.locator('header img').first();
- assert.equal(await starIcon.getAttribute('src'),'/assets/celestial-star.svg');
+ assert.equal(await starIcon.getAttribute('src'),'/assets/viper-snake.svg');
  await page.waitForFunction(()=>{
   const img=document.querySelector('[data-view="s0"].on header img');
   return !!img?.complete&&img.naturalWidth>0;
  },null,{timeout:10000});
  const dockStar=page.locator('#dock [data-section="s0"] img');
- assert.equal(await dockStar.getAttribute('src'),'/assets/celestial-star.svg');
+ assert.equal(await dockStar.getAttribute('src'),'/assets/viper-snake.svg');
  await page.waitForFunction(()=>{
   const img=document.querySelector('#dock [data-section="s0"] img');
   return !!img?.complete&&img.naturalWidth>0;
  },null,{timeout:10000});
  const icon=await page.locator('link[rel="icon"]').getAttribute('href');
- assert.equal(new URL(icon,base).pathname,'/assets/celestial-star.svg');
- for(const asset of ['/assets/celestial-star.svg']){
+ assert.equal(new URL(icon,base).pathname,'/assets/viper-snake.svg');
+ for(const asset of ['/assets/viper-snake.svg']){
   const response=await page.request.get(base+asset);
   assert.equal(response.status(),200,asset+' must be available');
   assert.match(await response.text(),/<svg\s/);

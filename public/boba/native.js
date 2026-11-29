@@ -1,9 +1,9 @@
 import {installCloseGuard} from './close-guard.js';
 import {mountReimuEffects} from './reimu-effects.js';
-import {startAccountSync} from './account-sync.js';
+import {startAccountSync,queueAccountSave} from './account-sync.js';
 import {mountShell} from './shell.js';
 import {viewMarker} from './view-markers.js';
-import {$,$$,ico,api,applyPrefs} from './common.js';
+import {$,$$,ico,api,applyPrefs,migrateViperAppearance} from './common.js';
 import {mountBrowser} from './browser.js';
 import {mountHome} from './home.js';
 import {mountAsk,mountAccount} from './native-views.js';
@@ -26,6 +26,7 @@ async function start(){
  installCloseGuard();
  // An account sync outage must never prevent the local workspace from opening.
  try{await startAccountSync(user)}catch(error){console.warn('Account preferences unavailable:',error)}
+ if(migrateViperAppearance())queueAccountSave();
  applyPrefs();
  window.dispatchEvent(new Event('celestial:reimu-refresh'));
  const items=[['home','Home','star'],['browser','Browser','web'],['chat','Chat','discord'],['ai','Ask','ask'],['settings','Settings','settings'],['account','Account','user']];
@@ -66,7 +67,7 @@ async function start(){
   if(current==='ai'&&ai?.hidden)navigate('home');
  };
  window.addEventListener('celestial:dock-settings',updateDock);
- for(const [id,label,key] of items){const b=document.createElement('button');b.type='button';b.className='dk'+(id==='account'?' native-profile':'');b.dataset.section=viewMarker(id);b.title=label;b.setAttribute('aria-label',label);b.innerHTML='<span class="t">'+(id==='home'?'<img src="/assets/celestial-star.svg" alt="" class="cel-dock-star">':id==='ai'?ico('ask'):N[key]?'<svg viewBox="0 0 24 24" aria-hidden="true">'+N[key]+'</svg>':ico(key))+'</span><span class="viper-nav-label">'+label+'</span>';b.onclick=()=>navigate(id);dock.append(b)}
+ for(const [id,label,key] of items){const b=document.createElement('button');b.type='button';b.className='dk'+(id==='account'?' native-profile':'');b.dataset.section=viewMarker(id);b.title=label;b.setAttribute('aria-label',label);b.innerHTML='<span class="t">'+(id==='home'?'<img src="/assets/viper-snake.svg" alt="" class="cel-dock-star">':id==='ai'?ico('ask'):N[key]?'<svg viewBox="0 0 24 24" aria-hidden="true">'+N[key]+'</svg>':ico(key))+'</span><span class="viper-nav-label">'+label+'</span>';b.onclick=()=>navigate(id);dock.append(b)}
  mountSafely('AI',view('ai'),()=>mountAsk(view('ai'),user));
  mountSafely('Chat',view('chat'),()=>mountChat(view('chat'),user));
  mountSafely('Account',view('account'),()=>mountAccount(view('account'),user));

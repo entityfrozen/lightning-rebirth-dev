@@ -57,7 +57,7 @@ test('end-to-end account, chat, and community drop API', {timeout:90000}, async 
     assert.equal(loginPage.status,200);
     assert.match(await loginPage.text(),/\/boba\/dist\/assets\/auth-/);
     assert.doesNotMatch(html,/\/bundle\/main\.js/);
-    assert.match(html,/celestial-star\.svg/);
+    assert.match(html,/viper-snake\.svg/);
     assert.doesNotMatch(html,/lightning-chan|mascotSprite|lightning-mark/);
     const appAsset=await fetch(url+'/bundle/main.js');
     assert.equal(appAsset.status,200);
@@ -82,9 +82,9 @@ test('end-to-end account, chat, and community drop API', {timeout:90000}, async 
     assert.equal(guestAiMessage.response.status,401);
     // The Viper mark is a first-class asset, not the
     // old green book icon used by the previous rebrand.
-    const starAsset=await fetch(url+'/assets/celestial-star.svg');
+    const starAsset=await fetch(url+'/assets/viper-snake.svg');
     assert.equal(starAsset.status,200);
-    assert.match(await starAsset.text(),/Viper mark/);
+    assert.match(await starAsset.text(),/Viper mark — snake/);
     const tabIcon=await fetch(url+'/assets/brightpath-icon.svg');
     assert.equal(tabIcon.status,200);
     assert.match(await tabIcon.text(),/<svg/);
