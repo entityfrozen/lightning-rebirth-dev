@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeEmbedOrigin,framePolicy,sessionCookieFor,requestToken,appAsset,manageEmbed} from '../cloudflare/embedding.js';
+import {normalizeEmbedOrigin,framePolicy,sessionCookieFor,requestToken,appAsset,manageEmbed,sessionUser} from '../cloudflare/embedding.js';
 import {getSession} from '../public/browser.js';
 import {allowedHost} from '../public/browser-policy.js';
 test('only exact HTTPS embed origins can be added',()=>{
@@ -16,12 +16,16 @@ test('embedding uses a separate partitioned cookie while normal sessions remain 
  assert.equal(requestToken(new Request('https://example.com',{headers:{cookie:cookies,'X-Chroma-Embed':'1'}})),'b'.repeat(43));
  assert.equal(requestToken(new Request('https://example.com',{headers:{cookie:cookies}})),'a'.repeat(43));
 });
-test('untrusted embedding remains denied and the allowlist modifies document headers only',async()=>{
+test('ordinary Chroma documents permit HTTPS iframe parents without registration',async()=>{
  const ASSETS={fetch:async()=>new Response('html',{headers:{'Content-Type':'text/html','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'"}})};
- const req=new Request('https://example.com/');
- assert.equal((await appAsset(req,{ASSETS})).headers.get('X-Frame-Options'),'DENY');
- const DB={prepare:()=>({run:async()=>{},all:async()=>({results:[{origin:'https://trusted.example'}]})})};
- const res=await appAsset(req,{ASSETS,DB});assert.equal(res.headers.get('X-Frame-Options'),null);assert.match(res.headers.get('Content-Security-Policy'),/frame-ancestors https:\/\/trusted.example/);
+ const res=await appAsset(new Request('https://example.com/'),{ASSETS});
+ assert.equal(res.headers.get('X-Frame-Options'),null);assert.equal(res.headers.get('Content-Security-Policy'),"default-src 'self'; frame-ancestors https:");
+});
+test('embedded sessions cannot exercise administrator privileges',()=>{
+ const user={id:'a',role:'admin'};
+ const cookie='__Host-chroma_embed='+'b'.repeat(43);
+ assert.equal(sessionUser(new Request('https://example.com',{headers:{cookie}}),user).role,'user');
+ assert.equal(sessionUser(new Request('https://example.com',{headers:{cookie:'lightning_session='+'a'.repeat(43)}}),user).role,'admin');
 });
 test('embed administration requires administrator role',async()=>{
  const url=new URL('https://example.com/api/admin/embedding'),fail=(status,error)=>Response.json({error},{status});
@@ -31,5 +35,5 @@ test('browser session allocation refreshes before a ticket is reused excessively
  let requests=0;const api=async()=>({ticket:++requests});
  for(let i=0;i<4;i++)assert.equal((await getSession(api)).ticket,1);
  assert.equal((await getSession(api)).ticket,2);
- assert.equal(allowedHost('yt3.ggpht.com'),true);assert.equal(allowedHost('ggpht.com.evil.example'),false);
+ assert.equal(allowedHost('yt3.ggpht.com'),true);assert.equal(allowedHost('ggpht.com.evil.example'),false);assert.equal(allowedHost('www.bbc.co.uk'),true);
 });

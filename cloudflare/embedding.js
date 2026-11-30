@@ -14,20 +14,18 @@ export async function getEmbedOrigins(db){
  return results.map(row=>normalizeEmbedOrigin(row.origin)).filter(Boolean);
 }
 export async function embedOriginsSafe(db){try{return await getEmbedOrigins(db);}catch{return [];}}
-export function framePolicy(policy,origins,{runtime=false}={}){
- const allowed=[...new Set([...(runtime?[APP_ORIGIN]:[]),...origins.map(normalizeEmbedOrigin).filter(Boolean)])];
+export function framePolicy(policy,origins=[],{runtime=false,publicEmbed=false}={}){
+ const allowed=publicEmbed?['https:']:[...new Set([...(runtime?[APP_ORIGIN]:[]),...origins.map(normalizeEmbedOrigin).filter(Boolean)])];
  return policy.replace(/(?:^|;\s*)frame-ancestors\s+[^;]+/i,match=>(match.startsWith(';')?'; ':'')+'frame-ancestors '+(allowed.length?allowed.join(' '):"'none'"));
 }
 export async function appAsset(req,env){
  const res=await env.ASSETS.fetch(req);
  const path=new URL(req.url).pathname;
  if(!res.headers.get('Content-Type')?.includes('text/html')&&path!=='/'&&path!=='/index.html')return res;
- const origins=await embedOriginsSafe(env.DB);
- if(!origins.length)return res;
  const headers=new Headers(res.headers);
  const policy=headers.get('Content-Security-Policy');
  if(!policy||!/frame-ancestors\s+/i.test(policy))return res;
- headers.set('Content-Security-Policy',framePolicy(policy,origins));headers.delete('X-Frame-Options');
+ headers.set('Content-Security-Policy',framePolicy(policy,[],{publicEmbed:true}));headers.delete('X-Frame-Options');
  headers.set('Cache-Control','no-store');
  return new Response(res.body,{status:res.status,statusText:res.statusText,headers});
 }
@@ -61,3 +59,12 @@ export function requestToken(req){
  const embedded=/(?:^|;\s*)__Host-chroma_embed=([A-Za-z0-9_-]{43})(?:;|$)/.exec(cookies)?.[1];
  return embeddedRequest(req)?embedded:standard||embedded;
 }
+
+// Native image requests may lack the custom header. Never grant staff rights
+// to a partitioned iframe session, even if that header is omitted.
+export function embeddedSession(req){
+ const selected=requestToken(req),cookies=req.headers.get('cookie')||'';
+ const embedded=/(?:^|;\\s*)__Host-chroma_embed=([A-Za-z0-9_-]{43})(?:;|$)/.exec(cookies)?.[1];
+ return !!selected&&selected===embedded;
+}
+export function sessionUser(req,user){return user&&(embeddedRequest(req)||embeddedSession(req))?{...user,role:'user'}:user;}

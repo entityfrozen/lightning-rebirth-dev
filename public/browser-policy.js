@@ -4,10 +4,16 @@ export function versionOrigin(id){
  return 'https://'+id.slice(0,8).toLowerCase()+'-chroma-staging.perissological.workers.dev';
 }
 export function isBrowserOrigin(origin){return /^https:\/\/[a-f0-9]{8}-chroma-staging\.perissological\.workers\.dev$/.test(origin);}
-const domains=['example.com','example.org','google.com','gstatic.com','googleapis.com','googleusercontent.com','wikipedia.org','wikimedia.org','wikimediafoundation.org','youtube.com','ytimg.com','googlevideo.com','youtube-nocookie.com','ggpht.com','bing.com','bing.net','duckduckgo.com','duckduckgo-owned-server.yahoo.net','github.com','githubusercontent.com','githubassets.com','mdn.dev','mozilla.org','developer.mozilla.org','w3.org','npmjs.com','jsdelivr.net'];
+// Public DNS names only. Cloudflare's socket layer also rejects resolved
+// private, loopback, and Cloudflare-owned IP ranges.
 export function allowedHost(value){
  const host=String(value||'').toLowerCase().replace(/\.$/,'');
- return /^[a-z0-9.-]+$/.test(host)&&domains.some(d=>host===d||host.endsWith('.'+d));
+ if(host.length>253||!host.includes('.')||!host.split('.').every(label=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)))return false;
+ // Reject IP literals (including abbreviated/numeric URL host forms) and
+ // reserved local-use DNS suffixes. Outbound sockets remain on ports 80/443.
+ if(!/[a-z]/.test(host.split('.').at(-1))||/(?:^|\.)(?:localhost|local|internal|lan|home|invalid|onion|test|example|arpa)$/.test(host))return false;
+ if(host==='perissological.workers.dev'||host.endsWith('.perissological.workers.dev'))return false;
+ return true;
 }
 export function parseAddress(value,engine='google'){
  const text=String(value??'').trim();

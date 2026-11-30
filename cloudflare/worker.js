@@ -1,4 +1,4 @@
-import {appAsset,manageEmbed,embeddedRequest,sessionCookieFor,requestToken,embedOriginsSafe} from './embedding.js';
+import {appAsset,embeddedRequest,sessionCookieFor,requestToken,sessionUser} from './embedding.js';
 import {accountStateRoute} from './account-state.js';
 import {adminRoute,audit} from './admin.js';
 import {browserRuntime,browserSchema,browserTicketHash} from './browser-runtime.js';
@@ -55,10 +55,8 @@ async function route(req,env,url){
  if(p==='/api/health'&&m==='GET'){await db.prepare('SELECT id FROM accounts LIMIT 1').first();return reply(200,{ok:true,mode:'staging',authEnabled:env.AUTH_ENABLED==='true'});}
  // Keep public authentication disabled until a disposable account passes runtime tests.
  if(env.AUTH_ENABLED!=='true')return fail(503,'Chroma Cloudflare staging: accounts are not enabled yet.');
- if(embeddedRequest(req)&&!(await embedOriginsSafe(db)).length)return fail(403,'Embedding is not enabled.');
- const u=await current(db,req),admin=u?.role==='admin';
+ const u=sessionUser(req,await current(db,req)),admin=u?.role==='admin';
  const accountState=await accountStateRoute(req,env,url,u,{reply,fail,body,limited});if(accountState)return accountState;
- const embedding=await manageEmbed(req,env,url,u,{reply,fail,body,limited,audit});if(embedding)return embedding;
  const management=await adminRoute(req,env,url,u,{reply,fail,body,limited,id});if(management)return management;
  const social=await socialRoute(req,env,url,u,{reply,fail,body,limited,id});if(social)return social;
  if(m==='GET'){
@@ -109,7 +107,7 @@ async function route(req,env,url){
   const t=randomBytes(32).toString('base64url');
   const result=await db.prepare('INSERT INTO sessions(hash,user_id,expires) SELECT ?,id,? FROM accounts WHERE id=? AND revision=?').bind(hash(t),Date.now()+2592000000,found.id,row.revision).run();
   if(!result.meta.changes)return fail(409,'Account changed; try signing in again');
-  return reply(200,{user:publicUser(found)},{'Set-Cookie':sessionCookieFor(t,embeddedRequest(req))});
+  return reply(200,{user:publicUser(sessionUser(req,found))},{'Set-Cookie':sessionCookieFor(t,embeddedRequest(req))});
  }
  if(p==='/api/logout'){
   const t=token(req);if(t)await db.prepare('DELETE FROM sessions WHERE hash=?').bind(hash(t)).run();

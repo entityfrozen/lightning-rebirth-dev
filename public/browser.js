@@ -14,7 +14,7 @@ export function mountBrowser(stage,tab,{api,account,engine:preferredEngine,onNav
  const status=document.createElement('div');status.className='browser-status';status.setAttribute('role','status');status.textContent='Opening…';
  const external=document.createElement('a');external.href=tab.url;external.target='_blank';external.rel='noopener noreferrer';external.textContent='Open in browser';
  const row=document.createElement('div');row.className='browser-status-row';row.append(status,external);shell.append(row);stage.append(shell);
- if(!allowedAddress(tab.url)){status.textContent='This domain is not in Chroma’s staging allowlist. Open it in your regular browser.';return ()=>{};}
+ if(!allowedAddress(tab.url)){status.textContent='This address is not a supported public website. Use a public HTTP or HTTPS domain.';return ()=>{};}
  const iframe=document.createElement('iframe');iframe.title='Browser tab';iframe.className='browser-view';iframe.referrerPolicy='no-referrer';iframe.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation');shell.append(iframe);
  const engine=normalizeEngine(preferredEngine??browserEngine(account));
  let disposed=false,origin='',timer,started=false,session=null;
