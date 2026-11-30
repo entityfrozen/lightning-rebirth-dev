@@ -33,7 +33,9 @@ try{
   allow_loopback_ips:true,
   allow_udp_streams:false,
   stream_limit_total:2,
-  stream_limit_per_host:1,
+  // 0.4.1 iterates an object in its per-host limiter; the exact IP/port
+  // restriction and total stream limit still bound this local fixture.
+  stream_limit_per_host:-1,
   parse_real_ip:false
  };
  for(const key of Object.keys(options))assert.ok(Object.hasOwn(wisp.options,key),'Unsupported Wisp option: '+key);
@@ -68,15 +70,18 @@ try{
     if(type===3&&id===0&&!sent){
      sent=true;
      connect(2,0); // Never an allowed fixture port.
-     connect(1,port);
-     ws.send(packet(2,1,Buffer.from('GET /fixture HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n')));
     }else if(type===4&&id===2){
-     denied=true;
+     assert.equal(data[5],0x48,'Non-fixture port must be denied by policy');
+     if(!denied){
+      denied=true;
+      connect(1,port);
+      ws.send(packet(2,1,Buffer.from('GET /fixture HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n')));
+     }
     }else if(type===2&&id===1){
      body+=data.subarray(5).toString('utf8');
      assert.ok(body.length<65536,'Fixture response exceeded limit');
     }else if(type===4&&id===1&&!body.includes(marker)){
-     throw Error('Fixture stream closed without response');
+     throw Error('Fixture stream closed without response (reason '+data[5]+')');
     }
     if(denied&&body.includes(marker)){
      assert.match(body,/HTTP\/1\.1 200/);
