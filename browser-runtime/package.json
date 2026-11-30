@@ -5,6 +5,9 @@
     "@mercuryworkshop/bare-mux": "2.1.9",
     "@mercuryworkshop/libcurl-transport": "1.5.2",
     "@titaniumnetwork-dev/ultraviolet": "3.2.10",
-    "@useinterstellar/scramjet": "1.1.0-fixed"
+    "@useinterstellar/scramjet": "1.1.0-fixed",
+    "@mercuryworkshop/scramjet": "2.1.0",
+    "@mercuryworkshop/scramjet-controller": "0.1.0",
+    "libcurl-transport-v2": "npm:@mercuryworkshop/libcurl-transport@2.0.6"
   }
 }

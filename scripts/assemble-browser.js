@@ -4,7 +4,7 @@ import {useLocalSuffixList} from './scramjet-psl.js';
 import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {cpSync,existsSync,mkdirSync,readdirSync,readFileSync,writeFileSync} from 'node:fs';
-import {resolve,join} from 'node:path';
+import {resolve,join,dirname} from 'node:path';
 const root=resolve('browser-runtime');
 execFileSync('npm',['install','--prefix',root,'--ignore-scripts','--no-audit','--no-fund','--no-package-lock'],{stdio:'inherit'});
 const require=createRequire(join(root,'package.json'));
@@ -38,3 +38,13 @@ cpSync('third-party/publicsuffix/LICENSE','public/assets/scramjet/PSL-LICENSE.tx
 const bundle='public/assets/scramjet/scramjet.all.js';
 writeFileSync(bundle,useLocalSuffixList(readFileSync(bundle,'utf8')));
 console.log('Browser runtime assembled from pinned Interstellar dependencies, including the verified local public suffix list.');
+
+// Keep the v2 packages separate from the existing 1.x runtime.
+const {scramjetPath:scramjetV2Path}=require('@mercuryworkshop/scramjet/path');
+const {controllerPath}=require('@mercuryworkshop/scramjet-controller/path');
+const vendor='public/assets/scramjet2';
+copy(scramjetV2Path,vendor,['scramjet.js','scramjet.wasm']);
+copy(controllerPath,vendor,['controller.api.js','controller.sw.js','controller.inject.js']);
+copy(dirname(require.resolve('libcurl-transport-v2')),vendor,['index.mjs']);
+for(const file of ['scramjet.js','controller.api.js','controller.sw.js','controller.inject.js','index.mjs'])execFileSync(process.execPath,['--check',join(vendor,file)],{stdio:'inherit'});
+console.log('Scramjet 2.1.0 experimental runtime assembled.');

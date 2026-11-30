@@ -9,3 +9,5 @@ The browser is intentionally staged: destination allowlist, short-lived authenti
 The Public Suffix List is bundled under MPL-2.0 from https://github.com/publicsuffix/list/tree/a41d76414645d0089818616ea680f45238f35c83 (blob ecb2acd787af0bccae978457bae6819c2c275380). The build verifies the exact Git blob and patches the pinned Scramjet bundle to fetch the local asset, not through Wisp. Update the pin and blob hash together when refreshing the list.
 
 Libcurl transport 1.5.2 embeds WASM but does not wait for it before constructing HTTPSession. The build applies a guarded startup patch to await libcurl.load_wasm() inside the transport worker before constructing the session. No TLS verification settings are changed.
+
+Experimental Scramjet 2.1.0 uses the upstream controller 0.1.0 and Libcurl transport 2.0.6 in /browser-v2/ with a separate service-worker scope. Legacy 1.1.0-fixed and Ultraviolet remain available. All engines retain the authenticated Wisp endpoint and staging destination restrictions. Upstream sources: https://github.com/MercuryWorkshop/scramjet and https://github.com/MercuryWorkshop/libcurl-transport.

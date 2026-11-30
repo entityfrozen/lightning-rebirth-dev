@@ -55,3 +55,19 @@ test('Libcurl transport waits for embedded WASM before constructing its session'
  assert.deepEqual(calls,['wasm','socket','session']);
  assert.throws(()=>awaitLibcurlWasm('unrecognized bundle'),/changed upstream/);
 });
+
+import {normalizeEngine,enginePath} from '../public/browser.js';
+test('experimental Scramjet 2.1 uses a separate runtime while legacy remains the default',()=>{
+ assert.equal(normalizeEngine('scramjet2'),'scramjet2');
+ assert.equal(normalizeEngine(null),'scramjet');
+ assert.equal(enginePath('scramjet2'),'/browser-v2/');
+ assert.equal(enginePath('scramjet'),'/browser-runtime/');
+ assert.equal(enginePath('ultraviolet'),'/browser-runtime/');
+});
+test('experimental runtime serves only static engine assets, not unhandled proxy routes',async()=>{
+ const origin='https://12345678-chroma-staging.perissological.workers.dev';
+ const env={AUTH_ENABLED:'true',ASSETS:{fetch:async()=>new Response('asset')}};
+ for(const path of ['/browser-v2/','/browser-v2/runtime.js','/browser-v2/sw.js','/assets/scramjet2/controller.api.js','/assets/scramjet2/scramjet.wasm','/assets/scramjet2/index.mjs'])assert.equal((await browserRuntime(new Request(origin+path),env)).status,200,path);
+ for(const path of ['/browser-v2/view/example','/api/me'])assert.equal((await browserRuntime(new Request(origin+path),env)).status,404,path);
+ assert.equal((await browserRuntime(new Request('https://chroma-staging.perissological.workers.dev/browser-v2/'),env)).status,404);
+});
