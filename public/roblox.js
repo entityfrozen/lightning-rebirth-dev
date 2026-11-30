@@ -12,8 +12,8 @@ function startShader(canvas){
  const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
  const position=gl.getAttribLocation(program,'a_position');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
  const resolution=gl.getUniformLocation(program,'u_resolution'),time=gl.getUniformLocation(program,'u_time'),start=performance.now();
- const reduced=matchMedia('(prefers-reduced-motion: reduce)');let raf=0,stopped=false;
- function draw(now){if(stopped||!canvas.isConnected)return;const rect=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,1.5),w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);gl.uniform2f(resolution,w,h);gl.uniform1f(time,reduced.matches?0:(now-start)/1000);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);if(!reduced.matches)raf=requestAnimationFrame(draw);}
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');const still=()=>reduced.matches||document.body.dataset.motion==='reduced';let raf=0,stopped=false;
+ function draw(now){if(stopped||!canvas.isConnected)return;const rect=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,1.5),w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);gl.uniform2f(resolution,w,h);gl.uniform1f(time,still()?0:(now-start)/1000);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);if(!still())raf=requestAnimationFrame(draw);}
  const redraw=()=>{cancelAnimationFrame(raf);draw(performance.now());};const observer=new ResizeObserver(redraw);observer.observe(canvas);reduced.addEventListener('change',redraw);redraw();
  return ()=>{stopped=true;cancelAnimationFrame(raf);observer.disconnect();reduced.removeEventListener('change',redraw);gl.deleteBuffer(buffer);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);};
 }

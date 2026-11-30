@@ -1,0 +1,24 @@
+// Device-local, account-scoped preferences. Unknown values are ignored.
+export const defaults=Object.freeze({theme:'dark',accent:'neutral',motion:true,reducedMotion:false,search:'google',chatDensity:'comfortable',chatSend:'enter',chatChannel:'general',aiSearch:false});
+const choices={theme:['dark','glassmorphic','frosted-glass'],accent:['neutral','violet','ocean','mint','rose'],search:['google','bing','duckduckgo'],chatDensity:['comfortable','compact'],chatSend:['enter','button'],chatChannel:['general','announcements','help','off-topic']};
+const key=id=>'chroma.preferences.v2.'+id;
+export function normalizePreferences(raw){
+ const result={...defaults};
+ for(const name of Object.keys(defaults)){const value=raw?.[name];if(choices[name]?.includes(value)||(typeof defaults[name]==='boolean'&&typeof value==='boolean'))result[name]=value;}
+ return result;
+}
+export function readPreferences(storage,id){
+ try{
+  const stored=storage.getItem(key(id));
+  if(stored!==null)return normalizePreferences(JSON.parse(stored));
+  return normalizePreferences({theme:storage.getItem('chroma.theme.'+id),motion:storage.getItem('chroma.motion')!=='off'});
+ }catch{return {...defaults};}
+}
+export function savePreferences(storage,id,values){
+ try{storage.setItem(key(id),JSON.stringify(normalizePreferences(values)));return true;}catch{return false;}
+}
+export function applyPreferences(values,body=document.body){
+ const p=normalizePreferences(values);
+ body.dataset.theme=p.theme;body.dataset.accent=p.accent;body.dataset.motion=p.reducedMotion?'reduced':'normal';body.dataset.chatDensity=p.chatDensity;
+ return p;
+}

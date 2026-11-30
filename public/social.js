@@ -6,19 +6,19 @@ function shell(stage,title,subtitle){
  const section=el('section',null,'social-shell'),head=el('header',null,'social-head'),body=el('div',null,'social-body');
  head.append(el('h1',title),el('p',subtitle));section.append(head,body);stage.append(section);return {section,head,body};
 }
-function composer(placeholder){
+function composer(placeholder,sendMode='enter'){
  const form=el('form',null,'social-composer'),input=el('textarea'),send=el('button','Send','chroma-action');
  input.placeholder=placeholder;input.setAttribute('aria-label',placeholder);input.rows=2;input.required=true;send.type='submit';
- input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();form.requestSubmit();}});
+ input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&sendMode==='enter'&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();form.requestSubmit();}});
  form.append(input,send);return {form,input,send};
 }
 function sourceLink(source){
  const link=el('a',source.title||source.url,'social-source');link.href=source.url;link.target='_blank';link.rel='noopener noreferrer';return link;
 }
-export function mountAI(stage,api,user){
+export function mountAI(stage,api,user,preferences={}){
  const {section,head,body}=shell(stage,'Chroma AI','A place to ask, write and explore.');
  const tools=el('div',null,'social-tools'),toggle=el('input'),label=el('label',' Search the web'),reset=button('New conversation','chroma-action secondary');
- toggle.type='checkbox';label.prepend(toggle);tools.append(label,reset);head.append(tools);
+ toggle.type='checkbox';toggle.checked=preferences.aiSearch===true;label.prepend(toggle);tools.append(label,reset);head.append(tools);
  const log=el('div',null,'social-log'),notice=el('p',null,'social-notice'),{form,input,send}=composer('Ask anything…');input.maxLength=4000;
  body.append(log,notice,form);
  let history=conversations.get(user.id)||[];conversations.set(user.id,history);
@@ -30,7 +30,7 @@ export function mountAI(stage,api,user){
   log.scrollTop=log.scrollHeight;
  }
  reset.onclick=()=>{if(busy)return;history.length=0;notice.textContent='';draw();};
- api('/api/ai/status').then(x=>{if(!section.isConnected)return;toggle.disabled=!x.search;label.title=x.search?'':'Web search is not configured';if(!x.ai){notice.textContent='AI is not configured yet. Contact an administrator.';send.disabled=true;}}).catch(e=>{notice.textContent=e.message;});
+ api('/api/ai/status').then(x=>{if(!section.isConnected)return;toggle.disabled=!x.search;if(!x.search)toggle.checked=false;label.title=x.search?'':'Web search is not configured';if(!x.ai){notice.textContent='AI is not configured yet. Contact an administrator.';send.disabled=true;}}).catch(e=>{notice.textContent=e.message;});
  form.onsubmit=async e=>{e.preventDefault();const content=input.value.trim();if(!content||busy)return;
   busy=true;send.disabled=reset.disabled=true;history.push({role:'user',content});input.value='';draw();notice.textContent='Thinking…';
   const messages=history.slice(-15).map(({role,content})=>({role,content:content.slice(0,4000)}));
@@ -49,13 +49,13 @@ function messageText(value,username){
  const p=el('p'),pattern=/(^|[^a-zA-Z0-9_@])(@[a-zA-Z0-9_]{3,20})(?![a-zA-Z0-9_])/g;
  let last=0;for(const match of value.matchAll(pattern)){const start=match.index+match[1].length;p.append(document.createTextNode(value.slice(last,start)));const tag=el('span',match[2],'mention'+(match[2].slice(1).toLowerCase()===username.toLowerCase()?' mention-me':''));p.append(tag);last=start+match[2].length;}p.append(document.createTextNode(value.slice(last)));return p;
 }
-export function mountChat(stage,api,user){
+export function mountChat(stage,api,user,preferences={}){
  const {section,head,body}=shell(stage,'Community','');
  section.classList.add('community-shell');
  const layout=el('div',null,'community-layout'),nav=el('nav',null,'community-nav'),main=el('div',null,'community-main');
  const roomTitle=el('h2','# general'),roomDescription=el('p','The place to hang out.'),roomHeader=el('div',null,'community-room-head');
  roomHeader.append(roomTitle,roomDescription);
- const log=el('div',null,'social-log'),notice=el('p',null,'social-notice'),suggestions=el('div',null,'mention-suggestions'),{form,input,send}=composer('Message #general');
+ const log=el('div',null,'social-log'),notice=el('p',null,'social-notice'),suggestions=el('div',null,'mention-suggestions'),{form,input,send}=composer('Message #general',preferences.chatSend);
  input.maxLength=2000;suggestions.hidden=true;log.setAttribute('aria-label','Messages');log.setAttribute('role','log');log.setAttribute('aria-live','off');
  let channel='general',signature='',loading=false,generation=0,memberRequest=0,typingTimer,unread=0,focusMessage=null;
  const inbox=button('Inbox','community-nav-item inbox-nav'),badge=el('span','0','inbox-count');badge.hidden=true;inbox.append(badge);nav.append(inbox,el('div','Channels','community-nav-label'));
@@ -116,5 +116,5 @@ export function mountChat(stage,api,user){
   try{await api('/api/chat',{channel:room,text});if((drafts.get(draftKey)||'').trim()===text)drafts.delete(draftKey);if(channel===room){if(input.value.trim()===text)input.value='';signature='';suggestions.hidden=true;notice.textContent='';log.scrollTop=log.scrollHeight;refresh();}}
   catch(e){if(channel===room)notice.textContent=e.message;}finally{send.disabled=false;if(channel===room)input.focus();}
  };
- pick('general');refreshInboxCount();const timer=setInterval(()=>{if(!section.isConnected){clearInterval(timer);clearTimeout(typingTimer);return;}refresh();if(channel!=='inbox')refreshInboxCount();},5000);
+ pick(channelNames.includes(preferences.chatChannel)?preferences.chatChannel:'general');refreshInboxCount();const timer=setInterval(()=>{if(!section.isConnected){clearInterval(timer);clearTimeout(typingTimer);return;}refresh();if(channel!=='inbox')refreshInboxCount();},5000);
 }

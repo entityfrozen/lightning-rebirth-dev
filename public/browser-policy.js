@@ -9,10 +9,11 @@ export function allowedHost(value){
  const host=String(value||'').toLowerCase().replace(/\.$/,'');
  return /^[a-z0-9.-]+$/.test(host)&&domains.some(d=>host===d||host.endsWith('.'+d));
 }
-export function parseAddress(value){
+export function parseAddress(value,engine='google'){
  const text=String(value??'').trim();
  if(!text)return null;
- const search=()=>new URL('https://www.google.com/search?q='+encodeURIComponent(text));
+ const searches={google:'https://www.google.com/search?q=',bing:'https://www.bing.com/search?q=',duckduckgo:'https://duckduckgo.com/?q='};
+ const search=()=>new URL((Object.hasOwn(searches,engine)?searches[engine]:searches.google)+encodeURIComponent(text));
  let url;
  try{
   if(/^[a-z][a-z\d+.-]*:/i.test(text)&&!/^https?:\/\//i.test(text))return null;

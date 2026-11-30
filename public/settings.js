@@ -1,0 +1,65 @@
+import {defaults} from './preferences.js';
+
+const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
+const button=(text,action,cls='pref-button')=>{const b=el('button',text,cls);b.type='button';b.onclick=action;return b;};
+const themes=[['dark','Obsidian','Original dark finish'],['glassmorphic','Glass','Translucent violet'],['frosted-glass','Frost','Soft, blurred surfaces']];
+const accents=[['neutral','Silver','#c4c8d4'],['violet','Violet','#bba1ff'],['ocean','Ocean','#88bbff'],['mint','Mint','#85dcb9'],['rose','Rose','#f2a6bd']];
+const sections=[
+ ['appearance','Appearance','Make it yours','sun'],
+ ['browser','Browser','Search and rendering','globe'],
+ ['privacy','Privacy','Control your screen','shield'],
+ ['chat','Community','Messaging preferences','chat'],
+ ['ai','Chroma AI','Assistant preferences','sparkles'],
+ ['account','Account','Profile and access','user'],
+ ['about','About','Version and maintenance','info']
+];
+const glyphs={sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18"/>',shield:'<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/><path d="m9 12 2 2 4-4"/>',chat:'<path d="M20 11.5a8 8 0 0 1-8 8 9 9 0 0 1-3.5-.7L4 20l1.2-4.5A8 8 0 1 1 20 11.5Z"/><path d="M8 11h8m-8 3h5"/>',sparkles:'<path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5zM19 3v4m-2-2h4"/>',user:'<circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',search:'<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>'};
+function icon(name){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.7');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');svg.innerHTML=glyphs[name]||glyphs.info;return svg;}
+let lastSection='appearance';
+export function mountSettings(stage,ctx){
+ const {user,api,getPreferences,updatePreferences,getPrivacy,updatePrivacy,getEngine,updateEngine,openScene}=ctx;
+ const root=el('section',null,'pref-shell'),aside=el('aside',null,'pref-sidebar'),main=el('div',null,'pref-main'),nav=el('nav',null,'pref-nav'),panel=el('div',null,'pref-panel'),status=el('p',null,'pref-status');
+ const head=el('header',null,'pref-side-head');head.append(el('span','CHROMA / PREFERENCES','pref-eyebrow'),el('h1','Settings'),el('p','Your space, your rules.'));aside.append(head);
+ const searchWrap=el('label',null,'pref-search'),search=el('input');search.type='search';search.placeholder='Find a setting';search.setAttribute('aria-label','Find a setting');searchWrap.append(icon('search'),search);aside.append(searchWrap,nav);
+ const profile=el('div',null,'pref-profile'),avatar=el('span',user.username.slice(0,1).toUpperCase(),'pref-avatar'),identity=el('div');identity.append(el('strong',user.username),el('small',user.role.replaceAll('_',' ')));profile.append(avatar,identity);aside.append(profile);
+ status.setAttribute('role','status');status.setAttribute('aria-live','polite');main.append(status,panel);root.append(aside,main);stage.append(root);
+ const menu=new Map();let active=lastSection,renderId=0;
+ function saved(ok){status.textContent=ok?'Saved on this device':'Applied for this session · storage unavailable';status.classList.toggle('pref-warning',!ok);}
+ function change(key,value){saved(updatePreferences({...getPreferences(),[key]:value}));}
+ function group(parent,title,description){const section=el('section',null,'pref-group'),heading=el('div',null,'pref-group-heading'),rows=el('div',null,'pref-card');heading.append(el('h3',title));if(description)heading.append(el('p',description));section.append(heading,rows);parent.append(section);return rows;}
+ function row(parent,title,description,control){const line=el('div',null,'pref-row'),copy=el('div',null,'pref-copy');copy.append(el('strong',title),el('p',description));line.append(copy,control);parent.append(line);}
+ function toggle(title,value,onChange){const label=el('label',null,'pref-switch'),input=el('input');input.type='checkbox';input.checked=value;input.setAttribute('aria-label',title);input.onchange=()=>onChange(input.checked);label.append(input,el('span',null,'pref-track'));return label;}
+ function select(title,options,value,onChange){const control=el('select',null,'pref-select');control.setAttribute('aria-label',title);for(const [id,label] of options){const opt=el('option',label);opt.value=id;control.append(opt);}control.value=value;control.onchange=()=>onChange(control.value);return control;}
+ function link(text,url){const a=el('a',text,'pref-button');a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;}
+ function heading(container,id){const item=sections.find(x=>x[0]===id),h=el('header',null,'pref-page-head'),mark=el('span',null,'pref-page-icon');mark.append(icon(item[3]));const copy=el('div');copy.append(el('h2',item[1]),el('p',item[2]));h.append(mark,copy);container.append(h);}
+ function drawSection(id,container,rev){
+  heading(container,id);const p=getPreferences();
+  if(id==='appearance'){
+   const choices=group(container,'Interface theme','Choose the finish for your workspace.'),grid=el('div',null,'pref-themes');
+   const pickTheme=value=>{change('theme',value);for(const b of grid.children)b.setAttribute('aria-pressed',String(b.dataset.value===value));};
+   for(const [value,title,desc] of themes){const b=button('',()=>pickTheme(value),'pref-theme');b.dataset.value=value;b.setAttribute('aria-pressed',String(p.theme===value));const preview=el('div',null,'pref-theme-preview '+value),rail=el('div',null,'pref-mini-rail'),page=el('div',null,'pref-mini-page');for(let i=0;i<3;i++)rail.append(el('i'));page.append(el('i'),el('span','chroma'),el('b'));preview.append(rail,page);b.append(preview,el('strong',title),el('small',desc));grid.append(b);}choices.append(grid);
+   const visual=group(container,'Personalization','Fine-tune the little things.');
+   const swatches=el('div',null,'pref-swatches');for(const [value,title,color] of accents){const b=button('',()=>{change('accent',value);for(const item of swatches.children)item.setAttribute('aria-pressed',String(item.dataset.value===value));},'pref-swatch');b.dataset.value=value;b.style.setProperty('--swatch',color);b.setAttribute('aria-label',title);b.title=title;b.setAttribute('aria-pressed',String(p.accent===value));swatches.append(b);}row(visual,'Accent color','Used for selected controls and highlights.',swatches);
+   row(visual,'Animated background','Play the original Chroma background video.',toggle('Animated background',p.motion,v=>change('motion',v)));
+   row(visual,'Reduce motion','Pause decorative motion and interface transitions.',toggle('Reduce motion',p.reducedMotion,v=>change('reducedMotion',v)));
+  }
+  if(id==='browser'){
+   const card=group(container,'Browsing','Choose your default engine and search provider.');
+   row(card,'Browser engine','Scramjet 2.1 is recommended. Legacy engines remain available.',select('Browser engine',[['scramjet2','Scramjet 2.1'],['scramjet','Scramjet 1.1 (Legacy)'],['ultraviolet','Ultraviolet']],getEngine(),v=>saved(updateEngine(v))));
+   row(card,'Search engine','Used when entering search terms in the home or address bar.',select('Search engine',[['google','Google'],['bing','Bing'],['duckduckgo','DuckDuckGo']],p.search,v=>change('search',v)));
+   const info=group(container,'Compatibility');row(info,'Browser source','Read the upstream source and license information.',link('View source','https://github.com/entityfrozen/lightning-rebirth-dev/tree/chroma-cloudflare/third-party/interstellar'));
+   row(info,'Website support','Staging supports a limited set of destinations. Open other sites in your regular browser.',el('span','Staging','pref-pill'));
+  }
+  if(id==='privacy'){const card=group(container,'Screen privacy','Keep your workspace from showing when you switch away.');row(card,'Privacy screen','Automatically cover Chroma when it loses focus. It does not lock or sign out your account.',toggle('Privacy screen',getPrivacy(),v=>saved(updatePrivacy(v))));if(user.role==='admin')row(card,'Privacy artwork','Manage the global privacy screen artwork in Administration.',button('Open admin',()=>openScene('admin')));}
+  if(id==='chat'){const card=group(container,'Messaging','Set the community layout and how you send messages.');row(card,'Message density','Choose more spacing or a tighter message list.',select('Message density',[['comfortable','Comfortable'],['compact','Compact']],p.chatDensity,v=>change('chatDensity',v)));row(card,'Send behavior','On desktop, Enter can send or insert a newline. Touch devices use the send button.',select('Send behavior',[['enter','Enter to send'],['button','Send button only']],p.chatSend,v=>change('chatSend',v)));row(card,'Default channel','Open this channel when you enter Chat.',select('Default channel',[['general','# general'],['announcements','# announcements'],['help','# help'],['off-topic','# off-topic']],p.chatChannel,v=>change('chatChannel',v)));}
+  if(id==='ai'){const card=group(container,'Assistant','Defaults for new AI views.');row(card,'Web search by default','Enable web research when Tavily is configured.',toggle('Web search by default',p.aiSearch,v=>change('aiSearch',v)));const providers=group(container,'Provider status'),info=el('p','Checking connections…','pref-provider-info');providers.append(info);api('/api/ai/status').then(x=>{if(rev!==renderId||!info.isConnected)return;info.replaceChildren();for(const [name,ready] of [['NVIDIA AI',x.ai],['Tavily search',x.search]]){const line=el('div',null,'pref-provider-line');line.append(el('strong',name),el('span',ready?'Configured':'Not configured','pref-pill'+(ready?' ready':'')));info.append(line);}info.append(el('small','Model: '+x.model));}).catch(e=>{if(info.isConnected)info.textContent=e.message;});if(user.role==='admin')row(providers,'Manage API keys','Credentials are managed in the admin panel.',button('Open admin',()=>openScene('admin')));}
+  if(id==='account'){const card=group(container,'Your profile');row(card,'Username',user.username,el('span',user.role.replaceAll('_',' '),'pref-pill'));row(card,'Account management','View account details or sign out.',button('Manage account',()=>openScene('account')));if(['admin','moderator','community_manager','account_manager'].includes(user.role))row(card,'Administration','Manage the tools available to your role.',button('Open admin',()=>openScene('admin')));}
+  if(id==='about'){const card=group(container,'Chroma','A browser, AI workspace and community in one place.');row(card,'Release channel','Cloudflare staging',el('span','v1','pref-pill'));row(card,'Project repository','Source code and recent changes.',link('GitHub','https://github.com/entityfrozen/lightning-rebirth-dev/tree/chroma-cloudflare'));const reset=group(container,'Local preferences','Reset only settings on this device. Your account, messages, API keys and browser history are not deleted.');row(reset,'Restore defaults','Resets appearance, search, community and AI preferences, engine and privacy screen.',button('Reset preferences',()=>{if(!confirm('Reset Chroma preferences on this device?'))return;const results=[updatePreferences({...defaults}),updatePrivacy(false),updateEngine('scramjet2')];render();saved(results.every(Boolean));},'pref-button danger'));}
+ }
+ function render(){const rev=++renderId;panel.replaceChildren();const query=search.value.trim().toLowerCase();for(const [id,b] of menu)b.setAttribute('aria-current',!query&&active===id?'page':'false');if(!query){drawSection(active,panel,rev);main.scrollTop=0;return;}
+  let matches=0;for(const [id] of sections){const wrapper=el('div',null,'pref-search-section');drawSection(id,wrapper,rev);let visible=0;for(const group of wrapper.querySelectorAll('.pref-group')){const rows=[...group.querySelectorAll('.pref-row')];const groupMatch=group.querySelector('.pref-group-heading').textContent.toLowerCase().includes(query);const sectionMatch=wrapper.querySelector('.pref-page-head').textContent.toLowerCase().includes(query);if(!groupMatch&&!sectionMatch){for(const r of rows)r.hidden=!r.textContent.toLowerCase().includes(query);if(rows.length&&!rows.some(r=>!r.hidden))group.hidden=true;if(!rows.length&&!group.textContent.toLowerCase().includes(query))group.hidden=true;}if(!group.hidden)visible++;}if(visible){matches+=visible;panel.append(wrapper);}}
+  if(!matches)panel.append(el('p','No matching settings. Try a different search.','pref-empty'));
+ }
+ for(const [id,label,desc,name] of sections){const b=button('',()=>{active=lastSection=id;search.value='';render();},'pref-nav-item');const copy=el('span');copy.append(el('strong',label),el('small',desc));b.append(icon(name),copy);menu.set(id,b);nav.append(b);}
+ search.oninput=render;render();
+}
