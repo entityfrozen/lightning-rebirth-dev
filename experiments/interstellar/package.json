@@ -1,0 +1,11 @@
+{
+  "name": "chroma-interstellar-compat",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node inspect.js"
+  },
+  "devDependencies": {
+    "@useinterstellar/scramjet": "1.1.0-fixed"
+  }
+}
