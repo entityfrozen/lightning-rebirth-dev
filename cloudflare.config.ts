@@ -11,7 +11,7 @@ export default defineConfig({
     entrypoint: './cloudflare/worker.js',
     compatibilityDate: '2026-11-29',
     compatibilityFlags: ['nodejs_compat'],
-    assets: { runWorkerFirst: ['/api/*', '/login'], notFoundHandling: 'none' },
+    assets: { runWorkerFirst: true, notFoundHandling: 'none' },
     env: {
       DB: bindings.d1({ id: databaseId, name: 'chroma-db' }),
       ASSETS: bindings.assets(),

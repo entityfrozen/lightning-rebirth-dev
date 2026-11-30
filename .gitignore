@@ -7,3 +7,5 @@ public/assets/default.mp4
 .dev.vars*
 .env*
 dist/
+
+public/browser-lab/vendor/

@@ -1,4 +1,5 @@
 import {randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto';
+import {browserLab, LAB_HOST} from './browser-lab.js';
 import {decodeImage} from '../privacy-gallery.js';
 
 const roles=['user','support_agent','moderator','community_manager','account_manager','admin'];
@@ -144,6 +145,8 @@ async function route(req,env,url){
 }
 export default {async fetch(req,env){
  const url=new URL(req.url);
+ if(url.hostname===LAB_HOST)return browserLab(req,env.ASSETS);
+ if(url.pathname==='/browser-lab'||url.pathname.startsWith('/browser-lab/'))return new Response('Not found',{status:404});
  if(url.pathname==='/login')return Response.redirect(new URL('/',url),302);
  if(!url.pathname.startsWith('/api/'))return env.ASSETS.fetch(req);
  try{return await route(req,env,url);}catch{return fail(503,'Chroma database or runtime unavailable');}
