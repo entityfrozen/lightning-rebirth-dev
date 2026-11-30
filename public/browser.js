@@ -48,136 +48,70 @@ export function pushNavigation(state,url){
  if(state.entries.length>50)state.entries.shift();
  state.index=state.entries.length-1;
 }
+
 const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
-function externalLink(url,label='Open in browser ↗'){
- const a=node('a','browser-external',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;
-}
+function externalLink(url,label='Open in browser ↗'){const a=node('a','browser-external',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;}
+function control(label){const b=node('button','browser-control',label);b.type='button';return b;}
 export function chooseBrowserEngine(url,origin=APP_ORIGIN){
  const view=resolveView(url,origin);
  if(view.mode==='video'||view.mode==='invalid')return view.mode;
- if(origin===APP_ORIGIN&&publicAddress(url))return 'vanillia';
+ if(origin===APP_ORIGIN&&publicAddress(url))return 'scramjet';
  return view.mode==='frame'?'direct':'external';
 }
-export function mountBrowser(stage,tab,{direct=false,engine='auto'}={}){
- const shell=node('section','browser-viewport'),bar=node('div','browser-toolbar'),dot=node('span','browser-indicator'),host=node('span','browser-host',new URL(tab.url).hostname),status=node('span','browser-state'),body=node('div','browser-body');
- host.title=tab.url;status.setAttribute('role','status');
- bar.append(dot,host,status,externalLink(tab.url));shell.append(bar,body);stage.append(shell);
+export function mountBrowser(stage,tab,{direct=false,engine='scramjet'}={}){
  const view=resolveView(tab.url,location.origin);
- if(!direct&&chooseBrowserEngine(tab.url,location.origin)==='vanillia'){
-  if(engine!=='scramjet')mountVanillia(stage,shell,body,dot,status,tab);
-  else mountScramjet(stage,shell,body,bar,dot,status,tab);
-  return;
- }
- const showMessage=(heading,description)=>{
-  const panel=node('div','browser-message');panel.append(node('h2','',heading),node('p','',description));
-  body.replaceChildren(panel);return panel;
- };
- if(view.mode==='invalid'||view.mode==='external'){
-  status.textContent='External';dot.dataset.state='idle';
-  const panel=showMessage('Open in your browser','This address is not available as an embedded page. Continue in a normal browser tab.');
-  if(view.mode==='external')panel.append(externalLink(view.url,'Continue ↗'));
-  return;
- }
- const frame=node('iframe','browser-frame');
- frame.title=new URL(view.url).hostname;
- frame.setAttribute('sandbox',view.mode==='video'?'allow-scripts allow-same-origin allow-presentation':'allow-scripts allow-forms');
- frame.referrerPolicy=view.mode==='video'?'strict-origin-when-cross-origin':'no-referrer';
- if(view.mode==='video'){frame.allow='encrypted-media; fullscreen; picture-in-picture';frame.allowFullscreen=true;}
- const notice=node('div','browser-notice');
- const hint=node('span','','Some websites do not permit embedding.');const retry=node('button','browser-retry','Reload');
- retry.type='button';
- notice.append(hint,retry,externalLink(view.url));
- let timer;
- function opening(){
-  clearTimeout(timer);status.textContent='Opening…';dot.dataset.state='loading';hint.textContent='Waiting for the website…';
-  timer=setTimeout(()=>{if(!shell.isConnected)return;status.textContent='Waiting';dot.dataset.state='idle';hint.textContent='Taking a while? Try opening the website in your browser.';},12000);
- }
- frame.addEventListener('load',()=>{clearTimeout(timer);if(!shell.isConnected)return;status.textContent=view.mode==='video'?'Video embed':'Embedded page';dot.dataset.state='idle';hint.textContent='The embedded page controls its own navigation. If it is unavailable, open the original address.';});
- retry.onclick=()=>{opening();frame.src=view.src||view.url;};
- body.classList.add('browser-live');body.replaceChildren(frame,notice);opening();frame.src=view.src||view.url;
-}
-
-function mountScramjet(stage,shell,body,bar,dot,status,tab){
- const frame=node('iframe','browser-frame');
- frame.title=new URL(tab.url).hostname;frame.referrerPolicy='no-referrer';
- frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms');
- const notice=node('div','browser-notice'),hint=node('span','','Starting browser…'),retry=node('button','browser-retry','Reload'),fallback=node('button','browser-retry','Direct');
- retry.type=fallback.type='button';notice.append(hint,retry,fallback,externalLink(tab.url));
- body.classList.add('browser-live');body.replaceChildren(frame,notice);
+ const preferred=direct||engine==='direct'?'direct':'scramjet';
+ const selected=preferred==='scramjet'?chooseBrowserEngine(tab.url,location.origin):view.mode==='frame'?'direct':view.mode;
+ const shell=node('section','browser-viewport browser-v2'),bar=node('header','browser-toolbar browser-v2-toolbar'),dot=node('span','browser-indicator'),identity=node('div','browser-identity'),host=node('span','browser-host',new URL(tab.url).hostname),status=node('span','browser-state'),tools=node('div','browser-v2-tools'),body=node('div','browser-body browser-v2-body');
+ host.title=tab.url;status.setAttribute('role','status');identity.append(host,status);
+ const select=node('select','browser-v2-select');select.setAttribute('aria-label','Browser engine');for(const [id,label] of [['scramjet','Scramjet 2.1.0'],['direct','Direct']]){const option=node('option','',label);option.value=id;select.append(option);}select.value=preferred;
+ const reload=control('Reload'),copy=control('Copy link'),open=externalLink(tab.url,'Open ↗');tools.append(select,reload,copy,open);bar.append(dot,identity,tools);shell.append(bar,body);stage.append(shell);
  let cleanup=()=>{};
- function reopen(direct=false){cleanup();shell.remove();mountBrowser(stage,tab,{direct,engine:'scramjet'});}
- retry.onclick=()=>reopen();fallback.onclick=()=>reopen(true);
- status.textContent='Starting…';dot.dataset.state='loading';
+ const reopen=(mode=preferred)=>{cleanup();shell.remove();mountBrowser(stage,tab,{engine:mode});};reload.onclick=()=>reopen();select.onchange=()=>reopen(select.value);
+ copy.onclick=async()=>{try{await navigator.clipboard.writeText(tab.url);copy.textContent='Copied';}catch{copy.textContent='Could not copy';}};
+ function setState(label,state){status.textContent=label;dot.dataset.state=state;}
+ function panel(title,description,detail=''){
+  const box=node('div','browser-v2-card');box.append(node('span','browser-v2-kicker',new URL(tab.url).hostname),node('h2','',title),node('p','',description));
+  if(detail)box.append(node('p','browser-v2-detail',detail));const actions=node('div','browser-v2-actions');box.append(actions);body.replaceChildren(box);return {box,actions};
+ }
+ function failure(message){
+  cleanup();setState('Unavailable','error');
+  const isRedirect=/redirect is outside|not enabled|destination is not enabled/i.test(message);
+  const {box,actions}=panel(isRedirect?'This page redirected':'Couldn’t load this page',isRedirect?'The site redirected to an address unavailable in the embedded viewer. You can open the original page in your browser.':'Try reloading, or open the original page in your browser.',message);
+  const retry=control('Try again');retry.onclick=()=>reopen();actions.append(retry,externalLink(tab.url,'Open website ↗'));
+  const url=new URL(tab.url),query=url.hostname==='www.google.com'&&url.pathname==='/search'?url.searchParams.get('q'):null;
+  if(query){const search=control('Search with Chroma');search.onclick=async()=>{search.disabled=true;const result=node('div','browser-v2-results');box.append(result);result.textContent='Searching…';try{const r=await fetch('/api/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:query.slice(0,500)})}),data=await r.json();if(!r.ok)throw Error(data.error||'Search unavailable');result.replaceChildren();for(const item of data.results){const link=externalLink(item.url,item.title);const row=node('article','browser-v2-result');row.append(link,node('p','',item.content));result.append(row);}if(!data.results.length)result.textContent='No results found.';}catch(e){result.textContent=e.message;}finally{search.disabled=false;}};actions.append(search);}
+ }
+ if(selected==='invalid'||selected==='external'){
+  setState('External navigation','idle');const {actions}=panel('Open in your browser','This address is not available as an embedded page.');if(view.mode!=='invalid')actions.append(externalLink(tab.url,'Continue ↗'));return;
+ }
+ const frame=node('iframe','browser-frame browser-v2-frame');frame.title=new URL(tab.url).hostname;
+ if(selected!=='scramjet'){
+  frame.setAttribute('sandbox',selected==='video'?'allow-scripts allow-same-origin allow-presentation':'allow-scripts allow-forms');frame.referrerPolicy=selected==='video'?'strict-origin-when-cross-origin':'no-referrer';
+  if(selected==='video'){frame.allow='encrypted-media; fullscreen; picture-in-picture';frame.allowFullscreen=true;}
+  setState('Opening…','loading');const hint=node('div','browser-v2-foot','Some sites restrict embedding. Use Open if the page is unavailable.');
+  frame.addEventListener('load',()=>{if(shell.isConnected)setState(selected==='video'?'Video embed':'Direct frame','idle');});
+  body.replaceChildren(frame,hint);frame.src=view.src||view.url;return;
+ }
+ frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms');frame.referrerPolicy='no-referrer';frame.hidden=true;
+ const loading=panel('Opening page','Starting the Scramjet runtime.');loading.box.classList.add('browser-v2-loading');body.append(frame);setState('Connecting','loading');
+ const abort=new AbortController();let timer,observer,receive,ready=false;
+ cleanup=()=>{abort.abort();clearTimeout(timer);observer?.disconnect();if(receive)window.removeEventListener('message',receive);};
+ observer=new MutationObserver(()=>{if(!shell.isConnected)cleanup();});observer.observe(document.body,{childList:true,subtree:true});
+ timer=setTimeout(()=>{if(shell.isConnected)failure('The browser runtime did not respond in time.');},35000);
  async function start(){
-  const res=await fetch('/api/browser/session',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
-  const session=await res.json();
-  if(!res.ok)throw Error(session.error||'Browser unavailable');
-  if(!isBrowserOrigin(session.origin))throw Error('Invalid runtime origin');
-  if(!shell.isConnected)return;
-  let timer;
-  const showError=message=>{status.textContent='Unavailable';dot.dataset.state='idle';hint.textContent=message;};
-  const observer=new MutationObserver(()=>{if(!shell.isConnected)cleanup();});
-  observer.observe(stage,{childList:true,subtree:true});
-  const receive=event=>{
+  const r=await fetch('/api/browser/session',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:abort.signal}),session=await r.json();
+  if(!r.ok)throw Error(session.error||'Browser session unavailable');if(!isBrowserOrigin(session.origin))throw Error('Invalid runtime origin');if(!shell.isConnected||abort.signal.aborted)return;
+  receive=event=>{
    if(event.origin!==session.origin||event.source!==frame.contentWindow)return;
-   if(event.data?.type==='chroma-browser-ready'){
-    frame.contentWindow.postMessage({type:'chroma-browser-open',url:tab.url,ticket:session.ticket},session.origin);
-   }else if(event.data?.type==='chroma-browser-status'){
-    if(event.data.state==='loaded'){clearTimeout(timer);status.textContent='Embedded page';dot.dataset.state='idle';hint.textContent='';}
-    else if(event.data.state==='error'){clearTimeout(timer);showError(String(event.data.message||'Page unavailable').slice(0,200));}
-    else{status.textContent='Opening…';hint.textContent='Opening website…';}
+   if(event.data?.type==='chroma-browser-ready'&&!ready){ready=true;setState('Opening…','loading');frame.contentWindow.postMessage({type:'chroma-browser-open',url:tab.url,ticket:session.ticket},session.origin);}
+   else if(event.data?.type==='chroma-browser-status'){
+    if(event.data.state==='loaded'){clearTimeout(timer);loading.box.remove();frame.hidden=false;setState('Scramjet · loaded','ready');}
+    else if(event.data.state==='error')failure(String(event.data.message||'Page unavailable').slice(0,240));
+    else setState('Opening…','loading');
    }
   };
-  cleanup=()=>{clearTimeout(timer);window.removeEventListener('message',receive);observer.disconnect();};
-  window.addEventListener('message',receive);
-  timer=setTimeout(()=>showError('Browser did not respond. Reload or use Direct.'),35000);
-  frame.src=session.origin+'/browser-lab/';
+  window.addEventListener('message',receive);frame.src=session.origin+'/browser-lab/';
  }
- start().catch(error=>{if(shell.isConnected){status.textContent='Unavailable';dot.dataset.state='idle';hint.textContent=error.message;}});
-}
-
-function mountVanillia(stage,shell,body,dot,status,tab){
- const frame=node('iframe','browser-frame');
- frame.title=new URL(tab.url).hostname;frame.referrerPolicy='no-referrer';
- frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms');
- const notice=node('div','browser-notice'),hint=node('span','','Starting VanilliaPXY…');
- const retry=node('button','browser-retry','Reload'),scramjet=node('button','browser-retry','Scramjet'),direct=node('button','browser-retry','Direct');
- retry.type=scramjet.type=direct.type='button';
- notice.append(hint,retry,scramjet,direct,externalLink(tab.url));
- body.classList.add('browser-live');body.replaceChildren(frame,notice);
- let cleanup=()=>{};
- const reopen=options=>{cleanup();shell.remove();mountBrowser(stage,tab,options);};
- retry.onclick=()=>reopen({engine:'vanillia'});
- scramjet.onclick=()=>reopen({engine:'scramjet'});
- direct.onclick=()=>reopen({direct:true});
- status.textContent='VanilliaPXY';dot.dataset.state='loading';
- function failed(message){status.textContent='Unavailable';dot.dataset.state='idle';hint.textContent=message;}
- async function launch(){
-  const response=await fetch('/api/browser/session',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
-  const session=await response.json();
-  if(!response.ok)throw Error(session.error||'Browser unavailable');
-  if(!isBrowserOrigin(session.origin))throw Error('Invalid browser origin');
-  if(!shell.isConnected)return;
-  let timer,navigating=false,handedOff=false,errored=false;
-  const observer=new MutationObserver(()=>{if(!shell.isConnected)cleanup();});
-  observer.observe(document.body,{childList:true,subtree:true});
-  function receive(event){
-   if(event.origin!==session.origin||event.source!==frame.contentWindow||event.data?.type!=='chroma-vanillia-launch')return;
-   if(event.data.state==='ready'&&!handedOff){
-    handedOff=true;
-    frame.contentWindow.postMessage({type:'chroma-vanillia-open',url:tab.url,ticket:session.ticket},session.origin);
-   }else if(event.data.state==='navigating'){navigating=true;hint.textContent='Opening website…';}
-   else if(event.data.state==='error'){errored=true;clearTimeout(timer);failed(String(event.data.message).slice(0,200));}
-  }
-  function loaded(){
-   if(!navigating||errored||!shell.isConnected)return;
-   clearTimeout(timer);dot.dataset.state='idle';hint.textContent='';
-  }
-  cleanup=()=>{clearTimeout(timer);observer.disconnect();window.removeEventListener('message',receive);frame.removeEventListener('load',loaded);};
-  window.addEventListener('message',receive);
-  frame.addEventListener('load',loaded);
-  timer=setTimeout(()=>{if(shell.isConnected)failed('Browser launch timed out. Reload or try Scramjet.');},35000);
-  frame.src=session.origin+'/vanillia/launch';
- }
- launch().catch(error=>{if(shell.isConnected)failed(error.message);});
+ start().catch(e=>{if(shell.isConnected&&!abort.signal.aborted)failure(e.message);});
 }

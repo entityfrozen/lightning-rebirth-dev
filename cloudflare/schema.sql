@@ -35,3 +35,8 @@ CREATE TABLE IF NOT EXISTS browser_tickets (hash TEXT PRIMARY KEY, session_hash 
 
 CREATE TABLE IF NOT EXISTS chroma_chat (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,channel TEXT NOT NULL,text TEXT NOT NULL,created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS chroma_chat_channel ON chroma_chat(channel,created_at);
+
+
+CREATE TABLE IF NOT EXISTS chroma_mentions (message_id TEXT NOT NULL REFERENCES chroma_chat(id) ON DELETE CASCADE,user_id TEXT NOT NULL,PRIMARY KEY(message_id,user_id));
+CREATE INDEX IF NOT EXISTS chroma_mentions_user ON chroma_mentions(user_id,message_id);
+CREATE TABLE IF NOT EXISTS chroma_inbox_read (user_id TEXT NOT NULL,message_id TEXT NOT NULL REFERENCES chroma_chat(id) ON DELETE CASCADE,PRIMARY KEY(user_id,message_id));

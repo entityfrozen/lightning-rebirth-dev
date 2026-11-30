@@ -41,23 +41,80 @@ export function mountAI(stage,api,user){
  };
  draw();
 }
+
+const channelNames=['announcements','general','help','off-topic'];
+const staffRoles=new Set(['moderator','community_manager','admin']);
+const drafts=new Map();
+function messageText(value,username){
+ const p=el('p'),pattern=/(^|[^a-zA-Z0-9_@])(@[a-zA-Z0-9_]{3,20})(?![a-zA-Z0-9_])/g;
+ let last=0;for(const match of value.matchAll(pattern)){const start=match.index+match[1].length;p.append(document.createTextNode(value.slice(last,start)));const tag=el('span',match[2],'mention'+(match[2].slice(1).toLowerCase()===username.toLowerCase()?' mention-me':''));p.append(tag);last=start+match[2].length;}p.append(document.createTextNode(value.slice(last)));return p;
+}
 export function mountChat(stage,api,user){
- const {section,head,body}=shell(stage,'Chat','Hang out with the Chroma community.');
- const nav=el('nav',null,'social-channels'),log=el('div',null,'social-log'),notice=el('p',null,'social-notice'),{form,input,send}=composer('Message #general');input.maxLength=2000;
- let channel='general',signature='',loading=false,generation=0;
- for(const name of ['general','help','off-topic']){const b=button('# '+name,'social-channel');b.onclick=()=>{if(channel===name)return;channel=name;generation++;signature='';input.placeholder='Message #'+name;input.setAttribute('aria-label',input.placeholder);for(const x of nav.children)x.classList.toggle('active',x===b);log.replaceChildren();refresh();};b.classList.toggle('active',name===channel);nav.append(b);}
- head.append(nav);body.append(log,notice,form);
- async function refresh(){
-  if(!section.isConnected||loading)return;loading=true;const token=generation;
-  try{const data=await api('/api/chat?channel='+encodeURIComponent(channel));if(!section.isConnected||token!==generation)return;notice.textContent='';
-   const next=JSON.stringify(data.messages);if(next===signature)return;signature=next;
-   const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<100;log.replaceChildren();
-   if(!data.messages.length)log.append(el('p','No messages yet. Start the conversation.','social-empty'));
-   for(const item of data.messages){const row=el('article',null,'community-message'),avatar=el('span',(item.username||'?')[0].toUpperCase(),'social-avatar'),wrap=el('div'),meta=el('div',null,'social-meta');meta.append(el('strong',item.username),el('span',roleName(item.role),'social-role'),el('time',new Date(item.createdAt).toLocaleString()));wrap.append(meta,el('p',item.text));row.append(avatar,wrap);
-    if(data.canModerate||item.userId===user.id){const remove=button('Delete','social-delete');remove.onclick=async()=>{if(!confirm('Delete this message?'))return;try{await api('/api/chat/delete',{id:item.id});signature='';refresh();}catch(e){notice.textContent=e.message;}};row.append(remove);}log.append(row);}
-   if(bottom)log.scrollTop=log.scrollHeight;
-  }catch(e){if(section.isConnected)notice.textContent=e.message;}finally{loading=false;if(token!==generation&&section.isConnected)refresh();}
+ const {section,head,body}=shell(stage,'Community','');
+ section.classList.add('community-shell');
+ const layout=el('div',null,'community-layout'),nav=el('nav',null,'community-nav'),main=el('div',null,'community-main');
+ const roomTitle=el('h2','# general'),roomDescription=el('p','The place to hang out.'),roomHeader=el('div',null,'community-room-head');
+ roomHeader.append(roomTitle,roomDescription);
+ const log=el('div',null,'social-log'),notice=el('p',null,'social-notice'),suggestions=el('div',null,'mention-suggestions'),{form,input,send}=composer('Message #general');
+ input.maxLength=2000;suggestions.hidden=true;log.setAttribute('aria-label','Messages');
+ let channel='general',signature='',loading=false,generation=0,memberRequest=0,typingTimer,unread=0,focusMessage=null;
+ const inbox=button('Inbox','community-nav-item inbox-nav'),badge=el('span','0','inbox-count');badge.hidden=true;inbox.append(badge);nav.append(inbox,el('div','Channels','community-nav-label'));
+ const buttons=new Map([['inbox',inbox]]);
+ for(const name of channelNames){const b=button((name==='announcements'?'◈  ':'#  ')+name,'community-nav-item');buttons.set(name,b);nav.append(b);}
+ const markAll=button('Mark all as read','chroma-action secondary');markAll.hidden=true;roomHeader.append(markAll);
+ const footer=el('div',null,'community-footer');footer.append(suggestions,notice,form);main.append(roomHeader,log,footer);layout.append(nav,main);body.append(layout);
+ const key=()=>user.id+':'+channel;
+ const setUnread=n=>{unread=n;badge.hidden=!n;badge.textContent=n>99?'99+':String(n);};
+ function pick(name,messageId=null){
+  if(channel!=='inbox')drafts.set(key(),input.value);channel=name;generation++;signature='';focusMessage=messageId;memberRequest++;suggestions.hidden=true;
+  for(const [id,b] of buttons)b.classList.toggle('active',id===name);
+  roomTitle.textContent=name==='inbox'?'Inbox':(name==='announcements'?'Announcements':'# '+name);
+  roomDescription.textContent=name==='inbox'?'Your mentions and community updates.':name==='announcements'?'Updates from the Chroma team.':name==='help'?'Ask a question or lend a hand.':name==='off-topic'?'Anything else goes here.':'The place to hang out.';
+  markAll.hidden=name!=='inbox';form.hidden=name==='inbox'||(name==='announcements'&&!staffRoles.has(user.role));input.value=drafts.get(key())||'';input.placeholder='Message #'+name+' · @ to mention';input.setAttribute('aria-label',input.placeholder);
+  log.replaceChildren();notice.textContent='';refresh();
  }
- form.onsubmit=async e=>{e.preventDefault();const text=input.value.trim();if(!text)return;send.disabled=true;try{await api('/api/chat',{channel,text});input.value='';signature='';refresh();}catch(e){notice.textContent=e.message;}finally{send.disabled=false;input.focus();}};
- refresh();const timer=setInterval(()=>{if(!section.isConnected){clearInterval(timer);return;}refresh();},3000);
+ for(const [name,b] of buttons)b.onclick=()=>pick(name);
+ function replyTo(username){if(channel==='inbox'||form.hidden)return;input.value+=(input.value&&!/\s$/.test(input.value)?' ':'')+'@'+username+' ';input.focus();}
+ async function read(item){try{await api('/api/inbox/read',{id:item.id});signature='';await refreshInboxCount();}catch(e){notice.textContent=e.message;}}
+ async function refreshInboxCount(){try{const data=await api('/api/inbox');if(section.isConnected)setUnread(data.unread);}catch{}}
+ function drawMessage(item,data,isInbox=false){
+  const row=el('article',null,'community-message'+(isInbox&&!item.isRead?' unread':''));row.dataset.messageId=item.id;
+  const avatar=el('span',(item.username||'?')[0].toUpperCase(),'social-avatar'),wrap=el('div'),meta=el('div',null,'social-meta');
+  const author=button(item.username,'community-author');author.onclick=()=>replyTo(item.username);
+  const time=el('time',new Date(item.createdAt).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}));time.dateTime=item.createdAt;
+  meta.append(author,el('span',roleName(item.role),'social-role'),time);
+  if(isInbox)meta.append(el('span',item.channel==='announcements'?'Announcement':'Mention in #'+item.channel,'inbox-kind'));
+  wrap.append(meta,messageText(item.text,user.username));row.append(avatar,wrap);
+  if(isInbox){const open=button('Open','social-delete');open.onclick=async()=>{await read(item);if(section.isConnected)pick(item.channel,item.id);};row.append(open);if(!item.isRead){const done=button('Mark read','social-delete');done.onclick=async()=>{await read(item);refresh();};row.append(done);}}
+  else {const reply=button('Reply','social-delete');reply.onclick=()=>replyTo(item.username);if(!form.hidden)row.append(reply);
+   if(data.canModerate||item.userId===user.id){const remove=button('Delete','social-delete');remove.onclick=async()=>{if(!confirm('Delete this message?'))return;try{await api('/api/chat/delete',{id:item.id});signature='';refresh();refreshInboxCount();}catch(e){notice.textContent=e.message;}};row.append(remove);}
+  }
+  return row;
+ }
+ async function refresh(){
+  if(!section.isConnected||loading)return;loading=true;const token=generation,room=channel;
+  try{
+   const data=await api(room==='inbox'?'/api/inbox':'/api/chat?channel='+encodeURIComponent(room));
+   if(!section.isConnected||token!==generation)return;
+   if(room==='inbox')setUnread(data.unread);else form.hidden=data.canPost===false;
+   const items=room==='inbox'?data.items:data.messages,next=JSON.stringify(items);if(next===signature&&!focusMessage)return;
+   signature=next;const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<100;log.replaceChildren();
+   if(!items.length)log.append(el('p',room==='inbox'?'You’re all caught up.':room==='announcements'?'No announcements yet.':'No messages yet. Start the conversation.','social-empty'));
+   for(const item of items)log.append(drawMessage(item,data,room==='inbox'));
+   if(focusMessage){const target=[...log.children].find(x=>x.dataset.messageId===focusMessage);if(target){target.classList.add('message-focus');target.scrollIntoView({block:'center'});}else notice.textContent='This message is older than the current channel view.';focusMessage=null;}
+   else if(bottom&&room!=='inbox')log.scrollTop=log.scrollHeight;
+  }catch(e){if(section.isConnected&&token===generation)notice.textContent=e.message;}
+  finally{loading=false;if(token!==generation&&section.isConnected)refresh();}
+ }
+ markAll.onclick=async()=>{markAll.disabled=true;try{await api('/api/inbox/read',{all:true});signature='';await refresh();}catch(e){notice.textContent=e.message;}finally{markAll.disabled=false;}};
+ function mentionPrefix(){const end=input.selectionStart;const value=input.value.slice(0,end);const match=/(?:^|[^a-zA-Z0-9_@])@([a-zA-Z0-9_]{1,20})$/.exec(value);return match?{end,word:match[1]}:null;}
+ input.addEventListener('input',()=>{drafts.set(key(),input.value);clearTimeout(typingTimer);const seq=++memberRequest;const prefix=mentionPrefix();suggestions.hidden=true;if(!prefix)return;
+  typingTimer=setTimeout(async()=>{try{const data=await api('/api/chat/members?q='+encodeURIComponent(prefix.word));if(seq!==memberRequest||!section.isConnected)return;suggestions.replaceChildren();for(const name of data.members){const b=button('@'+name,'community-nav-item');b.onclick=()=>{const start=prefix.end-prefix.word.length-1;input.setRangeText('@'+name+' ',start,prefix.end,'end');suggestions.hidden=true;drafts.set(key(),input.value);input.focus();};suggestions.append(b);}suggestions.hidden=!data.members.length;}catch{}},180);
+ });
+ input.addEventListener('keydown',e=>{if(e.key==='Escape'){memberRequest++;suggestions.hidden=true;}});
+ form.onsubmit=async e=>{e.preventDefault();if(form.hidden||send.disabled)return;const text=input.value.trim(),room=channel,draftKey=key();if(!text)return;send.disabled=true;
+  try{await api('/api/chat',{channel:room,text});drafts.delete(draftKey);if(channel===room){input.value='';signature='';suggestions.hidden=true;notice.textContent='';refresh();}}
+  catch(e){if(channel===room)notice.textContent=e.message;}finally{send.disabled=false;if(channel===room)input.focus();}
+ };
+ pick('general');refreshInboxCount();const timer=setInterval(()=>{if(!section.isConnected){clearInterval(timer);clearTimeout(typingTimer);return;}refresh();if(channel!=='inbox')refreshInboxCount();},5000);
 }

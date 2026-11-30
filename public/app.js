@@ -65,7 +65,7 @@ function settingRow(title,description,control){const row=make('div',null,'settin
 function renderBrowserSettings(content){
  content.append(make('h2','Browser','settings-section-name'));
  const group=make('div',null,'settings-group');
- group.append(settingRow('Web engine','VanilliaPXY first, direct viewing and official video embeds where supported.',make('span','Auto','browser-engine-label')));
+ group.append(settingRow('Web engine','Scramjet first, direct viewing and official video embeds where supported.',make('span','Scramjet 2.1.0','browser-engine-label')));
  content.append(group);
  const previous=lastWebTab&&tabs.includes(lastWebTab)?lastWebTab:null;
  if(previous){const resume=make('button','Return to browser','chroma-action secondary');resume.type='button';resume.onclick=()=>navigate(previous);content.append(resume);}
