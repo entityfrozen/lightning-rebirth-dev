@@ -10,7 +10,7 @@ export function mountAdmin(stage,api,user,mountGallery){
  head.append(el('h1','Administration'),el('p','Manage Chroma accounts, community safety and integrations.'));
  status.setAttribute('role','status');root.append(head,nav,status,body);stage.append(root);
  const admin=user.role==='admin',staff=['admin','moderator','community_manager'].includes(user.role);
- const sections=[...(admin||user.role==='account_manager'?[['requests','Requests']]:[]),...(admin?[['accounts','Accounts'],['providers','API keys']]:[]),...(staff?[['moderation','Moderation']]:[]),...(admin?[['artwork','Privacy artwork'],['audit','Audit log']]:[])];
+ const sections=[...(admin||user.role==='account_manager'?[['requests','Requests']]:[]),...(admin?[['accounts','Accounts'],['providers','API keys'],['embedding','Embedding']]:[]),...(staff?[['moderation','Moderation']]:[]),...(admin?[['artwork','Privacy artwork'],['audit','Audit log']]:[])];
  let active='',revision=0;
  function message(text,error=false){status.textContent=text;status.classList.toggle('error',error);}
  function card(title,description){const box=el('section',null,'admin-card');box.append(el('h2',title));if(description)box.append(el('p',description,'admin-muted'));body.append(box);return box;}
@@ -43,6 +43,16 @@ export function mountAdmin(stage,api,user,mountGallery){
    if(section==='providers'){
     const data=await api('/api/admin/providers');if(!live())return;
     for(const p of data.providers){const box=card(p.name==='nvidia'?'NVIDIA · AI':'Tavily · Web search',p.configured?'Configured · '+p.source:'Not configured');const form=el('form',null,'chroma-form'),key=input('password');key.autocomplete='new-password';key.placeholder='Paste a new API key';key.required=true;key.maxLength=512;const save=el('button','Save API key','chroma-action');save.type='submit';save.disabled=!data.secureStorage;form.append(field('API key (write-only)',key),save);form.onsubmit=async e=>{e.preventDefault();const value=key.value;key.value='';await mutate(save,'/api/admin/providers',{provider:p.name,action:'set',key:value});};box.append(form);if(p.source==='admin'){const remove=button('Remove saved key',()=>{if(confirm('Remove the saved '+p.name+' key?'))mutate(remove,'/api/admin/providers',{provider:p.name,action:'remove'});},'danger');box.append(remove);}if(!data.secureStorage)box.append(el('p','Encrypted storage is not configured. Saving is disabled.','admin-muted'));box.append(el('p','Keys are never displayed again. Removing a saved key restores any environment key.','admin-muted'));}
+   }
+   if(section==='embedding'){
+    const data=await api('/api/admin/embedding');if(!live())return;
+    const box=card('Trusted embed websites','Only add websites you control. Trusted pages can frame Chroma, including its sign-in screen. Other sites remain blocked.');
+    const form=el('form',null,'chroma-form'),origin=input('url');origin.placeholder='https://your-site.example';origin.required=true;origin.maxLength=300;const save=el('button','Allow website','chroma-action');save.type='submit';form.append(field('HTTPS origin',origin),save);form.onsubmit=e=>{e.preventDefault();mutate(save,'/api/admin/embedding',{action:'add',origin:origin.value});};box.append(form);
+    for(const item of data.origins){const row=el('div',null,'account-row');const remove=button('Remove',()=>mutate(remove,'/api/admin/embedding',{action:'remove',origin:item}),'danger');row.append(el('span',item),remove);box.append(row);}
+    if(!data.origins.length)box.append(el('p','Embedding is currently disabled.','admin-muted'));
+    const snippet=card('Embed code','Add this to an approved website. Embedded users sign in separately; browser privacy settings may affect availability.');
+    const code=el('textarea',null,'chroma-field');code.readOnly=true;code.rows=4;code.style.width='100%';code.value='<iframe src="https://chroma-staging.perissological.workers.dev/" title="Chroma" style="width:100%;height:700px;border:0" allow="fullscreen" allowfullscreen></iframe>';snippet.append(code);
+    const copy=button('Copy embed code',async()=>{try{await navigator.clipboard.writeText(code.value);message('Copied.');}catch{code.select();message('Select and copy the code manually.');}});snippet.append(copy);
    }
    if(section==='moderation'){
     const data=await api('/api/admin/moderation');if(!live())return;const users=card('Chat access','Mute members without disabling their account.');const filter=input('search');filter.placeholder='Find member';users.append(filter);const list=el('div');users.append(list);

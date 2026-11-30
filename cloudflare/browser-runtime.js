@@ -1,3 +1,4 @@
+import {embedOriginsSafe,framePolicy} from './embedding.js';
 import {createHash} from 'node:crypto';
 import {APP_ORIGIN,isBrowserOrigin,allowedHost} from '../public/browser-policy.js';
 import {handleWispUpgrade} from './interstellar-wisp.js';
@@ -23,7 +24,9 @@ export async function browserRuntime(req,env){
  const res=await env.ASSETS.fetch(req);
  const headers=new Headers(res.headers);
  headers.delete('X-Frame-Options');headers.delete('Set-Cookie');
- headers.set('Cache-Control','no-store');headers.set('Content-Security-Policy',shellPolicy);
+ headers.set('Cache-Control','no-store');const isShell=/^\/(?:browser-runtime|browser-v2)\/(?:index\.html)?$/.test(url.pathname);
+ const origins=isShell?await embedOriginsSafe(env.DB):[];
+ headers.set('Content-Security-Policy',framePolicy(shellPolicy,origins,{runtime:true}));
  headers.set('Referrer-Policy','no-referrer');headers.set('X-Content-Type-Options','nosniff');
  if(url.pathname==='/browser-runtime/sw.js')headers.set('Service-Worker-Allowed','/uv/');
  return new Response(res.body,{status:res.status,headers});

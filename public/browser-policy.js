@@ -4,7 +4,7 @@ export function versionOrigin(id){
  return 'https://'+id.slice(0,8).toLowerCase()+'-chroma-staging.perissological.workers.dev';
 }
 export function isBrowserOrigin(origin){return /^https:\/\/[a-f0-9]{8}-chroma-staging\.perissological\.workers\.dev$/.test(origin);}
-const domains=['example.com','example.org','google.com','gstatic.com','googleapis.com','googleusercontent.com','wikipedia.org','wikimedia.org','wikimediafoundation.org','youtube.com','ytimg.com','googlevideo.com','youtube-nocookie.com','bing.com','bing.net','duckduckgo.com','duckduckgo-owned-server.yahoo.net','github.com','githubusercontent.com','githubassets.com','mdn.dev','mozilla.org','developer.mozilla.org','w3.org','npmjs.com','jsdelivr.net'];
+const domains=['example.com','example.org','google.com','gstatic.com','googleapis.com','googleusercontent.com','wikipedia.org','wikimedia.org','wikimediafoundation.org','youtube.com','ytimg.com','googlevideo.com','youtube-nocookie.com','ggpht.com','bing.com','bing.net','duckduckgo.com','duckduckgo-owned-server.yahoo.net','github.com','githubusercontent.com','githubassets.com','mdn.dev','mozilla.org','developer.mozilla.org','w3.org','npmjs.com','jsdelivr.net'];
 export function allowedHost(value){
  const host=String(value||'').toLowerCase().replace(/\.$/,'');
  return /^[a-z0-9.-]+$/.test(host)&&domains.some(d=>host===d||host.endsWith('.'+d));

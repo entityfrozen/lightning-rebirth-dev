@@ -1,3 +1,4 @@
+import {appAsset,manageEmbed,embeddedRequest,sessionCookieFor,requestToken,embedOriginsSafe} from './embedding.js';
 import {accountStateRoute} from './account-state.js';
 import {adminRoute,audit} from './admin.js';
 import {browserRuntime,browserSchema,browserTicketHash} from './browser-runtime.js';
@@ -14,8 +15,7 @@ const publicUser=u=>u?{id:u.id,username:u.username,role:u.role||'user',joinedAt:
 const accountRecord=u=>({...publicUser(u),enabled:u.enabled!==false,approved:u.approved!==false,status:u.reviewStatus||'approved',active:active(u),mutedUntil:Number(u.mutedUntil||0)});
 const reply=(status,value,headers={})=>Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});
 const fail=(status,error)=>reply(status,{error});
-const sessionCookie=token=>'lightning_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000';
-function token(req){return /(?:^|;\s*)lightning_session=([A-Za-z0-9_-]{43})(?:;|$)/.exec(req.headers.get('cookie')||'')?.[1];}
+const token=requestToken;
 const parse=row=>row?JSON.parse(row.record):null;
 const validPassword=p=>typeof p==='string'&&p.length>=8&&p.length<=128;
 const validName=n=>typeof n==='string'&&/^[a-zA-Z0-9_]{3,20}$/.test(n);
@@ -55,8 +55,10 @@ async function route(req,env,url){
  if(p==='/api/health'&&m==='GET'){await db.prepare('SELECT id FROM accounts LIMIT 1').first();return reply(200,{ok:true,mode:'staging',authEnabled:env.AUTH_ENABLED==='true'});}
  // Keep public authentication disabled until a disposable account passes runtime tests.
  if(env.AUTH_ENABLED!=='true')return fail(503,'Chroma Cloudflare staging: accounts are not enabled yet.');
+ if(embeddedRequest(req)&&!(await embedOriginsSafe(db)).length)return fail(403,'Embedding is not enabled.');
  const u=await current(db,req),admin=u?.role==='admin';
  const accountState=await accountStateRoute(req,env,url,u,{reply,fail,body,limited});if(accountState)return accountState;
+ const embedding=await manageEmbed(req,env,url,u,{reply,fail,body,limited,audit});if(embedding)return embedding;
  const management=await adminRoute(req,env,url,u,{reply,fail,body,limited,id});if(management)return management;
  const social=await socialRoute(req,env,url,u,{reply,fail,body,limited,id});if(social)return social;
  if(m==='GET'){
@@ -107,11 +109,11 @@ async function route(req,env,url){
   const t=randomBytes(32).toString('base64url');
   const result=await db.prepare('INSERT INTO sessions(hash,user_id,expires) SELECT ?,id,? FROM accounts WHERE id=? AND revision=?').bind(hash(t),Date.now()+2592000000,found.id,row.revision).run();
   if(!result.meta.changes)return fail(409,'Account changed; try signing in again');
-  return reply(200,{user:publicUser(found)},{'Set-Cookie':sessionCookie(t)});
+  return reply(200,{user:publicUser(found)},{'Set-Cookie':sessionCookieFor(t,embeddedRequest(req))});
  }
  if(p==='/api/logout'){
   const t=token(req);if(t)await db.prepare('DELETE FROM sessions WHERE hash=?').bind(hash(t)).run();
-  return reply(200,{ok:true},{'Set-Cookie':'lightning_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0'});
+  return reply(200,{ok:true},{'Set-Cookie':sessionCookieFor('',embeddedRequest(req),true)});
  }
  if(!u)return fail(401,'Sign in required');
  if(p==='/api/admin/privacy/gallery'){
@@ -166,6 +168,6 @@ export default {async fetch(req,env){
  if(/^\/(?:browser-runtime\/|browser-v2\/|uv\/|wisp\/|baremux\/|libcurl\/|assets\/(?:scramjet2|scramjet|ultraviolet)\/)/.test(url.pathname))return fail(404,'Not found');
  if(url.hostname.endsWith('.perissological.workers.dev')&&url.origin!==APP_ORIGIN)return new Response('Not found',{status:404});
  if(url.pathname==='/login')return Response.redirect(new URL('/',url),302);
- if(!url.pathname.startsWith('/api/'))return env.ASSETS.fetch(req);
+ if(!url.pathname.startsWith('/api/'))return appAsset(req,env);
  try{return await route(req,env,url);}catch{return fail(503,'Chroma database or runtime unavailable');}
 }};
