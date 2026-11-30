@@ -40,3 +40,18 @@ test('relay rejects off-list redirects',async()=>{
  const response=await relay(req('https://example.com/'),()=>true,async()=>new Response(null,{status:302,headers:{location:'https://127.0.0.1/'}}));
  assert.equal(response.status,403);
 });
+
+test('relay resolves permitted relative redirects and ignores non-redirect Location headers',async()=>{
+ const first=await relay(req('https://example.com/'),()=>true,async()=>new Response(null,{status:302,headers:{location:'/docs'}}));
+ assert.equal(first.status,200);
+ const meta=JSON.parse(decodeURIComponent(first.headers.get('X-Chroma-Response')));
+ assert.deepEqual(meta.headers.find(([name])=>name==='location'),['location','https://example.com/docs']);
+ const second=await relay(req('https://example.com/'),()=>true,async()=>new Response('OK',{headers:{location:'https://outside.test/'}}));
+ assert.equal(second.status,200);
+ assert.equal(JSON.parse(decodeURIComponent(second.headers.get('X-Chroma-Response'))).headers.some(([name])=>name==='location'),false);
+});
+test('blocked redirects identify the destination without revealing query data',async()=>{
+ const response=await relay(req('https://www.google.com/search?q=e'),()=>true,async()=>new Response(null,{status:302,headers:{location:'https://consent.google.com/m?token=private'}}));
+ assert.equal(response.status,403);
+ assert.equal(await response.text(),'Redirect is outside the enabled sites: consent.google.com (consent page)');
+});

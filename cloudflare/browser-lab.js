@@ -41,9 +41,18 @@ export async function relay(req,authorize,fetcher=fetch){
   const headers=new Headers({Accept:req.headers.get('x-chroma-accept')||'*/*'});
   const response=await fetcher(dest.href,{method,headers,redirect:'manual',signal:AbortSignal.timeout(15000)});
   const location=response.headers.get('location');
-  if(location&&!publicAddress(new URL(location,dest).href,true))return error(403,'Redirect is outside the enabled sites');
+  const redirect=[301,302,303,307,308].includes(response.status);
+  let next=null;
+  if(redirect&&location){
+   try{next=new URL(location,dest);}catch{return error(502,'Website returned an invalid redirect');}
+   if(!publicAddress(next.href,true)){
+    const host=/^[a-z0-9.-]{1,120}$/i.test(next.hostname)?next.hostname:'another address';
+    const reason=next.hostname==='consent.google.com'?' (consent page)':next.hostname==='accounts.google.com'?' (sign-in page)':(['www.google.com','google.com'].includes(next.hostname)&&next.pathname.startsWith('/sorry'))?' (verification page)':'';
+    return error(403,'Redirect is outside the enabled sites: '+host+reason);
+   }
+  }
   const allowed=['content-type','cache-control','location','content-language','content-range','accept-ranges','etag','last-modified','content-security-policy','x-frame-options'];
-  const rawHeaders=[...response.headers].filter(([name])=>allowed.includes(name));
+  const rawHeaders=[...response.headers].filter(([name])=>allowed.includes(name)&&(name!=='location'||next)).map(([name,value])=>[name,name==='location'?next.href:value]);
   const metadata=encodeURIComponent(JSON.stringify({status:response.status,statusText:response.statusText,headers:rawHeaders}));
   if(metadata.length>12000)return error(502,'Upstream headers too large');
   const data=await boundedBody(response);
