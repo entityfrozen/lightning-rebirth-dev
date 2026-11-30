@@ -8,3 +8,5 @@ The upstream package exports `vanilliapxy/worker` as a Worker-native entry point
 Run npm install and npm test on this branch. The live browser, authentication and GUI are unchanged. This experiment does not expose a general-purpose proxy endpoint or claim that Google, YouTube or Scramjet interoperability is working. The upstream repository has no explicit license file at the pinned revision; confirm distribution terms before shipping it.
 
 The experimental GUI uses VanilliaPXY as the first choice for the existing enabled public sites. It runs on the version-specific origin with a short-lived authenticated browser ticket, read-only requests, and no upstream account cookies or credentials. Its root-scoped service worker is deliberately not enabled so it cannot interfere with Scramjet. Scramjet and Direct remain accessible in the browser toolbar. Browser compatibility and third-party cookie support must be verified separately from the build.
+
+The dependency is pinned to the upstream Git commit because version 0.4.0 is not available from the npm registry.
