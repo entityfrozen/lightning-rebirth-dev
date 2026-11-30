@@ -1,7 +1,7 @@
 import {allowedAddress,isBrowserOrigin,parseAddress,pushAddress,stepAddress} from './browser-policy.js';
 export {parseAddress,pushAddress,stepAddress};
-export const normalizeEngine=value=>['scramjet2','ultraviolet'].includes(value)?value:'scramjet';
-export const browserEngine=account=>{try{return normalizeEngine(localStorage.getItem('chroma.browser.engine.'+account));}catch{return 'scramjet';}};
+export const normalizeEngine=value=>['scramjet2','scramjet','ultraviolet'].includes(value)?value:'scramjet2';
+export const browserEngine=account=>{try{return normalizeEngine(localStorage.getItem('chroma.browser.engine.'+account));}catch{return 'scramjet2';}};
 export function setBrowserEngine(account,value){try{localStorage.setItem('chroma.browser.engine.'+account,normalizeEngine(value));}catch{}};
 export const enginePath=engine=>normalizeEngine(engine)==='scramjet2'?'/browser-v2/':'/browser-runtime/';
 let sessionPromise=null,sessionExpiry=0;

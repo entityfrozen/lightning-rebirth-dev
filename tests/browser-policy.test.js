@@ -57,9 +57,13 @@ test('Libcurl transport waits for embedded WASM before constructing its session'
 });
 
 import {normalizeEngine,enginePath} from '../public/browser.js';
-test('experimental Scramjet 2.1 uses a separate runtime while legacy remains the default',()=>{
+test('Scramjet 2.1 is the default while explicit legacy choices remain available',()=>{
  assert.equal(normalizeEngine('scramjet2'),'scramjet2');
- assert.equal(normalizeEngine(null),'scramjet');
+ assert.equal(normalizeEngine(null),'scramjet2');
+ assert.equal(normalizeEngine('unknown'),'scramjet2');
+ assert.equal(normalizeEngine('scramjet'),'scramjet');
+ assert.equal(normalizeEngine('ultraviolet'),'ultraviolet');
+ assert.equal(enginePath(null),'/browser-v2/');
  assert.equal(enginePath('scramjet2'),'/browser-v2/');
  assert.equal(enginePath('scramjet'),'/browser-runtime/');
  assert.equal(enginePath('ultraviolet'),'/browser-runtime/');
