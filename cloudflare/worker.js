@@ -1,3 +1,4 @@
+import {adminRoute,audit} from './admin.js';
 import {browserRuntime,browserSchema,browserTicketHash} from './browser-runtime.js';
 import {APP_ORIGIN,isBrowserOrigin,versionOrigin} from '../public/browser-policy.js';
 import {socialRoute} from './social.js';
@@ -9,7 +10,7 @@ const hash=value=>createHash('sha256').update(value).digest('hex');
 const id=()=>randomBytes(12).toString('hex');
 const active=u=>!!u&&u.enabled!==false&&u.approved!==false&&u.reviewStatus!=='rejected'&&(!u.expiresAt||Number(u.expiresAt)>Date.now());
 const publicUser=u=>u?{id:u.id,username:u.username,role:u.role||'user',joinedAt:u.joinedAt}:null;
-const accountRecord=u=>({...publicUser(u),enabled:u.enabled!==false,approved:u.approved!==false,status:u.reviewStatus||'approved',active:active(u)});
+const accountRecord=u=>({...publicUser(u),enabled:u.enabled!==false,approved:u.approved!==false,status:u.reviewStatus||'approved',active:active(u),mutedUntil:Number(u.mutedUntil||0)});
 const reply=(status,value,headers={})=>Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});
 const fail=(status,error)=>reply(status,{error});
 const sessionCookie=token=>'lightning_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000';
@@ -54,6 +55,7 @@ async function route(req,env,url){
  // Keep public authentication disabled until a disposable account passes runtime tests.
  if(env.AUTH_ENABLED!=='true')return fail(503,'Chroma Cloudflare staging: accounts are not enabled yet.');
  const u=await current(db,req),admin=u?.role==='admin';
+ const management=await adminRoute(req,env,url,u,{reply,fail,body,limited,id});if(management)return management;
  const social=await socialRoute(req,env,url,u,{reply,fail,body,limited,id});if(social)return social;
  if(m==='GET'){
   if(p==='/api/me')return reply(200,{user:publicUser(u)});
@@ -151,6 +153,7 @@ async function route(req,env,url){
    if(revoke)statements.push(db.prepare('DELETE FROM sessions WHERE user_id=? AND changes()=1').bind(target.id));
    const [result]=await db.batch(statements);if(!result.meta.changes)return fail(409,'Account changed; retry');
   }catch{return fail(409,'Could not update account; username may be taken');}
+  await audit(db,u.username,decision?'account.'+b.action:'account.update',target.username+' ('+target.id+')');
   return reply(200,decision?{ok:true}:{account:accountRecord(next)});
  }
  return fail(404,'Not found');
