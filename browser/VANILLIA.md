@@ -1,10 +1,8 @@
-# VanilliaPXY integration
+# VanilliaPXY compatibility experiment
 
-Upstream: https://github.com/Portal-NetworkDev/VanilliaPXY
-Pinned commit: 7d94e32bd438fe53e781a55cada6cde975d61d05 (0.4.0).
+Upstream: https://github.com/Portal-NetworkDev/VanilliaPXY/tree/7d94e32bd438fe53e781a55cada6cde975d61d05
+Package: `vanilliapxy@0.4.0`.
 
-Railway runs the upstream package in a separate private service, with no public domain or attached volume. Its custom entry point exposes only a health check and a fixed example.com transport smoke test. Arbitrary destination forwarding, WebSocket upgrades, Wisp and rewriting are disabled. Account cookies are not forwarded, and remote HTML is not rendered on Chroma's origin.
+The upstream package exports `vanilliapxy/worker` as a Worker-native entry point. No Railway service or third-party development relay is needed for the compatibility check. The test imports the real package and calls its health handler; a separate fixture check only accepts Example Domain and returns a diagnostic result. The upstream health endpoint currently reports 0.3.8 even though package.json declares 0.4.0.
 
-Chroma's authenticated browser status route checks the service version. Website tabs retain direct external links. Scramjet is pinned separately; interoperability has not been established.
-
-The upstream repository contains no explicit license file at the pinned revision; its README describes it as open source. The deployment uses the original repository rather than copying its code into Chroma.
+Run npm install and npm test on this branch. The live browser, authentication and GUI are unchanged. This experiment does not expose a general-purpose proxy endpoint or claim that Google, YouTube or Scramjet interoperability is working. The upstream repository has no explicit license file at the pinned revision; confirm distribution terms before shipping it.
