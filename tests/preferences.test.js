@@ -24,3 +24,11 @@ test('search engine preference only affects search terms, not direct addresses',
 });
 
 test('reasoning default is validated',()=>{assert.equal(normalizePreferences({aiMode:'ultra'}).aiMode,'ultra');assert.equal(normalizePreferences({aiMode:'invalid'}).aiMode,'instant');});
+
+test('Prism web search is enabled by default and respects saved opt-outs',()=>{
+ assert.equal(defaults.aiSearch,true);
+ assert.equal(normalizePreferences({}).aiSearch,true);
+ assert.equal(normalizePreferences({aiSearch:false}).aiSearch,false);
+ const storage=store();assert.equal(readPreferences(storage,'a').aiSearch,true);
+ savePreferences(storage,'a',{...defaults,aiSearch:false});assert.equal(readPreferences(storage,'a').aiSearch,false);
+});

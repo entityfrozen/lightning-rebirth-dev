@@ -20,7 +20,7 @@ export function mountAI(stage,api,user,preferences={},account={}){
  const {section,head,body}=shell(stage,'Prism','Your AI assistant, built into Chroma.');brandAI(head.querySelector('h1'));
  const tools=el('div',null,'social-tools'),toggle=el('input'),label=el('label',' Search the web'),reset=button('New conversation','chroma-action secondary');
  const mode=el('select',null,'ai-mode-select');mode.setAttribute('aria-label','Reasoning mode');for(const [id,config] of Object.entries(AI_MODES)){const opt=el('option',config.label);opt.value=id;mode.append(opt);}mode.value=resolveMode(preferences.aiMode);
- toggle.type='checkbox';toggle.checked=preferences.aiSearch===true;label.prepend(toggle);tools.append(mode,label,reset);head.append(tools);
+ toggle.type='checkbox';toggle.checked=preferences.aiSearch!==false;label.prepend(toggle);tools.append(mode,label,reset);head.append(tools);
  const log=el('div',null,'social-log'),notice=el('p','Loading your conversation…','social-notice'),{form,input,send}=composer('Ask Prism anything…');input.maxLength=4000;input.value=account.drafts?.ai||'';
  body.append(log,notice,form);let history=[],revision=null,busy=false,available=false,loaded=false;
  const controls=()=>{send.disabled=busy||!loaded||!available;reset.disabled=busy||!loaded;mode.disabled=busy;};

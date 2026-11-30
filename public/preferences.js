@@ -1,5 +1,5 @@
 // Device-local, account-scoped preferences. Unknown values are ignored.
-export const defaults=Object.freeze({accent:'neutral',motion:true,reducedMotion:false,search:'google',chatDensity:'comfortable',chatSend:'enter',chatChannel:'general',aiSearch:false,aiMode:'instant'});
+export const defaults=Object.freeze({accent:'neutral',motion:true,reducedMotion:false,search:'google',chatDensity:'comfortable',chatSend:'enter',chatChannel:'general',aiSearch:true,aiMode:'instant'});
 const choices={aiMode:['instant','smart','ultra'],accent:['neutral','violet','ocean','mint','rose'],search:['google','bing','duckduckgo'],chatDensity:['comfortable','compact'],chatSend:['enter','button'],chatChannel:['general','announcements','help','off-topic']};
 const key=id=>'chroma.preferences.v2.'+id;
 export function normalizePreferences(raw){
