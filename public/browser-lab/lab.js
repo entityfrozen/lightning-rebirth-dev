@@ -67,18 +67,41 @@ function deadline(promise,message,ms=20000){
  let timer;
  return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(message)),ms);})]).finally(()=>clearTimeout(timer));
 }
+export function waitForActivatedWorker(workers,registration,timeoutMs=12000){
+ return new Promise((resolve,reject)=>{
+  const watched=new Set();
+  let timer,finished=false;
+  function finish(error,worker){
+   if(finished)return;
+   finished=true;clearTimeout(timer);
+   workers.removeEventListener('controllerchange',check);
+   registration.removeEventListener('updatefound',check);
+   for(const item of watched)item.removeEventListener('statechange',check);
+   if(error)reject(error);else resolve(worker);
+  }
+  function check(){
+   if(finished)return;
+   const candidates=[workers.controller,registration.active,registration.waiting,registration.installing].filter(Boolean);
+   for(const worker of candidates){
+    if(!watched.has(worker)){watched.add(worker);worker.addEventListener('statechange',check);}
+   }
+   const activated=[workers.controller,registration.active].find(worker=>worker?.state==='activated');
+   if(activated)finish(null,activated);
+  }
+  workers.addEventListener('controllerchange',check);
+  registration.addEventListener('updatefound',check);
+  timer=setTimeout(()=>{
+   const state=workers.controller?.state||registration.active?.state||registration.waiting?.state||registration.installing?.state||'missing';
+   finish(Error('Service worker activation timed out ('+state+')'));
+  },timeoutMs);
+  workers.ready.then(check,()=>{});
+  check();
+ });
+}
 async function getServiceWorker(){
  const workers=navigator.serviceWorker;
  const registration=await deadline(workers.register(root+'sw.js',{scope:root}),'Service worker registration timed out',10000);
- if(workers.controller?.state==='activated')return workers.controller;
- let listener;
- const changed=new Promise(resolve=>{listener=()=>{if(workers.controller?.state==='activated')resolve(workers.controller);};workers.addEventListener('controllerchange',listener);listener();});
- try{
-  await deadline(Promise.race([workers.ready,changed]),'Service worker activation timed out',10000);
-  const active=workers.controller??registration.active;
-  if(!active||active.state!=='activated')throw Error('No active service worker');
-  return active;
- }finally{workers.removeEventListener('controllerchange',listener);}
+ return waitForActivatedWorker(workers,registration);
 }
 async function start(url,ticket){
  if(!isBrowserOrigin(location.origin)||!publicAddress(url)||!navigator.serviceWorker)throw Error('Browser is unavailable');

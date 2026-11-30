@@ -9,3 +9,7 @@ The client follows the tagged 2.1.0 demo startup sequence: register the worker, 
 ## Transport contract
 
 The adapter returns the controller's status, statusText, raw header pairs and transferable ArrayBuffer. It checks relay metadata, limits response size, cancels outstanding requests on page exit, and tracks aggregate request count, failures, bytes and elapsed milliseconds in memory. It does not log URLs, cookies or tickets. Only existing authorized read-only destinations remain enabled; unsupported WebSocket and write requests fail closed. Run `node --test tests/scramjet-transport.test.js tests/browser-lab.test.js` for regression coverage.
+
+## Activation race
+
+`navigator.serviceWorker.ready` can resolve while the active worker is still activating. Wait for `statechange`, `updatefound`, or `controllerchange` until an activated worker exists before constructing the upstream Controller. Regression coverage: `node --test tests/scramjet-activation.test.js`. See https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/active.
