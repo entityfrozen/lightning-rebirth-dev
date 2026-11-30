@@ -88,10 +88,10 @@ test('iframe errors report to the app without leaking redirect query values',asy
  assert.equal(response.status,403);assert.match(response.headers.get('content-type'),/text\/html/);
  const html=await response.text();assert.match(html,/chroma-vanillia-launch/);assert.match(html,/privacy consent/);assert.ok(!html.includes('secret'));
 });
-test('Auto selects Vanillia for enabled pages, official embeds for video and direct for other public sites',async()=>{
+test('Auto selects Scramjet for enabled pages, official embeds for video and direct for other public sites',async()=>{
  const {chooseBrowserEngine}=await import('../public/browser.js');
- assert.equal(chooseBrowserEngine('https://www.google.com/search?q=example'),'vanillia');
- assert.equal(chooseBrowserEngine('https://www.youtube.com/'),'vanillia');
+ assert.equal(chooseBrowserEngine('https://www.google.com/search?q=example'),'scramjet');
+ assert.equal(chooseBrowserEngine('https://www.youtube.com/'),'scramjet');
  assert.equal(chooseBrowserEngine('https://www.youtube.com/watch?v=dQw4w9WgXcQ'),'video');
  assert.equal(chooseBrowserEngine('https://www.wikipedia.org/'),'direct');
  assert.equal(chooseBrowserEngine('https://accounts.google.com/'),'external');
