@@ -112,7 +112,69 @@ async function renderAccount(){const box=empty(user.username,'Account · '+user.
  try{const data=await api('/api/admin/accounts');for(const account of data.accounts){const details=make('details');details.className='account-row';details.append(make('summary',account.username+' · '+account.role));const form=make('form',null,'chroma-form');const name=make('input',null,'chroma-field');name.value=account.username;name.setAttribute('aria-label','Username');name.required=true;const role=make('select',null,'chroma-field');for(const id of data.roles){const opt=make('option',id.replaceAll('_',' '));opt.value=id;role.append(opt);}role.value=account.role;const enabled=make('input');enabled.type='checkbox';enabled.checked=account.enabled;const label=make('label','Account enabled ');label.append(enabled);const password=make('input',null,'chroma-field');password.type='password';password.placeholder='New password (optional)';password.autocomplete='new-password';const save=make('button','Save account','chroma-action');save.type='submit';const msg=make('p','');form.append(name,role,label,password,save,msg);form.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{const payload={id:account.id,username:name.value,enabled:enabled.checked};if(role.value!==account.role)payload.role=role.value;if(password.value)payload.password=password.value;await api('/api/admin/accounts/update',payload);password.value='';msg.textContent='Saved.';}catch(e){msg.textContent=e.message;}finally{save.disabled=false;}};details.append(form);manager.append(details);}}catch(e){manager.append(make('p',e.message));}
 }
 function updateMotion(){const video=$('#bg-video');if(localStorage.getItem('chroma.motion')==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches||document.hidden)video.pause();else video.play().catch(()=>{});}
-function authScreen(){const cover=make('div',null,'auth-cover');const card=make('section',null,'modal-card');const title=make('h1','Sign in to Chroma');const desc=make('p','Use your existing account.');const form=make('form',null,'chroma-form');const name=make('input',null,'chroma-field');name.placeholder='Username';name.autocomplete='username';name.required=true;name.maxLength=32;name.setAttribute('aria-label','Username');const pass=make('input',null,'chroma-field');pass.type='password';pass.placeholder='Password';pass.autocomplete='current-password';pass.required=true;pass.maxLength=128;pass.setAttribute('aria-label','Password');const msg=make('div',null,'chroma-status');msg.setAttribute('role','status');const submit=make('button','Sign in','chroma-action');submit.type='submit';const toggle=make('button','Request an account','chroma-action secondary');toggle.type='button';let registering=false;toggle.onclick=()=>{registering=!registering;title.textContent=registering?'Request an account':'Sign in to Chroma';desc.textContent=registering?'An administrator must approve your account.':'Use your existing account.';submit.textContent=registering?'Request account':'Sign in';toggle.textContent=registering?'Back to sign in':'Request an account';pass.autocomplete=registering?'new-password':'current-password';status(msg,'');};form.onsubmit=async e=>{e.preventDefault();submit.disabled=toggle.disabled=true;try{const data=await api(registering?'/api/register':'/api/login',{username:name.value,password:pass.value});pass.value='';if(registering){toggle.disabled=false;toggle.click();status(msg,'Request received. Wait for an administrator to approve it.');}else if(data.user){cover.remove();start(data.user);}}catch(e){status(msg,e.message,true);}finally{submit.disabled=toggle.disabled=false;}};form.append(name,pass,msg,submit,toggle);card.append(title,desc,form);cover.append(card);document.body.append(cover);$('#root').inert=true;}
+function authScreen(){
+ const cover=make('div',null,'auth-cover chroma-auth');
+ const card=make('section',null,'auth-panel');
+ const mark=make('div','Chroma','auth-brand');
+ const title=make('h1','Sign in','auth-title');
+ title.id='auth-title';card.setAttribute('aria-labelledby',title.id);
+ const form=make('form',null,'auth-form');
+ const name=make('input',null,'auth-input');
+ name.id='auth-username';name.name='username';name.autocomplete='username';
+ name.required=true;name.maxLength=20;name.spellcheck=false;name.autocapitalize='none';
+ const pass=make('input',null,'auth-input');
+ pass.id='auth-password';pass.name='password';pass.type='password';
+ pass.autocomplete='current-password';pass.required=true;pass.maxLength=128;
+ const field=(label,input)=>{
+  const wrap=make('div',null,'auth-field');
+  const caption=make('label',label);caption.htmlFor=input.id;
+  wrap.append(caption,input);return wrap;
+ };
+ const msg=make('div',null,'auth-feedback');msg.setAttribute('role','status');msg.hidden=true;
+ const submit=make('button','Sign in','auth-submit');submit.type='submit';
+ const footer=make('div',null,'auth-footer');
+ const prompt=make('span','No account?');
+ const toggle=make('button','Request access','auth-switch');toggle.type='button';
+ footer.append(prompt,toggle);
+ let registering=false;
+ function feedback(message='',error=false){
+  status(msg,message,error);msg.hidden=!message;
+ }
+ function setMode(request){
+  registering=request;
+  title.textContent=request?'Request access':'Sign in';
+  submit.textContent=request?'Send request':'Sign in';
+  prompt.textContent=request?'Already have an account?':'No account?';
+  toggle.textContent=request?'Sign in':'Request access';
+  pass.autocomplete=request?'new-password':'current-password';
+  pass.minLength=request?8:0;
+  name.minLength=request?3:0;
+  pass.value='';
+  feedback();
+ }
+ toggle.onclick=()=>{setMode(!registering);name.focus();};
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  const request=registering;
+  submit.disabled=toggle.disabled=true;name.disabled=pass.disabled=true;
+  submit.textContent=request?'Sending…':'Signing in…';feedback();
+  try{
+   const data=await api(request?'/api/register':'/api/login',{username:name.value.trim(),password:pass.value});
+   pass.value='';
+   if(request){
+    setMode(false);feedback('Request sent. Pending approval.');
+   }else if(data.user){cover.remove();start(data.user);}
+   else feedback('Unable to sign in.',true);
+  }catch(error){feedback(error.message,true);}
+  finally{
+   submit.disabled=toggle.disabled=name.disabled=pass.disabled=false;
+   submit.textContent=registering?'Send request':'Sign in';
+  }
+ };
+ form.append(field('Username',name),field('Password',pass),msg,submit);
+ card.append(mark,title,form,footer);cover.append(card);document.body.append(cover);
+ $('#root').inert=true;
+}
 function start(account){user=account;lastWebTab=null;$('#root').inert=false;privacyEnabled=readPrivacy(localStorage,user.id);privacyCover.setEnabled(privacyEnabled);refreshGallery();theme(localStorage.getItem(themeKey()));$('.cloud-sync-name').textContent=user.username;paintTabs();render();updateMotion();}
 const shortcutRoot=$('#sidebar-shortcuts'),shortcutModal=$('#shortcut-modal'),shortcutForm=$('#shortcut-form');
 const storedShortcuts=()=>{try{return JSON.parse(localStorage.getItem('chroma.shortcuts')||'[]').filter(x=>typeof x==='string'&&toURL(x)===x).slice(0,12);}catch{return [];}};

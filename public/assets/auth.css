@@ -1,0 +1,71 @@
+/* Authentication only. Keep the main Chroma layout untouched. */
+.auth-cover.chroma-auth {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 24px;
+  background: #101014df;
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  color: #efeff1;
+}
+.chroma-auth .auth-panel {
+  box-sizing: border-box;
+  width: min(100%, 350px);
+  padding: 8px 0 24px;
+}
+.chroma-auth .auth-brand {
+  font: italic 400 36px/1.05 Georgia, serif;
+  letter-spacing: -.065em;
+  color: #e4e1e8;
+  margin: 0 0 42px;
+}
+.chroma-auth .auth-title {
+  font: 500 25px/1.25 Inter, Roboto, system-ui, sans-serif;
+  letter-spacing: -.045em;
+  margin: 0 0 25px;
+}
+.auth-form {display: grid; gap: 17px;}
+.auth-field {display: grid; gap: 8px; min-width: 0;}
+.auth-field label {font-size: 12px; font-weight: 500; color: #a9a7b0;}
+.auth-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  padding: 0 13px;
+  border: 1px solid #ffffff1c;
+  border-radius: 7px;
+  background: #ffffff06;
+  color: #f5f4f7;
+  font-size: 14px;
+  outline: none;
+  transition: border-color .15s, background .15s;
+}
+.auth-input:focus {border-color: #a6a2b5; background: #ffffff0a; outline: none;}
+.auth-submit {
+  height: 43px;
+  margin-top: 3px;
+  border: 0;
+  border-radius: 7px;
+  background: #e8e6ec;
+  color: #1c1b20;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s;
+}
+.auth-submit:hover {background: #fff;}
+.auth-submit:disabled,.auth-switch:disabled {opacity: .55;cursor: wait;}
+.auth-feedback {font-size: 12px;line-height: 1.45;color: #b6cbb9;}
+.auth-feedback.error {color: #f2a4a4;}
+.auth-footer {display: flex;align-items: baseline;gap: 7px;margin-top: 23px;color: #92909b;font-size: 12px;}
+.auth-switch {padding: 0;border: 0;background: none;color: #e4e1e8;font-size: inherit;cursor: pointer;text-decoration: underline;text-underline-offset: 3px;}
+.auth-switch:hover {color: #fff;}
+.auth-submit:focus-visible,.auth-switch:focus-visible {outline: 2px solid #cbc6d7;outline-offset: 4px;}
+@media (max-width: 450px) {
+  .auth-cover.chroma-auth {padding: 28px;}
+  .chroma-auth .auth-brand {margin-bottom: 34px;}
+}
+@media (max-height: 470px) {.auth-cover.chroma-auth {place-items: start center;}}
