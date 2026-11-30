@@ -1,3 +1,4 @@
+import {socialRoute} from './social.js';
 import {randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto';
 import {vanilliaRoute,isVanilliaRoute} from './vanillia-route.js';
 import {browserLab,ticketSchema,ticketHash,consume} from './browser-lab.js';
@@ -54,6 +55,7 @@ async function route(req,env,url){
  // Keep public authentication disabled until a disposable account passes runtime tests.
  if(env.AUTH_ENABLED!=='true')return fail(503,'Chroma Cloudflare staging: accounts are not enabled yet.');
  const u=await current(db,req),admin=u?.role==='admin';
+ const social=await socialRoute(req,env,url,u,{reply,fail,body,limited,id});if(social)return social;
  if(m==='GET'){
   if(p==='/api/me')return reply(200,{user:publicUser(u)});
   if(!u)return fail(401,'Sign in required');
