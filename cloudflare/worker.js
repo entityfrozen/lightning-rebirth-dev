@@ -1,5 +1,6 @@
 import {randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto';
-import {browserLab, LAB_HOST} from './browser-lab.js';
+import {browserLab,ticketSchema,ticketHash} from './browser-lab.js';
+import {APP_ORIGIN,isBrowserOrigin,versionOrigin} from '../public/browser-policy.js';
 import {decodeImage} from '../privacy-gallery.js';
 
 const roles=['user','support_agent','moderator','community_manager','account_manager','admin'];
@@ -98,6 +99,16 @@ async function route(req,env,url){
   return reply(200,{ok:true},{'Set-Cookie':'lightning_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0'});
  }
  if(!u)return fail(401,'Sign in required');
+ if(p==='/api/browser/session'){
+  const origin=versionOrigin(env.VERSION?.id);
+  if(!origin)return fail(503,'Browser runtime version is unavailable');
+  if(await limited(db,req,'browser:'+u.id,24))return fail(429,'Too many browser sessions');
+  const t=randomBytes(32).toString('base64url'),now=Date.now();
+  await db.prepare(ticketSchema).run();
+  await db.prepare('DELETE FROM browser_tickets WHERE expires<=?').bind(now).run();
+  await db.prepare('INSERT INTO browser_tickets(hash,session_hash,expires) VALUES(?,?,?)').bind(ticketHash(t),hash(token(req)),now+900000).run();
+  return reply(200,{origin,ticket:t});
+ }
  if(p==='/api/admin/privacy/gallery'){
   if(!admin)return fail(403,'Administrator required');
   if(await limited(db,req,'gallery:'+u.id,30))return fail(429,'Try again later');
@@ -145,7 +156,10 @@ async function route(req,env,url){
 }
 export default {async fetch(req,env){
  const url=new URL(req.url);
- if(url.hostname===LAB_HOST)return browserLab(req,env.ASSETS);
+ if(isBrowserOrigin(url.origin)){
+  try{return await browserLab(req,env.ASSETS,env.DB);}catch{return fail(503,'Browser runtime unavailable');}
+ }
+ if(url.hostname.endsWith('.perissological.workers.dev')&&url.origin!==APP_ORIGIN)return new Response('Not found',{status:404});
  if(url.pathname==='/browser-lab'||url.pathname.startsWith('/browser-lab/'))return new Response('Not found',{status:404});
  if(url.pathname==='/login')return Response.redirect(new URL('/',url),302);
  if(!url.pathname.startsWith('/api/'))return env.ASSETS.fetch(req);

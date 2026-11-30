@@ -1,6 +1,6 @@
 
 export const engines=Object.freeze([
- Object.freeze({id:'scramjet',name:'Scramjet',version:'2.1.0',status:'Runtime unavailable',description:'Preferred engine. Uses Direct until the isolated runtime is available.'}),
+ Object.freeze({id:'scramjet',name:'Scramjet',version:'2.1.0',status:'Experimental',description:'Read-only isolated runtime for enabled public websites.'}),
  Object.freeze({id:'vanillia',name:'VanilliaPXY',version:'0.4.0',status:'Test mode',description:'Uses the private backend for Example Domain. Other sites use Direct.'}),
  Object.freeze({id:'direct',name:'Direct',version:'',status:'Available',description:'Loads sites that allow embedding, with external navigation for the rest.'})
 ]);

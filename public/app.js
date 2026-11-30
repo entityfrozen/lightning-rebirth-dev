@@ -61,7 +61,7 @@ function settingRow(title,description,control){const row=make('div',null,'settin
 function renderBrowserSettings(content){
  content.append(make('h2','Browser','settings-section-name'));
  const group=make('div',null,'settings-group');
- group.append(settingRow('Web engine','Direct HTTPS embedding and supported video embeds. Up to four web tabs stay loaded while you switch between them. Sites that prohibit embedding open in your normal browser.',make('span','Direct','browser-engine-label')));
+ group.append(settingRow('Web engine','Scramjet 2.1.0 for enabled public websites; Direct and official video embeds remain available. Up to four web tabs stay loaded.',make('span','Scramjet 2.1.0','browser-engine-label')));
  content.append(group);
  const previous=lastWebTab&&tabs.includes(lastWebTab)?lastWebTab:null;
  if(previous){const resume=make('button','Return to browser','chroma-action secondary');resume.type='button';resume.onclick=()=>navigate(previous);content.append(resume);}

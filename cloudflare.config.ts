@@ -13,6 +13,7 @@ export default defineConfig({
     compatibilityFlags: ['nodejs_compat'],
     assets: { runWorkerFirst: true, notFoundHandling: 'none' },
     env: {
+      VERSION: bindings.versionMetadata(),
       DB: bindings.d1({ id: databaseId, name: 'chroma-db' }),
       ASSETS: bindings.assets(),
       AUTH_ENABLED: bindings.text(process.env.CHROMA_STAGING_AUTH === 'true' ? 'true' : 'false')

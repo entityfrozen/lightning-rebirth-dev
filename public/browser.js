@@ -1,3 +1,4 @@
+import {APP_ORIGIN,isBrowserOrigin,publicAddress} from './browser-policy.js';
 export function parseAddress(value){
  const text=String(value??'').trim();
  if(!text)return null;
@@ -51,11 +52,14 @@ const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.class
 function externalLink(url,label='Open in browser ↗'){
  const a=node('a','browser-external',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;
 }
-export function mountBrowser(stage,tab){
+export function mountBrowser(stage,tab,{direct=false}={}){
  const shell=node('section','browser-viewport'),bar=node('div','browser-toolbar'),dot=node('span','browser-indicator'),host=node('span','browser-host',new URL(tab.url).hostname),status=node('span','browser-state'),body=node('div','browser-body');
  host.title=tab.url;status.setAttribute('role','status');
  bar.append(dot,host,status,externalLink(tab.url));shell.append(bar,body);stage.append(shell);
  const view=resolveView(tab.url,location.origin);
+ if(!direct&&location.origin===APP_ORIGIN&&publicAddress(tab.url)&&view.mode!=='video'){
+  mountScramjet(stage,shell,body,bar,dot,status,tab);return;
+ }
  const showMessage=(heading,description)=>{
   const panel=node('div','browser-message');panel.append(node('h2','',heading),node('p','',description));
   body.replaceChildren(panel);return panel;
@@ -83,4 +87,43 @@ export function mountBrowser(stage,tab){
  frame.addEventListener('load',()=>{clearTimeout(timer);if(!shell.isConnected)return;status.textContent=view.mode==='video'?'Video embed':'Embedded page';dot.dataset.state='idle';hint.textContent='The embedded page controls its own navigation. If it is unavailable, open the original address.';});
  retry.onclick=()=>{opening();frame.src=view.src||view.url;};
  body.classList.add('browser-live');body.replaceChildren(frame,notice);opening();frame.src=view.src||view.url;
+}
+
+function mountScramjet(stage,shell,body,bar,dot,status,tab){
+ const frame=node('iframe','browser-frame');
+ frame.title=new URL(tab.url).hostname;frame.referrerPolicy='no-referrer';
+ frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms');
+ const notice=node('div','browser-notice'),hint=node('span','','Starting browser…'),retry=node('button','browser-retry','Reload'),fallback=node('button','browser-retry','Direct');
+ retry.type=fallback.type='button';notice.append(hint,retry,fallback,externalLink(tab.url));
+ body.classList.add('browser-live');body.replaceChildren(frame,notice);
+ let cleanup=()=>{};
+ function reopen(direct=false){cleanup();shell.remove();mountBrowser(stage,tab,{direct});}
+ retry.onclick=()=>reopen();fallback.onclick=()=>reopen(true);
+ status.textContent='Starting…';dot.dataset.state='loading';
+ async function start(){
+  const res=await fetch('/api/browser/session',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const session=await res.json();
+  if(!res.ok)throw Error(session.error||'Browser unavailable');
+  if(!isBrowserOrigin(session.origin))throw Error('Invalid runtime origin');
+  if(!shell.isConnected)return;
+  let timer;
+  const showError=message=>{status.textContent='Unavailable';dot.dataset.state='idle';hint.textContent=message;};
+  const observer=new MutationObserver(()=>{if(!shell.isConnected)cleanup();});
+  observer.observe(stage,{childList:true,subtree:true});
+  const receive=event=>{
+   if(event.origin!==session.origin||event.source!==frame.contentWindow)return;
+   if(event.data?.type==='chroma-browser-ready'){
+    frame.contentWindow.postMessage({type:'chroma-browser-open',url:tab.url,ticket:session.ticket},session.origin);
+   }else if(event.data?.type==='chroma-browser-status'){
+    if(event.data.state==='loaded'){clearTimeout(timer);status.textContent='Embedded page';dot.dataset.state='idle';hint.textContent='';}
+    else if(event.data.state==='error'){clearTimeout(timer);showError(String(event.data.message||'Page unavailable').slice(0,200));}
+    else{status.textContent='Opening…';hint.textContent='Opening website…';}
+   }
+  };
+  cleanup=()=>{clearTimeout(timer);window.removeEventListener('message',receive);observer.disconnect();};
+  window.addEventListener('message',receive);
+  timer=setTimeout(()=>showError('Browser did not respond. Reload or use Direct.'),35000);
+  frame.src=session.origin+'/browser-lab/';
+ }
+ start().catch(error=>{if(shell.isConnected){status.textContent='Unavailable';dot.dataset.state='idle';hint.textContent=error.message;}});
 }

@@ -1,40 +1,65 @@
-const root='/browser-lab/';
-const status=document.querySelector('#status');
-const frame=document.querySelector('#view');
+import {APP_ORIGIN,isBrowserOrigin,publicAddress} from '../browser-policy.js';
 
-class FixtureTransport {
+const root='/browser-lab/';
+const status=document.querySelector('#status'),frame=document.querySelector('#view');
+let started=false;
+function report(state,message){
+ status.textContent=message;
+ parent.postMessage({type:'chroma-browser-status',state,message},APP_ORIGIN);
+}
+class WorkerTransport {
  ready=true;
+ constructor(ticket){this.ticket=ticket;}
  async init(){}
  async request(remote,method,body,headers,signal){
-  if(remote.href!=='https://example.com/'||method!=='GET')throw Error('Only the smoke-test destination is enabled');
-  const res=await fetch(root+'fixture',{signal,credentials:'omit'});
-  if(!res.ok)throw Error('Fixture request failed: '+res.status);
-  return res.json();
+  if(!publicAddress(remote.href,true)||!['GET','HEAD'].includes(method))throw Error('This request is not enabled');
+  const accept=headers?.find(([name])=>name.toLowerCase()==='accept')?.[1]||'*/*';
+  const res=await fetch(root+'relay?url='+encodeURIComponent(remote.href),{
+   method:'POST',credentials:'omit',signal,
+   headers:{Authorization:'Bearer '+this.ticket,'X-Chroma-Method':method,'X-Chroma-Accept':accept}
+  });
+  if(!res.ok)throw Error(await res.text());
+  const meta=JSON.parse(decodeURIComponent(res.headers.get('X-Chroma-Response')));
+  return {...meta,body:await res.arrayBuffer()};
  }
  connect(url,protocols,headers,onopen,onmessage,onclose,onerror){
-  queueMicrotask(()=>onerror('WebSockets are not part of this test'));
+  queueMicrotask(()=>onerror('WebSockets are not enabled'));
   return [()=>{},()=>{}];
  }
 }
-
-async function start(){
- if(location.hostname!=='browser-chroma-staging.perissological.workers.dev')throw Error('Incorrect browser origin');
+function deadline(promise,message,ms=20000){
+ let timer;
+ return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(message)),ms);})]).finally(()=>clearTimeout(timer));
+}
+async function start(url,ticket){
+ if(!isBrowserOrigin(location.origin)||!publicAddress(url)||!navigator.serviceWorker)throw Error('Browser is unavailable');
  const registration=await navigator.serviceWorker.register(root+'sw.js',{scope:root});
- const sw=registration.active||(await navigator.serviceWorker.ready).active;
- if(!sw)throw Error('No active service worker');
+ const active=registration.active||(await deadline(navigator.serviceWorker.ready,'Service worker timed out')).active;
+ if(!active)throw Error('No active service worker');
  const {Controller}=globalThis.$scramjetController;
  const controller=new Controller({
-  serviceworker:sw,transport:new FixtureTransport(),
+  serviceworker:active,transport:new WorkerTransport(ticket),
   config:{prefix:root+'view/',scramjetPath:root+'vendor/scramjet.js',injectPath:root+'vendor/controller.inject.js',wasmPath:root+'vendor/scramjet.wasm'}
  });
- await Promise.race([controller.wait(),new Promise((_,reject)=>setTimeout(()=>reject(Error('Controller timed out')),15000))]);
+ await deadline(controller.wait(),'Browser controller timed out');
  const view=controller.createFrame(frame);
  frame.addEventListener('load',()=>{
   try{
-   status.textContent=frame.contentDocument?.querySelector('h1')?.textContent==='Example Domain'?'Scramjet rendered Example Domain':'Frame loaded; fixture not verified';
-  }catch{status.textContent='Frame loaded; fixture not verified';}
+   const doc=frame.contentDocument;
+   if(!doc||doc.URL==='about:blank')return;
+   const text=doc.body?.textContent?.trim()||'';
+   if(text.startsWith('Internal Service Worker Error:')||text.startsWith('Not found')){
+    report('error','The website could not be loaded');return;
+   }
+   report('loaded','Page loaded');status.hidden=true;frame.hidden=false;
+  }catch{report('error','Could not verify the page');}
  });
- status.textContent='Controller ready; opening fixture…';
- view.go('https://example.com/');
+ report('loading','Opening page…');view.go(url);
 }
-start().catch(error=>{status.textContent=error.message;});
+window.addEventListener('message',event=>{
+ if(event.origin!==APP_ORIGIN||event.source!==parent||event.data?.type!=='chroma-browser-open'||started)return;
+ const {url,ticket}=event.data;
+ if(typeof ticket!=='string'||!publicAddress(url))return;
+ started=true;start(url,ticket).catch(error=>report('error',error.message));
+});
+if(isBrowserOrigin(location.origin))parent.postMessage({type:'chroma-browser-ready'},APP_ORIGIN);
