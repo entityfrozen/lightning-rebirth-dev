@@ -5,7 +5,7 @@ const hash=value=>createHash('sha256').update(value).digest('hex');
 export const browserSchema='CREATE TABLE IF NOT EXISTS browser_tickets (hash TEXT PRIMARY KEY, session_hash TEXT NOT NULL, expires INTEGER NOT NULL, uses INTEGER NOT NULL DEFAULT 0)';
 export const browserTicketHash=hash;
 const deny=(status,text)=>new Response(text,{status,headers:{'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8','X-Content-Type-Options':'nosniff'}});
-const shellPolicy="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' wss:; frame-src 'self'; worker-src 'self' blob:; img-src 'self' data:; frame-ancestors "+APP_ORIGIN+"; base-uri 'none'; form-action 'none'";
+const shellPolicy="default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' wss:; frame-src 'self'; worker-src 'self' blob:; img-src 'self' data:; frame-ancestors "+APP_ORIGIN+"; base-uri 'none'; form-action 'none'";
 export async function browserRuntime(req,env){
  const url=new URL(req.url);
  if(!isBrowserOrigin(url.origin)||env.AUTH_ENABLED!=='true')return deny(404,'Not found');
