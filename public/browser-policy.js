@@ -15,7 +15,7 @@ export function publicAddress(raw,subresource=false){
  if(url.protocol!=='https:'||url.port||url.username||url.password||url.href.length>4000)return null;
  if(!pages.has(url.hostname)&&!(subresource&&assets.has(url.hostname)))return null;
  // No accounts, sign-in, uploads, user-specific API calls or arbitrary endpoints.
- if(['google.com','www.google.com'].includes(url.hostname)&&!/^\/(?:$|search(?:\/|$)|images(?:\/|$)|logos\/|complete\/search$|gen_204$|xjs\/|async\/|url$)/.test(url.pathname))return null;
+ if(['google.com','www.google.com'].includes(url.hostname)&&!/^\/(?:$|search(?:\/|$)|images(?:\/|$)|logos\/|complete\/search$|gen_204$|client_204$|favicon\.ico$|textinputassistant\/|xjs\/|async\/|url$)/.test(url.pathname))return null;
  if(['www.youtube.com','youtube.com','m.youtube.com'].includes(url.hostname)&&!/^\/(?:$|results$|watch$|shorts\/|feed\/|@[^/]+(?:\/|$)|channel\/|c\/|user\/|s\/|yts\/|playlist$|favicon\.ico$|img\/|api\/stats\/)/.test(url.pathname))return null;
  return url;
 }

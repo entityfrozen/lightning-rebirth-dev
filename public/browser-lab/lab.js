@@ -9,7 +9,7 @@ function report(state,message){
 }
 class WorkerTransport {
  ready=true;
- constructor(ticket){this.ticket=ticket;}
+ constructor(ticket,url){this.ticket=ticket;this.url=url;this.documentStatus=null;}
  async init(){}
  async request(remote,method,body,headers,signal){
   if(!publicAddress(remote.href,true)||!['GET','HEAD'].includes(method))throw Error('This request is not enabled');
@@ -18,8 +18,9 @@ class WorkerTransport {
    method:'POST',credentials:'omit',signal,
    headers:{Authorization:'Bearer '+this.ticket,'X-Chroma-Method':method,'X-Chroma-Accept':accept}
   });
-  if(!res.ok)throw Error(await res.text());
+  if(!res.ok){const detail=await res.text();if(remote.href===this.url)this.documentStatus='Transport HTTP '+res.status+': '+detail;throw Error(detail);}
   const meta=JSON.parse(decodeURIComponent(res.headers.get('X-Chroma-Response')));
+  if(remote.href===this.url&&meta.status>=400)this.documentStatus='Website returned HTTP '+meta.status;
   return {...meta,body:await res.arrayBuffer()};
  }
  connect(url,protocols,headers,onopen,onmessage,onclose,onerror){
@@ -37,8 +38,9 @@ async function start(url,ticket){
  const active=registration.active||(await deadline(navigator.serviceWorker.ready,'Service worker timed out')).active;
  if(!active)throw Error('No active service worker');
  const {Controller}=globalThis.$scramjetController;
+ const transport=new WorkerTransport(ticket,url);
  const controller=new Controller({
-  serviceworker:active,transport:new WorkerTransport(ticket),
+  serviceworker:active,transport,
   config:{prefix:root+'view/',scramjetPath:root+'vendor/scramjet.js',injectPath:root+'vendor/controller.inject.js',wasmPath:root+'vendor/scramjet.wasm'}
  });
  await deadline(controller.wait(),'Browser controller timed out');
@@ -49,10 +51,12 @@ async function start(url,ticket){
    if(!doc||doc.URL==='about:blank')return;
    const text=doc.body?.textContent?.trim()||'';
    if(text.startsWith('Internal Service Worker Error:')||text.startsWith('Not found')){
-    report('error','The website could not be loaded');return;
+    report('error',transport.documentStatus||text.slice(0,160));status.hidden=false;frame.hidden=true;return;
    }
+   if(transport.documentStatus){report('error',transport.documentStatus);status.hidden=false;frame.hidden=true;return;}
+   if(!doc.body||!text){report('error','The website returned an empty page');return;}
    report('loaded','Page loaded');status.hidden=true;frame.hidden=false;
-  }catch{report('error','Could not verify the page');}
+  }catch(error){report('error','Page inspection failed: '+error.message);}
  });
  report('loading','Opening page…');view.go(url);
 }
