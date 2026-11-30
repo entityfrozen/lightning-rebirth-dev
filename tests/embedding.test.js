@@ -16,15 +16,16 @@ test('embedding uses a separate partitioned cookie while normal sessions remain 
  assert.equal(requestToken(new Request('https://example.com',{headers:{cookie:cookies,'X-Chroma-Embed':'1'}})),'b'.repeat(43));
  assert.equal(requestToken(new Request('https://example.com',{headers:{cookie:cookies}})),'a'.repeat(43));
 });
-test('ordinary Chroma documents permit HTTPS iframe parents without registration',async()=>{
+test('ordinary Chroma documents omit frame restrictions without changing other CSP directives',async()=>{
  const ASSETS={fetch:async()=>new Response('html',{headers:{'Content-Type':'text/html','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'"}})};
  const res=await appAsset(new Request('https://example.com/'),{ASSETS});
- assert.equal(res.headers.get('X-Frame-Options'),null);assert.equal(res.headers.get('Content-Security-Policy'),"default-src 'self'; frame-ancestors https:");
+ assert.equal(res.headers.get('X-Frame-Options'),null);assert.equal(res.headers.get('Content-Security-Policy'),"default-src 'self'");
 });
 test('embedded sessions cannot exercise administrator privileges',()=>{
  const user={id:'a',role:'admin'};
  const cookie='__Host-chroma_embed='+'b'.repeat(43);
  assert.equal(sessionUser(new Request('https://example.com',{headers:{cookie}}),user).role,'user');
+ assert.equal(sessionUser(new Request('https://example.com',{headers:{cookie:'other=1; '+cookie}}),user).role,'user');
  assert.equal(sessionUser(new Request('https://example.com',{headers:{cookie:'lightning_session='+'a'.repeat(43)}}),user).role,'admin');
 });
 test('embed administration requires administrator role',async()=>{
@@ -36,4 +37,10 @@ test('browser session allocation refreshes before a ticket is reused excessively
  for(let i=0;i<4;i++)assert.equal((await getSession(api)).ticket,1);
  assert.equal((await getSession(api)).ticket,2);
  assert.equal(allowedHost('yt3.ggpht.com'),true);assert.equal(allowedHost('ggpht.com.evil.example'),false);assert.equal(allowedHost('www.bbc.co.uk'),true);
+});
+
+test('embedding strips frame headers even when CSP has no ancestor directive',async()=>{
+ const res=await appAsset(new Request('https://example.com/'),{ASSETS:{fetch:async()=>new Response('html',{headers:{'X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; script-src 'self'"}})}});
+ assert.equal(res.headers.get('X-Frame-Options'),null);
+ assert.equal(res.headers.get('Content-Security-Policy'),"default-src 'self'; script-src 'self'");
 });

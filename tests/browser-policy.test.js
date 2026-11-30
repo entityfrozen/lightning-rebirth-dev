@@ -8,7 +8,7 @@ test('tab-local history truncates forward entries',()=>{const tab={entries:[],in
 import {browserRuntime} from '../cloudflare/browser-runtime.js';
 test('isolated runtime serves the canonical directory and does not expose account APIs',async()=>{const origin='https://12345678-chroma-staging.perissological.workers.dev';const paths=[];const env={AUTH_ENABLED:'true',ASSETS:{fetch:async req=>{paths.push(new URL(req.url).pathname);return new Response('shell',{headers:{'X-Frame-Options':'DENY','Set-Cookie':'x=y'}});}}};const res=await browserRuntime(new Request(origin+'/browser-runtime/'),env);assert.equal(res.status,200);assert.equal(res.headers.get('X-Frame-Options'),null);assert.equal(res.headers.get('Set-Cookie'),null);assert.deepEqual(paths,['/browser-runtime/']);assert.equal((await browserRuntime(new Request(origin+'/api/me'),env)).status,404);assert.equal((await browserRuntime(new Request(origin+'/wisp/'+'a'.repeat(43)+'/'),env)).status,403);});
 
-test('isolated runtime permits JavaScript compilation without relaxing the main app',async()=>{const origin='https://12345678-chroma-staging.perissological.workers.dev';const env={AUTH_ENABLED:'true',ASSETS:{fetch:async()=>new Response('shell')}};const response=await browserRuntime(new Request(origin+'/browser-runtime/'),env);assert.match(response.headers.get('Content-Security-Policy'),/script-src 'self' 'unsafe-eval'/);assert.match(response.headers.get('Content-Security-Policy'),/frame-ancestors https:/);});
+test('isolated runtime permits JavaScript compilation without relaxing the main app',async()=>{const origin='https://12345678-chroma-staging.perissological.workers.dev';const env={AUTH_ENABLED:'true',ASSETS:{fetch:async()=>new Response('shell')}};const response=await browserRuntime(new Request(origin+'/browser-runtime/'),env);assert.match(response.headers.get('Content-Security-Policy'),/script-src 'self' 'unsafe-eval'/);assert.doesNotMatch(response.headers.get('Content-Security-Policy'),/frame-ancestors/);assert.match(response.headers.get('Content-Security-Policy'),/default-src 'none'/);});
 
 import {initializeEngine} from '../public/browser-runtime/startup.js';
 test('Scramjet initializes its database before the service worker can read it',async()=>{
@@ -74,4 +74,11 @@ test('experimental runtime serves only static engine assets, not unhandled proxy
  for(const path of ['/browser-v2/','/browser-v2/runtime.js','/browser-v2/sw.js','/assets/scramjet2/controller.api.js','/assets/scramjet2/scramjet.wasm','/assets/scramjet2/index.mjs'])assert.equal((await browserRuntime(new Request(origin+path),env)).status,200,path);
  for(const path of ['/browser-v2/view/example','/api/me'])assert.equal((await browserRuntime(new Request(origin+path),env)).status,404,path);
  assert.equal((await browserRuntime(new Request('https://chroma-staging.perissological.workers.dev/browser-v2/'),env)).status,404);
+});
+
+test('nested browser shells permit embedding while non-shell assets retain ancestor restrictions',async()=>{
+ const origin='https://12345678-chroma-staging.perissological.workers.dev';
+ const env={AUTH_ENABLED:'true',ASSETS:{fetch:async()=>new Response('asset',{headers:{'X-Frame-Options':'DENY'}})}};
+ for(const path of ['/browser-v2/','/browser-runtime/']){const r=await browserRuntime(new Request(origin+path),env);assert.equal(r.headers.get('X-Frame-Options'),null);assert.doesNotMatch(r.headers.get('Content-Security-Policy'),/frame-ancestors/);}
+ const asset=await browserRuntime(new Request(origin+'/browser-v2/runtime.js'),env);assert.match(asset.headers.get('Content-Security-Policy'),/frame-ancestors https:\/\/chroma-staging/);
 });

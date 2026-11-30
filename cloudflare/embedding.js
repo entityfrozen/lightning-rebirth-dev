@@ -15,7 +15,8 @@ export async function getEmbedOrigins(db){
 }
 export async function embedOriginsSafe(db){try{return await getEmbedOrigins(db);}catch{return [];}}
 export function framePolicy(policy,origins=[],{runtime=false,publicEmbed=false}={}){
- const allowed=publicEmbed?['https:']:[...new Set([...(runtime?[APP_ORIGIN]:[]),...origins.map(normalizeEmbedOrigin).filter(Boolean)])];
+ if(publicEmbed)return policy.split(';').map(part=>part.trim()).filter(part=>part&&!/^frame-ancestors(?:\s|$)/i.test(part)).join('; ');
+ const allowed=[...new Set([...(runtime?[APP_ORIGIN]:[]),...origins.map(normalizeEmbedOrigin).filter(Boolean)])];
  return policy.replace(/(?:^|;\s*)frame-ancestors\s+[^;]+/i,match=>(match.startsWith(';')?'; ':'')+'frame-ancestors '+(allowed.length?allowed.join(' '):"'none'"));
 }
 export async function appAsset(req,env){
@@ -24,8 +25,8 @@ export async function appAsset(req,env){
  if(!res.headers.get('Content-Type')?.includes('text/html')&&path!=='/'&&path!=='/index.html')return res;
  const headers=new Headers(res.headers);
  const policy=headers.get('Content-Security-Policy');
- if(!policy||!/frame-ancestors\s+/i.test(policy))return res;
- headers.set('Content-Security-Policy',framePolicy(policy,[],{publicEmbed:true}));headers.delete('X-Frame-Options');
+ if(policy)headers.set('Content-Security-Policy',framePolicy(policy,[],{publicEmbed:true}));
+ headers.delete('X-Frame-Options');
  headers.set('Cache-Control','no-store');
  return new Response(res.body,{status:res.status,statusText:res.statusText,headers});
 }
@@ -64,7 +65,7 @@ export function requestToken(req){
 // to a partitioned iframe session, even if that header is omitted.
 export function embeddedSession(req){
  const selected=requestToken(req),cookies=req.headers.get('cookie')||'';
- const embedded=/(?:^|;\\s*)__Host-chroma_embed=([A-Za-z0-9_-]{43})(?:;|$)/.exec(cookies)?.[1];
+ const embedded=/(?:^|;\s*)__Host-chroma_embed=([A-Za-z0-9_-]{43})(?:;|$)/.exec(cookies)?.[1];
  return !!selected&&selected===embedded;
 }
 export function sessionUser(req,user){return user&&(embeddedRequest(req)||embeddedSession(req))?{...user,role:'user'}:user;}
