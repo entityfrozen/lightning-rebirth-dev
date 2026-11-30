@@ -5,3 +5,7 @@ Chroma serves Scramjet 2.1.0 / Controller 0.1.0 using the same Cloudflare Worker
 Build and deploy with the existing Cloudflare commands. Check the actual browser page after deploying, not just the build logs. Scramjet and its controller are AGPL-3.0-only; review upstream source-distribution obligations before public distribution: https://github.com/MercuryWorkshop/scramjet/tree/v2.1.0.
 
 The client follows the tagged 2.1.0 demo startup sequence: register the worker, wait for readiness or controller change, prefer the controlling worker, construct Controller, await wait(), and navigate with Frame.go(). The controller owns install/activate and service-worker revival. The transport remains Chroma's authenticated read-only adapter, not the upstream demo's unrestricted transport. Reference: https://github.com/MercuryWorkshop/scramjet/blob/v2.1.0/packages/demo/src/index.tsx.
+
+## Transport contract
+
+The adapter returns the controller's status, statusText, raw header pairs and transferable ArrayBuffer. It checks relay metadata, limits response size, cancels outstanding requests on page exit, and tracks aggregate request count, failures, bytes and elapsed milliseconds in memory. It does not log URLs, cookies or tickets. Only existing authorized read-only destinations remain enabled; unsupported WebSocket and write requests fail closed. Run `node --test tests/scramjet-transport.test.js tests/browser-lab.test.js` for regression coverage.
