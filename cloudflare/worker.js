@@ -141,7 +141,7 @@ async function route(req,env,url){
    next.approved=b.action==='approve';next.reviewStatus=next.approved?'approved':'rejected';next.reviewedAt=new Date().toISOString();next.reviewedBy=u.id;revoke=!next.approved;
   }else{
    if(Object.hasOwn(b,'username')){if(!validName(b.username))return fail(400,'Invalid username');next.username=b.username;}
-   if(Object.hasOwn(b,'role')){if(!roles.includes(b.role))return fail(400,'Invalid role');next.role=b.role;revoke=true;}
+   if(Object.hasOwn(b,'role')){if(target.approved===false&&b.role!=='user')return fail(400,'Approve the account before assigning a staff role');if(!roles.includes(b.role))return fail(400,'Invalid role');next.role=b.role;revoke=true;}
    if(Object.hasOwn(b,'enabled')){if(typeof b.enabled!=='boolean')return fail(400,'Invalid status');next.enabled=b.enabled;}
    // Prevent an administrator from being demoted or disabled through the staging API.
    if(target.role==='admin'&&(next.role!=='admin'||!active(next)))return fail(400,'Keep administrator accounts active');
