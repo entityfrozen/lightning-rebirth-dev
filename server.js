@@ -1,5 +1,6 @@
 import http from 'node:http';
 import {galleryState,galleryView,changeGallery,decodeImage} from './privacy-gallery.js';
+import {socialApi} from './social.js';
 import {readPreview} from './browser-preview.js';
 import {readFile,mkdir,writeFile,rename,stat} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
@@ -36,6 +37,7 @@ const fail=(res,status,error)=>reply(res,status,{error});
 async function body(req,max=16000){if(!req.headers['content-type']?.startsWith('application/json'))throw Error('JSON required');let text='';for await(const chunk of req){text+=chunk;if(text.length>max)throw Error('Request too large');}const data=JSON.parse(text||'{}');if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Invalid request');return data;}
 async function api(req,res,url){
  const u=account(req),p=url.pathname,m=req.method;
+ if(await socialApi({req,res,url,u,db,persist,reply,fail,body,id}))return;
  if(m==='GET'&&p==='/api/me')return reply(res,200,{user:publicUser(u)});
  if(m==='GET'&&p==='/api/health')return reply(res,200,{ok:true});
  if(m==='GET'&&p==='/api/privacy/gallery'){
