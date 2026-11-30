@@ -1,3 +1,4 @@
+import {initializeEngine} from './startup.js';
 import {APP_ORIGIN,isBrowserOrigin,allowedAddress} from '/browser-policy.js';
 const status=document.querySelector('#status'),frame=document.querySelector('#view');
 let controller,engine='scramjet',started=false,lastUrl='';
@@ -12,11 +13,13 @@ async function activate(reg){
 }
 async function start(ticket){
  if(!navigator.serviceWorker||!globalThis.SharedWorker)throw Error('This browser does not support the required service workers');
- const registration=await navigator.serviceWorker.register('/browser-runtime/sw.js',{scope:'/uv/'});
- await activate(registration);
  const [{BareMuxConnection},{ScramjetController}]=await Promise.all([import('/baremux/index.mjs'),window.$scramjetLoadController()]);
  controller=new ScramjetController(self.__scramjet$config);
- await timeout(controller.init());
+ await initializeEngine({
+  initialize:()=>timeout(controller.init()),
+  register:()=>navigator.serviceWorker.register('/browser-runtime/sw.js',{scope:'/uv/'}),
+  activate
+ });
  const connection=new BareMuxConnection('/baremux/worker.js');
  await timeout(connection.setTransport('/libcurl/index.mjs',[{websocket:'wss://'+location.host+'/wisp/'+ticket+'/'}]));
 }

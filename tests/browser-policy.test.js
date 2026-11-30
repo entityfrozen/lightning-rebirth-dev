@@ -9,3 +9,22 @@ import {browserRuntime} from '../cloudflare/browser-runtime.js';
 test('isolated runtime serves the canonical directory and does not expose account APIs',async()=>{const origin='https://12345678-chroma-staging.perissological.workers.dev';const paths=[];const env={AUTH_ENABLED:'true',ASSETS:{fetch:async req=>{paths.push(new URL(req.url).pathname);return new Response('shell',{headers:{'X-Frame-Options':'DENY','Set-Cookie':'x=y'}});}}};const res=await browserRuntime(new Request(origin+'/browser-runtime/'),env);assert.equal(res.status,200);assert.equal(res.headers.get('X-Frame-Options'),null);assert.equal(res.headers.get('Set-Cookie'),null);assert.deepEqual(paths,['/browser-runtime/']);assert.equal((await browserRuntime(new Request(origin+'/api/me'),env)).status,404);assert.equal((await browserRuntime(new Request(origin+'/wisp/'+'a'.repeat(43)+'/'),env)).status,403);});
 
 test('isolated runtime permits JavaScript compilation without relaxing the main app',async()=>{const origin='https://12345678-chroma-staging.perissological.workers.dev';const env={AUTH_ENABLED:'true',ASSETS:{fetch:async()=>new Response('shell')}};const response=await browserRuntime(new Request(origin+'/browser-runtime/'),env);assert.match(response.headers.get('Content-Security-Policy'),/script-src 'self' 'unsafe-eval'/);assert.match(response.headers.get('Content-Security-Policy'),/frame-ancestors https:\/\/chroma-staging\.perissological\.workers\.dev/);});
+
+import {initializeEngine} from '../public/browser-runtime/startup.js';
+test('Scramjet initializes its database before the service worker can read it',async()=>{
+ const calls=[];let storesReady=false;const registration={active:true};
+ const result=await initializeEngine({
+  initialize:async()=>{calls.push('initialize');await Promise.resolve();storesReady=true;},
+  register:async()=>{assert.equal(storesReady,true);calls.push('register');return registration;},
+  activate:async reg=>{assert.equal(reg,registration);calls.push('activate');}
+ });
+ assert.equal(result,registration);assert.deepEqual(calls,['initialize','register','activate']);
+});
+test('a failed database initialization never starts the service worker',async()=>{
+ await assert.rejects(initializeEngine({initialize:async()=>{throw Error('Database unavailable');},register:()=>assert.fail('worker registered before database ready'),activate:()=>assert.fail('worker activated')}),/Database unavailable/);
+});
+test('startup module is available on the isolated runtime origin',async()=>{
+ const env={AUTH_ENABLED:'true',ASSETS:{fetch:async()=>new Response('module')}};
+ const res=await browserRuntime(new Request('https://12345678-chroma-staging.perissological.workers.dev/browser-runtime/startup.js'),env);
+ assert.equal(res.status,200);
+});
