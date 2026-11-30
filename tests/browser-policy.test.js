@@ -28,3 +28,18 @@ test('startup module is available on the isolated runtime origin',async()=>{
  const res=await browserRuntime(new Request('https://12345678-chroma-staging.perissological.workers.dev/browser-runtime/startup.js'),env);
  assert.equal(res.status,200);
 });
+
+import {useLocalSuffixList} from '../scripts/scramjet-psl.js';
+test('Scramjet uses native same-origin fetch for the pinned public suffix list',()=>{
+ const before='async function d(e){return await e.fetch("https://publicsuffix.org/list/public_suffix_list.dat")}';
+ const after=useLocalSuffixList(before);
+ assert.match(after,/globalThis\.fetch\(new URL\("\/assets\/scramjet\/public_suffix_list\.dat"/);
+ assert.doesNotMatch(after,/publicsuffix\.org/);
+ assert.throws(()=>useLocalSuffixList('unrecognized bundle'),/changed upstream/);
+});
+test('public suffix list is served from the isolated browser runtime',async()=>{
+ const env={AUTH_ENABLED:'true',ASSETS:{fetch:async req=>new Response(new URL(req.url).pathname)}};
+ const res=await browserRuntime(new Request('https://12345678-chroma-staging.perissological.workers.dev/assets/scramjet/public_suffix_list.dat'),env);
+ assert.equal(res.status,200);
+ assert.equal(await res.text(),'/assets/scramjet/public_suffix_list.dat');
+});
