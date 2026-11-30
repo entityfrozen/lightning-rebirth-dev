@@ -52,13 +52,15 @@ const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.class
 function externalLink(url,label='Open in browser ↗'){
  const a=node('a','browser-external',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;
 }
-export function mountBrowser(stage,tab,{direct=false}={}){
+export function mountBrowser(stage,tab,{direct=false,engine='vanillia'}={}){
  const shell=node('section','browser-viewport'),bar=node('div','browser-toolbar'),dot=node('span','browser-indicator'),host=node('span','browser-host',new URL(tab.url).hostname),status=node('span','browser-state'),body=node('div','browser-body');
  host.title=tab.url;status.setAttribute('role','status');
  bar.append(dot,host,status,externalLink(tab.url));shell.append(bar,body);stage.append(shell);
  const view=resolveView(tab.url,location.origin);
  if(!direct&&location.origin===APP_ORIGIN&&publicAddress(tab.url)&&view.mode!=='video'){
-  mountScramjet(stage,shell,body,bar,dot,status,tab);return;
+  if(engine==='vanillia')mountVanillia(stage,shell,body,dot,status,tab);
+  else mountScramjet(stage,shell,body,bar,dot,status,tab);
+  return;
  }
  const showMessage=(heading,description)=>{
   const panel=node('div','browser-message');panel.append(node('h2','',heading),node('p','',description));
@@ -97,7 +99,7 @@ function mountScramjet(stage,shell,body,bar,dot,status,tab){
  retry.type=fallback.type='button';notice.append(hint,retry,fallback,externalLink(tab.url));
  body.classList.add('browser-live');body.replaceChildren(frame,notice);
  let cleanup=()=>{};
- function reopen(direct=false){cleanup();shell.remove();mountBrowser(stage,tab,{direct});}
+ function reopen(direct=false){cleanup();shell.remove();mountBrowser(stage,tab,{direct,engine:'scramjet'});}
  retry.onclick=()=>reopen();fallback.onclick=()=>reopen(true);
  status.textContent='Starting…';dot.dataset.state='loading';
  async function start(){
@@ -126,4 +128,42 @@ function mountScramjet(stage,shell,body,bar,dot,status,tab){
   frame.src=session.origin+'/browser-lab/';
  }
  start().catch(error=>{if(shell.isConnected){status.textContent='Unavailable';dot.dataset.state='idle';hint.textContent=error.message;}});
+}
+
+function mountVanillia(stage,shell,body,dot,status,tab){
+ const frame=node('iframe','browser-frame');
+ frame.title=new URL(tab.url).hostname;
+ frame.name='chroma-vanillia-'+crypto.randomUUID();
+ frame.referrerPolicy='no-referrer';
+ frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms');
+ const notice=node('div','browser-notice'),hint=node('span','','Starting VanilliaPXY…');
+ const retry=node('button','browser-retry','Reload'),scramjet=node('button','browser-retry','Scramjet'),direct=node('button','browser-retry','Direct');
+ retry.type=scramjet.type=direct.type='button';
+ notice.append(hint,retry,scramjet,direct,externalLink(tab.url));
+ body.classList.add('browser-live');body.replaceChildren(frame,notice);
+ let timer,submitted=false;
+ const reopen=options=>{clearTimeout(timer);shell.remove();mountBrowser(stage,tab,options);};
+ retry.onclick=()=>reopen({engine:'vanillia'});
+ scramjet.onclick=()=>reopen({engine:'scramjet'});
+ direct.onclick=()=>reopen({direct:true});
+ status.textContent='VanilliaPXY';dot.dataset.state='loading';
+ frame.addEventListener('load',()=>{
+  if(!submitted||!shell.isConnected)return;
+  clearTimeout(timer);dot.dataset.state='idle';hint.textContent='If the page reports an error, try Scramjet or Direct.';
+ });
+ async function launch(){
+  const response=await fetch('/api/browser/session',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const session=await response.json();
+  if(!response.ok)throw Error(session.error||'Browser unavailable');
+  if(!isBrowserOrigin(session.origin))throw Error('Invalid browser origin');
+  if(!shell.isConnected)return;
+  const form=node('form');form.method='POST';form.action=session.origin+'/vanillia/start';form.target=frame.name;form.hidden=true;
+  for(const [name,value] of Object.entries({url:tab.url,ticket:session.ticket})){
+   const field=node('input');field.type='hidden';field.name=name;field.value=value;form.append(field);
+  }
+  document.body.append(form);submitted=true;
+  timer=setTimeout(()=>{if(shell.isConnected){dot.dataset.state='idle';hint.textContent='No response. Try Scramjet or Direct.';}},35000);
+  form.submit();form.remove();
+ }
+ launch().catch(error=>{if(shell.isConnected){status.textContent='Unavailable';dot.dataset.state='idle';hint.textContent=error.message;}});
 }

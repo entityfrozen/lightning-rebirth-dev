@@ -1,5 +1,6 @@
 import {randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto';
-import {browserLab,ticketSchema,ticketHash} from './browser-lab.js';
+import {vanilliaRoute,isVanilliaRoute} from './vanillia-route.js';
+import {browserLab,ticketSchema,ticketHash,consume} from './browser-lab.js';
 import {APP_ORIGIN,isBrowserOrigin,versionOrigin} from '../public/browser-policy.js';
 import {decodeImage} from '../privacy-gallery.js';
 
@@ -157,10 +158,10 @@ async function route(req,env,url){
 export default {async fetch(req,env){
  const url=new URL(req.url);
  if(isBrowserOrigin(url.origin)){
-  try{return await browserLab(req,env.ASSETS,env.DB);}catch{return fail(503,'Browser runtime unavailable');}
+  try{if(isVanilliaRoute(url.pathname))return await vanilliaRoute(req,ticket=>consume(env.DB,ticket));return await browserLab(req,env.ASSETS,env.DB);}catch{return fail(503,'Browser runtime unavailable');}
  }
  if(url.hostname.endsWith('.perissological.workers.dev')&&url.origin!==APP_ORIGIN)return new Response('Not found',{status:404});
- if(url.pathname==='/browser-lab'||url.pathname.startsWith('/browser-lab/'))return new Response('Not found',{status:404});
+ if(isVanilliaRoute(url.pathname)||url.pathname==='/browser-lab'||url.pathname.startsWith('/browser-lab/'))return new Response('Not found',{status:404});
  if(url.pathname==='/login')return Response.redirect(new URL('/',url),302);
  if(!url.pathname.startsWith('/api/'))return env.ASSETS.fetch(req);
  try{return await route(req,env,url);}catch{return fail(503,'Chroma database or runtime unavailable');}

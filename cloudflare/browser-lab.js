@@ -12,7 +12,7 @@ const policy={
 const error=(status,message)=>new Response(message,{status,headers:policy});
 export const ticketSchema='CREATE TABLE IF NOT EXISTS browser_tickets (hash TEXT PRIMARY KEY, session_hash TEXT NOT NULL, expires INTEGER NOT NULL, uses INTEGER NOT NULL DEFAULT 0)';
 export const ticketHash=value=>createHash('sha256').update(value).digest('hex');
-async function consume(db,ticket){
+export async function consume(db,ticket){
  if(!/^[A-Za-z0-9_-]{43}$/.test(ticket||''))return false;
  const now=Date.now();
  const result=await db.prepare("UPDATE browser_tickets SET uses=uses+1 WHERE hash=? AND expires>? AND uses<600 AND EXISTS (SELECT 1 FROM sessions s JOIN accounts a ON a.id=s.user_id WHERE s.hash=browser_tickets.session_hash AND s.expires>? AND coalesce(json_extract(a.record,'$.enabled'),1)=1 AND coalesce(json_extract(a.record,'$.approved'),1)=1 AND coalesce(json_extract(a.record,'$.reviewStatus'),'')!='rejected' AND (json_extract(a.record,'$.expiresAt') IS NULL OR json_extract(a.record,'$.expiresAt')>?)) RETURNING hash").bind(ticketHash(ticket),now,now,now).first();
