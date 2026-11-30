@@ -1,0 +1,7 @@
+# Interstellar browser runtime
+
+Upstream: https://github.com/UseInterstellar/Interstellar/tree/825340d18fe83adf898092feae3aa9183ef9e940
+
+The native Workers Wisp handler, service worker, Scramjet and Ultraviolet configuration, and Bare-Mux patch are adapted or copied from that revision. See LICENSE (upstream AGPL-3.0). Package metadata separately declares GPL-3.0-or-later; retain notices and review distribution obligations. The user reports separate copying permission. Source for Chroma: https://github.com/entityfrozen/lightning-rebirth-dev/tree/chroma-cloudflare.
+
+The browser is intentionally staged: destination allowlist, short-lived authenticated tickets, limited ports, streams and bandwidth, isolated version origin, and no cloaking or third-party relay. The original homepage and account data remain in place. The standard libcurl transport replaces Interstellar's bundled Epoxy fork for this initial integration. Cloudflare TCP restrictions can prevent access to some sites, even if enabled. No browser history is uploaded or persisted across reloads. Do not enter sensitive credentials into a proxied website.

@@ -1,0 +1,10 @@
+{
+  "name": "chroma-browser-runtime",
+  "private": true,
+  "dependencies": {
+    "@mercuryworkshop/bare-mux": "2.1.9",
+    "@mercuryworkshop/libcurl-transport": "1.5.2",
+    "@titaniumnetwork-dev/ultraviolet": "3.2.10",
+    "@useinterstellar/scramjet": "1.1.0-fixed"
+  }
+}

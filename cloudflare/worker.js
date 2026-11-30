@@ -1,3 +1,5 @@
+import {browserRuntime,browserSchema,browserTicketHash} from './browser-runtime.js';
+import {APP_ORIGIN,isBrowserOrigin,versionOrigin} from '../public/browser-policy.js';
 import {socialRoute} from './social.js';
 import {randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto';
 import {decodeImage} from '../privacy-gallery.js';
@@ -72,6 +74,16 @@ async function route(req,env,url){
  if(m!=='POST')return fail(405,'Method not allowed');
  if(req.headers.get('origin')!==url.origin)return fail(403,'Invalid origin');
  let b;try{b=await body(req,p==='/api/admin/privacy/gallery'?710000:16000);}catch(e){return fail(400,e.message);}
+ if(p==='/api/browser/session'){
+  if(!u)return fail(401,'Sign in required');
+  const origin=versionOrigin(env.VERSION?.id);if(!origin)return fail(503,'Browser runtime not available');
+  if(await limited(db,req,'browser:'+u.id,8))return fail(429,'Too many browser sessions');
+  const ticket=randomBytes(32).toString('base64url'),now=Date.now();
+  await db.prepare(browserSchema).run();
+  await db.prepare('DELETE FROM browser_tickets WHERE expires<=?').bind(now).run();
+  await db.prepare('INSERT INTO browser_tickets(hash,session_hash,expires) VALUES(?,?,?)').bind(browserTicketHash(ticket),hash(token(req)),now+600000).run();
+  return reply(200,{origin,ticket});
+ }
  if(p==='/api/register'){
   if(await limited(db,req,'register',7))return fail(429,'Try again later');
   const name=typeof b.username==='string'?b.username.trim():'';
@@ -145,7 +157,9 @@ async function route(req,env,url){
 }
 export default {async fetch(req,env){
  const url=new URL(req.url);
- if(url.hostname.endsWith('.perissological.workers.dev')&&url.origin!=='https://chroma-staging.perissological.workers.dev')return new Response('Not found',{status:404});
+ if(isBrowserOrigin(url.origin)){try{return await browserRuntime(req,env);}catch{return fail(503,'Browser runtime unavailable');}}
+ if(/^\/(?:browser-runtime\/|uv\/|wisp\/|baremux\/|libcurl\/|assets\/(?:scramjet|ultraviolet)\/)/.test(url.pathname))return fail(404,'Not found');
+ if(url.hostname.endsWith('.perissological.workers.dev')&&url.origin!==APP_ORIGIN)return new Response('Not found',{status:404});
  if(url.pathname==='/login')return Response.redirect(new URL('/',url),302);
  if(!url.pathname.startsWith('/api/'))return env.ASSETS.fetch(req);
  try{return await route(req,env,url);}catch{return fail(503,'Chroma database or runtime unavailable');}

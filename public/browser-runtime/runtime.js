@@ -1,0 +1,43 @@
+import {APP_ORIGIN,isBrowserOrigin,allowedAddress} from '/browser-policy.js';
+const status=document.querySelector('#status'),frame=document.querySelector('#view');
+let controller,engine='scramjet',started=false,lastUrl='';
+const tell=(type,extra={})=>parent.postMessage({type,...extra},APP_ORIGIN);
+function report(message,error=false){status.textContent=message;status.hidden=false;frame.hidden=true;tell('chroma-browser-state',{message,error});}
+const timeout=(promise,ms=20000)=>{let id;return Promise.race([promise,new Promise((_,reject)=>{id=setTimeout(()=>reject(Error('Browser startup timed out')),ms);})]).finally(()=>clearTimeout(id));};
+async function activate(reg){
+ if(reg.active?.state==='activated')return;
+ const worker=reg.installing||reg.waiting||reg.active;
+ if(!worker)throw Error('Service worker unavailable');
+ await timeout(new Promise((resolve,reject)=>{const check=()=>{if(worker.state==='activated'){worker.removeEventListener('statechange',check);resolve();}else if(worker.state==='redundant')reject(Error('Service worker failed'));};worker.addEventListener('statechange',check);check();}));
+}
+async function start(ticket){
+ if(!navigator.serviceWorker||!globalThis.SharedWorker)throw Error('This browser does not support the required service workers');
+ const registration=await navigator.serviceWorker.register('/browser-runtime/sw.js',{scope:'/uv/'});
+ await activate(registration);
+ const [{BareMuxConnection},{ScramjetController}]=await Promise.all([import('/baremux/index.mjs'),window.$scramjetLoadController()]);
+ controller=new ScramjetController(self.__scramjet$config);
+ await timeout(controller.init());
+ const connection=new BareMuxConnection('/baremux/worker.js');
+ await timeout(connection.setTransport('/libcurl/index.mjs',[{websocket:'wss://'+location.host+'/wisp/'+ticket+'/'}]));
+}
+function open(url){
+ if(!allowedAddress(url)){report('This site is not enabled in staging.',true);return;}
+ lastUrl=url;report('Opening '+new URL(url).hostname+'…');
+ frame.src=engine==='ultraviolet'?'/uv/'+self.__uv$config.encodeUrl(url):controller.encodeUrl(url);
+}
+function actual(){
+ try{const href=frame.contentWindow.location.href;if(href.startsWith(location.origin+'/uv/scramjet/'))return controller.decodeUrl(href);
+  if(href.startsWith(location.origin+'/uv/'))return self.__uv$config.decodeUrl(href.slice((location.origin+'/uv/').length));
+ }catch{}return null;
+}
+frame.addEventListener('load',()=>{const url=actual();if(!url)return;try{const text=frame.contentDocument?.body?.textContent?.trim()||'';if(/^Internal Service Worker Error|^Not found$/.test(text)){report('The website could not load.',true);return;}}catch{}status.hidden=true;frame.hidden=false;if(allowedAddress(url)){lastUrl=url;tell('chroma-browser-url',{url});}tell('chroma-browser-state',{message:'Loaded',error:false});});
+setInterval(()=>{if(frame.hidden)return;const url=actual();if(url&&url!==lastUrl&&allowedAddress(url)){lastUrl=url;tell('chroma-browser-url',{url});}},750);
+window.addEventListener('message',async event=>{
+ if(event.origin!==APP_ORIGIN||event.source!==parent)return;
+ const d=event.data;
+ if(d?.type==='chroma-browser-open'&&!started&&/^[A-Za-z0-9_-]{43}$/.test(d.ticket||'')&&allowedAddress(d.url)){
+  started=true;engine=d.engine==='ultraviolet'?'ultraviolet':'scramjet';
+  try{await start(d.ticket);open(d.url);}catch(e){report(e.message,true);}
+ }
+});
+if(isBrowserOrigin(location.origin))tell('chroma-browser-ready');

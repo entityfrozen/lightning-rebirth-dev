@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseAddress,allowedAddress,allowedHost,versionOrigin,isBrowserOrigin,pushAddress,stepAddress} from '../public/browser-policy.js';
+test('address and search parsing',()=>{assert.equal(parseAddress('example.com'),'https://example.com/');assert.equal(parseAddress('hello world'),'https://www.google.com/search?q=hello%20world');for(const s of ['javascript:alert(1)','file:///etc/passwd','https://user:pass@example.com','https://example.com:444'])assert.equal(parseAddress(s),null);});
+test('staging destinations and origins',()=>{assert.equal(allowedAddress('https://www.google.com/search'),true);for(const s of ['https://localhost','https://127.0.0.1','https://example.com.evil.test','https://example.com:444','https://user@example.com'])assert.equal(allowedAddress(s),false);assert.equal(allowedHost('example.com.'),true);assert.equal(isBrowserOrigin(versionOrigin('12345678-abcd-1234-abcd-123456789abc')),true);assert.equal(isBrowserOrigin('https://chroma-staging.perissological.workers.dev'),false);});
+test('tab-local history truncates forward entries',()=>{const tab={entries:[],index:-1};pushAddress(tab,'a');pushAddress(tab,'b');assert.ok(stepAddress(tab,-1));pushAddress(tab,'c');assert.deepEqual(tab.entries,['a','c']);assert.equal(stepAddress(tab,1),false);});
