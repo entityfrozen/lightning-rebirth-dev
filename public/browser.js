@@ -132,38 +132,46 @@ function mountScramjet(stage,shell,body,bar,dot,status,tab){
 
 function mountVanillia(stage,shell,body,dot,status,tab){
  const frame=node('iframe','browser-frame');
- frame.title=new URL(tab.url).hostname;
- frame.name='chroma-vanillia-'+crypto.randomUUID();
- frame.referrerPolicy='no-referrer';
+ frame.title=new URL(tab.url).hostname;frame.referrerPolicy='no-referrer';
  frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms');
  const notice=node('div','browser-notice'),hint=node('span','','Starting VanilliaPXY…');
  const retry=node('button','browser-retry','Reload'),scramjet=node('button','browser-retry','Scramjet'),direct=node('button','browser-retry','Direct');
  retry.type=scramjet.type=direct.type='button';
  notice.append(hint,retry,scramjet,direct,externalLink(tab.url));
  body.classList.add('browser-live');body.replaceChildren(frame,notice);
- let timer,submitted=false;
- const reopen=options=>{clearTimeout(timer);shell.remove();mountBrowser(stage,tab,options);};
+ let cleanup=()=>{};
+ const reopen=options=>{cleanup();shell.remove();mountBrowser(stage,tab,options);};
  retry.onclick=()=>reopen({engine:'vanillia'});
  scramjet.onclick=()=>reopen({engine:'scramjet'});
  direct.onclick=()=>reopen({direct:true});
  status.textContent='VanilliaPXY';dot.dataset.state='loading';
- frame.addEventListener('load',()=>{
-  if(!submitted||!shell.isConnected)return;
-  clearTimeout(timer);dot.dataset.state='idle';hint.textContent='If the page reports an error, try Scramjet or Direct.';
- });
+ function failed(message){status.textContent='Unavailable';dot.dataset.state='idle';hint.textContent=message;}
  async function launch(){
   const response=await fetch('/api/browser/session',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
   const session=await response.json();
   if(!response.ok)throw Error(session.error||'Browser unavailable');
   if(!isBrowserOrigin(session.origin))throw Error('Invalid browser origin');
   if(!shell.isConnected)return;
-  const form=node('form');form.method='POST';form.action=session.origin+'/vanillia/start';form.target=frame.name;form.hidden=true;
-  for(const [name,value] of Object.entries({url:tab.url,ticket:session.ticket})){
-   const field=node('input');field.type='hidden';field.name=name;field.value=value;form.append(field);
+  let timer,navigating=false,handedOff=false;
+  const observer=new MutationObserver(()=>{if(!shell.isConnected)cleanup();});
+  observer.observe(document.body,{childList:true,subtree:true});
+  function receive(event){
+   if(event.origin!==session.origin||event.source!==frame.contentWindow||event.data?.type!=='chroma-vanillia-launch')return;
+   if(event.data.state==='ready'&&!handedOff){
+    handedOff=true;
+    frame.contentWindow.postMessage({type:'chroma-vanillia-open',url:tab.url,ticket:session.ticket},session.origin);
+   }else if(event.data.state==='navigating'){navigating=true;hint.textContent='Opening website…';}
+   else if(event.data.state==='error'){clearTimeout(timer);failed(String(event.data.message).slice(0,200));}
   }
-  document.body.append(form);submitted=true;
-  timer=setTimeout(()=>{if(shell.isConnected){dot.dataset.state='idle';hint.textContent='No response. Try Scramjet or Direct.';}},35000);
-  form.submit();form.remove();
+  function loaded(){
+   if(!navigating||!shell.isConnected)return;
+   clearTimeout(timer);dot.dataset.state='idle';hint.textContent='If the page reports an error, try Scramjet or Direct.';
+  }
+  cleanup=()=>{clearTimeout(timer);observer.disconnect();window.removeEventListener('message',receive);frame.removeEventListener('load',loaded);};
+  window.addEventListener('message',receive);
+  frame.addEventListener('load',loaded);
+  timer=setTimeout(()=>{if(shell.isConnected)failed('Browser launch timed out. Reload or try Scramjet.');},35000);
+  frame.src=session.origin+'/vanillia/launch';
  }
- launch().catch(error=>{if(shell.isConnected){status.textContent='Unavailable';dot.dataset.state='idle';hint.textContent=error.message;}});
+ launch().catch(error=>{if(shell.isConnected)failed(error.message);});
 }

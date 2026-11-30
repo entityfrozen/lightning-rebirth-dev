@@ -10,3 +10,5 @@ Run npm install and npm test on this branch. The live browser, authentication an
 The experimental GUI uses VanilliaPXY as the first choice for the existing enabled public sites. It runs on the version-specific origin with a short-lived authenticated browser ticket, read-only requests, and no upstream account cookies or credentials. Its root-scoped service worker is deliberately not enabled so it cannot interfere with Scramjet. Scramjet and Direct remain accessible in the browser toolbar. Browser compatibility and third-party cookie support must be verified separately from the build.
 
 The dependency is pinned to the upstream Git commit because version 0.4.0 is not available from the npm registry.
+
+The launch bridge exchanges the short-lived ticket using same-origin fetch and a source-validated postMessage handshake. Cross-origin and null-origin ticket exchange remain rejected. This avoids the former cross-site form POST failure with no-referrer.

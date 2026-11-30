@@ -14,9 +14,9 @@ test('VanilliaPXY is isolated and refuses unauthorized or unapproved requests',a
  assert.equal((await vanilliaRoute(new Request(APP_ORIGIN+'/vanillia'),auth,never)).status,404);
 });
 test('authenticated launch uses partitioned host-only cookie',async()=>{
- const response=await vanilliaRoute(new Request(origin+'/vanillia/start',{method:'POST',headers:{origin:APP_ORIGIN,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({url:'https://example.com/',ticket})}),auth,never);
- assert.equal(response.status,303);assert.match(response.headers.get('set-cookie'),/HttpOnly; SameSite=None; Partitioned/);
- assert.ok(!response.headers.get('location').includes(ticket));
+ const response=await vanilliaRoute(new Request(origin+'/vanillia/start',{method:'POST',headers:{origin,'sec-fetch-site':'same-origin','content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({url:'https://example.com/',ticket})}),auth,never);
+ assert.equal(response.status,200);assert.match(response.headers.get('set-cookie'),/HttpOnly; SameSite=None; Partitioned/);
+ const result=await response.json();assert.equal(result.location,'/vanillia?url=https%3A%2F%2Fexample.com%2F');assert.ok(!result.location.includes(ticket));
 });
 test('upstream receives no session credentials',async()=>{
  const response=await vanilliaRoute(request('https://example.com/',{headers:{cookie:'__Host-chroma_vanillia='+ticket,authorization:'Bearer test'}}),auth,req=>{
@@ -28,4 +28,17 @@ test('upstream receives no session credentials',async()=>{
 test('off-list redirect is refused',async()=>{
  const response=await vanilliaRoute(request('https://example.com/',{headers:{cookie:'__Host-chroma_vanillia='+ticket}}),auth,()=>Response.redirect('https://unapproved.example/',302));
  assert.equal(response.status,403);
+});
+
+test('launch bridge is embeddable by Chroma only and does not contain a ticket',async()=>{
+ const response=await vanilliaRoute(new Request(origin+'/vanillia/launch'),auth,never);
+ assert.equal(response.status,200);
+ assert.match(response.headers.get('content-security-policy'),/frame-ancestors https:\/\/chroma-staging/);
+ assert.match(await response.text(),/\/vanillia\/launch\.js/);
+});
+test('cross-site and null origins cannot exchange browser tickets',async()=>{
+ for(const source of ['null',APP_ORIGIN,'https://other.example']){
+  const response=await vanilliaRoute(new Request(origin+'/vanillia/start',{method:'POST',headers:{origin:source,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({url:'https://example.com/',ticket})}),auth,never);
+  assert.equal(response.status,403);
+ }
 });

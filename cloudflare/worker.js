@@ -158,7 +158,7 @@ async function route(req,env,url){
 export default {async fetch(req,env){
  const url=new URL(req.url);
  if(isBrowserOrigin(url.origin)){
-  try{if(isVanilliaRoute(url.pathname))return await vanilliaRoute(req,ticket=>consume(env.DB,ticket));return await browserLab(req,env.ASSETS,env.DB);}catch{return fail(503,'Browser runtime unavailable');}
+  try{if(isVanilliaRoute(url.pathname))return await vanilliaRoute(req,ticket=>consume(env.DB,ticket),undefined,env.ASSETS);return await browserLab(req,env.ASSETS,env.DB);}catch{return fail(503,'Browser runtime unavailable');}
  }
  if(url.hostname.endsWith('.perissological.workers.dev')&&url.origin!==APP_ORIGIN)return new Response('Not found',{status:404});
  if(isVanilliaRoute(url.pathname)||url.pathname==='/browser-lab'||url.pathname.startsWith('/browser-lab/'))return new Response('Not found',{status:404});
