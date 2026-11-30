@@ -29,3 +29,5 @@ The reference Cloudflare implementation is [wisp-server-workers](https://github.
 ## Local Wisp integration fixture
 
 Run `npm run test:wisp-local` with Node 24 after installing dependencies. This starts the official Wisp server on an ephemeral loopback port and a separate local HTTP fixture. It checks a real Wisp v1 handshake, TCP stream response, and rejection of a non-fixture port. The listener is never exposed publicly, the only permitted destination is the fixture's exact loopback IP and ephemeral port, and all sockets are closed after the check. This is not a production browser transport and does not change Chroma's public routing.
+
+The Cloudflare build now runs the offline package preflight and the loopback Wisp protocol smoke test before publishing. A failing check blocks the new deployment, preserving the previously deployed runtime. This test does not enable a public TCP relay or change the production transport.
