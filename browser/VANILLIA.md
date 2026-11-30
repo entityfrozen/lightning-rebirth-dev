@@ -12,3 +12,5 @@ The experimental GUI uses VanilliaPXY as the first choice for the existing enabl
 The dependency is pinned to the upstream Git commit because version 0.4.0 is not available from the npm registry.
 
 The launch bridge exchanges the short-lived ticket using same-origin fetch and a source-validated postMessage handshake. Cross-origin and null-origin ticket exchange remain rejected. This avoids the former cross-site form POST failure with no-referrer.
+
+Redirects from the upstream Worker may be wrapped or ordinary HTTP Location values. Chroma normalizes approved public redirects, bounds redirect depth, and reports denied destination hostnames without their query parameters. Sign-in, consent, and verification redirects are not forwarded.

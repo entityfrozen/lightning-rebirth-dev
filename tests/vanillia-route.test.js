@@ -42,3 +42,21 @@ test('cross-site and null origins cannot exchange browser tickets',async()=>{
   assert.equal(response.status,403);
  }
 });
+
+test('canonical public Google redirects preserve the validated destination and increment the hop count',async()=>{
+ const headers={cookie:'__Host-chroma_vanillia='+ticket};
+ const target='https://www.google.com/webhp';
+ for(const location of [target,origin+'/vanillia?url='+encodeURIComponent(target),'/webhp']){
+  const response=await vanilliaRoute(request('https://www.google.com/',{headers}),auth,()=>new Response(null,{status:302,headers:{location}}));
+  assert.equal(response.status,302);
+  const next=new URL(response.headers.get('location'));
+  assert.equal(next.origin,origin);assert.equal(next.searchParams.get('url'),target);assert.equal(next.searchParams.get('__vanillia_redirects'),'1');
+ }
+});
+test('consent and verification redirects give a useful explanation without forwarding them',async()=>{
+ for(const [target,expected] of [['https://consent.google.com/m?continue=secret','privacy consent'],['https://www.google.com/sorry/index?continue=secret','verification'],['https://accounts.google.com/ServiceLogin?token=secret','verification'],['https://unapproved.example/?token=secret','unapproved.example']]){
+  const response=await vanilliaRoute(request('https://www.google.com/',{headers:{cookie:'__Host-chroma_vanillia='+ticket}}),auth,()=>Response.redirect(origin+'/vanillia?url='+encodeURIComponent(target),302));
+  assert.equal(response.status,403);
+  const message=await response.text();assert.ok(message.includes(expected));assert.ok(!message.includes('secret'));assert.equal(response.headers.get('location'),null);
+ }
+});
