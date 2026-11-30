@@ -1,4 +1,19 @@
-const approved='https://example.com/';
+export function parseAddress(value){
+ const text=String(value??'').trim();
+ if(!text)return null;
+ const search=()=> 'https://www.google.com/search?q='+encodeURIComponent(text);
+ const scheme=/^[a-z][a-z\d+.-]*:/i.test(text);
+ const hostPort=/^[\w.-]+:\d+(?:[/?#]|$)/.test(text);
+ if(scheme&&!hostPort&&!/^https?:\/\//i.test(text))return null;
+ if(/\s/.test(text))return scheme&&!hostPort?null:search();
+ try{
+  const url=new URL(/^https?:\/\//i.test(text)?text:'https://'+text);
+  if(url.username||url.password||!['https:','http:'].includes(url.protocol))return null;
+  if(/^https?:\/\//i.test(text)||hostPort||url.hostname.includes('.'))return url.href;
+ }catch{if(scheme)return null;}
+ return search();
+}
+
 
 const blockedHost=host=>{
  const h=host.toLowerCase().replace(/\.$/,'');
@@ -9,7 +24,6 @@ export function resolveView(raw,ownOrigin=''){
  if(!['http:','https:'].includes(url.protocol)||url.username||url.password)return {mode:'invalid'};
  if(blockedHost(url.hostname)||url.origin===ownOrigin||url.hostname==='celestial-production-274f368a.up.railway.app')return {mode:'external',url:url.href};
  if(url.protocol!=='https:'||url.port)return {mode:'external',url:url.href};
- if(url.href===approved)return {mode:'preview',url:url.href};
  const host=url.hostname;
  if(['youtube.com','www.youtube.com','m.youtube.com','youtu.be','www.youtube-nocookie.com'].includes(host)){
   const id=host==='youtu.be'?url.pathname.split('/')[1]:url.pathname==='/watch'?url.searchParams.get('v'):/^\/(?:shorts|live|embed)\/([^/]+)/.exec(url.pathname)?.[1];
@@ -66,7 +80,7 @@ export function mountBrowser(stage,tab){
   clearTimeout(timer);status.textContent='Opening…';dot.dataset.state='loading';hint.textContent='Waiting for the website…';
   timer=setTimeout(()=>{if(!shell.isConnected)return;status.textContent='Waiting';dot.dataset.state='idle';hint.textContent='Taking a while? Try opening the website in your browser.';},12000);
  }
- frame.addEventListener('load',()=>{clearTimeout(timer);if(!shell.isConnected)return;status.textContent=view.mode==='video'?'Video embed':'Direct embed';dot.dataset.state='idle';hint.textContent='If the page is blank or refuses to connect, open it in your browser.';});
+ frame.addEventListener('load',()=>{clearTimeout(timer);if(!shell.isConnected)return;status.textContent=view.mode==='video'?'Video embed':'Embedded page';dot.dataset.state='idle';hint.textContent='The embedded page controls its own navigation. If it is unavailable, open the original address.';});
  retry.onclick=()=>{opening();frame.src=view.src||view.url;};
  body.classList.add('browser-live');body.replaceChildren(frame,notice);opening();frame.src=view.src||view.url;
 }

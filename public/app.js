@@ -1,5 +1,5 @@
 import {createPrivacyCover,readPrivacy,savePrivacy} from './privacy.js';
-import {mountBrowser,newNavigation,moveNavigation,pushNavigation} from './browser.js';
+import {mountBrowser,newNavigation,moveNavigation,pushNavigation,parseAddress as toURL} from './browser.js';
 const $=(selector,root=document)=>root.querySelector(selector);
 const $$=(selector,root=document)=>[...root.querySelectorAll(selector)];
 const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node;};
@@ -10,17 +10,29 @@ const indicator=$('.sidebar-tab-indicator');
 const tabs=[{id:'home',scene:'home',label:'Home'}];
 let current=tabs[0],user=null,history=[current.id],historyIndex=0;
 let lastWebTab=null;
+const browserLayer=make('div',null,'chroma-browser-layer');
+browserLayer.hidden=true;overlay.append(browserLayer);
+const liveViews=new Map();
+function removeView(tab){const view=liveViews.get(tab.id);if(view){view.element.remove();liveViews.delete(tab.id);}}
+function showWebTab(tab,reload=false){
+ for(const view of liveViews.values())view.element.hidden=true;
+ let view=liveViews.get(tab.id);
+ if(view&&(reload||view.url!==tab.url)){removeView(tab);view=null;}
+ if(!view){const element=make('div',null,'chroma-browser-tab');browserLayer.append(element);mountBrowser(element,tab);view={element,url:tab.url};}
+ liveViews.delete(tab.id);liveViews.set(tab.id,view);view.element.hidden=false;
+ while(liveViews.size>4){const oldest=liveViews.keys().next().value;liveViews.get(oldest).element.remove();liveViews.delete(oldest);}
+}
 const privacyCover=createPrivacyCover($('#root'));
 let privacyEnabled=false;
 function applyGallery(gallery){privacyCover.setImage(gallery.images.find(x=>x.id===gallery.selected)?.url||null);}
 async function refreshGallery(){try{applyGallery(await api('/api/privacy/gallery'));}catch{privacyCover.setImage(null);}}
-const scenes={games:'Games',music:'Music',movies:'Movies',roblox:'Roblox',ai:'AI',chat:'Chat',settings:'Settings',account:'Account'};
+const scenes={roblox:'Roblox',ai:'AI',chat:'Chat',settings:'Settings',account:'Account'};
 const themeKey=()=>`chroma.theme.${user?.id||'guest'}`;
 function theme(name){const selected=['dark','glassmorphic','frosted-glass'].includes(name)?name:'dark';document.body.dataset.theme=selected;return selected;}
 async function api(path,data){const response=await fetch(path,{credentials:'same-origin',...(data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})});const result=await response.json();if(!response.ok)throw Error(result.error||'Request failed');return result;}
 function status(element,text,error=false){element.textContent=text;element.classList.toggle('error',error);}
 function link(url,label){const a=make('a',label,'chroma-link');a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;}
-function toURL(value){const str=value.trim();if(!str)return null;try{const url=new URL(/^[a-z][a-z\d+.-]*:/i.test(str)?str:`https://${str}`);if(!['http:','https:'].includes(url.protocol)||url.username||url.password)return null;if(!str.includes(' ')&&(url.hostname.includes('.')||/^[a-z][a-z\d+.-]*:\/\//i.test(str)))return url.href;}catch{}return 'https://www.google.com/search?q='+encodeURIComponent(str);}
+
 function paintTabs(){
  for(const el of $$('[data-tab-id]',actions))el.remove();
  for(const tab of tabs){const button=make('button',null,'sidebar-tab'+(tab===current?' active':''));button.type='button';button.dataset.tabId=tab.id;button.title=tab.label;const icon=(tab.scene==='home'?homeIcon:iconMap.get(tab.scene)||homeIcon).cloneNode(true);icon.classList.add('tab-icon');button.append(icon,make('span',tab.label,'sidebar-tab-label'));if(tab.id!=='home'){const close=make('span','×','sidebar-tab-close');close.setAttribute('role','button');close.setAttribute('aria-label','Close '+tab.label);button.append(close);}actions.append(button);}
@@ -30,9 +42,9 @@ function navigate(tab,record=true){current=tab;if(record){history.splice(history
 function openScene(scene){const found=tabs.find(t=>t.scene===scene);if(found)return navigate(found);const tab={id:crypto.randomUUID(),scene,label:scenes[scene]||'New tab'};tabs.push(tab);navigate(tab);}
 function newTab(){const tab={id:crypto.randomUUID(),scene:'home',label:'New tab'};tabs.push(tab);navigate(tab);address.focus();}
 function openAddress(value){const url=toURL(value);if(!url)return;if(current.scene==='web'){pushNavigation(current.navigation,url);current.url=url;current.label=new URL(url).hostname;paintTabs();render();return;}if(current.scene==='home'&&current.id!=='home'){Object.assign(current,{scene:'web',url,label:new URL(url).hostname,navigation:newNavigation(url)});paintTabs();render();return;}const tab={id:crypto.randomUUID(),scene:'web',label:new URL(url).hostname,url,navigation:newNavigation(url)};tabs.push(tab);navigate(tab);}
-function closeTab(tab){if(tab.id==='home')return;const index=tabs.indexOf(tab);tabs.splice(index,1);history=history.filter(id=>id!==tab.id);historyIndex=Math.max(0,history.length-1);if(current===tab)navigate(tabs[Math.max(0,index-1)]);else paintTabs();}
+function closeTab(tab){if(tab.id==='home')return;removeView(tab);if(lastWebTab===tab)lastWebTab=null;const index=tabs.indexOf(tab);tabs.splice(index,1);history=history.filter(id=>id!==tab.id);historyIndex=Math.max(0,history.length-1);if(current===tab)navigate(tabs[Math.max(0,index-1)]);else paintTabs();}
 function empty(title,description){const box=make('section',null,'empty-scene');box.append(make('h1',title),make('p',description));stage.append(box);return box;}
-function render(){const home=current.scene==='home';center.classList.toggle('hidden',!home);overlay.classList.toggle('open',!home);stage.replaceChildren();address.value=home?'':current.url||`chroma://${current.scene}`;$('#nav-back-btn').disabled=historyIndex<=0;$('#nav-forward-btn').disabled=historyIndex>=history.length-1;
+function render(){const home=current.scene==='home',web=current.scene==='web';stage.hidden=web;browserLayer.hidden=!web;center.classList.toggle('hidden',!home);overlay.classList.toggle('open',!home);stage.replaceChildren();address.value=home?'':current.url||`chroma://${current.scene}`;$('#nav-back-btn').disabled=historyIndex<=0;$('#nav-forward-btn').disabled=historyIndex>=history.length-1;
  if(home)return;
  if(current.scene==='settings')return renderSettings();
  if(current.scene==='account')return renderAccount();
@@ -41,7 +53,7 @@ function render(){const home=current.scene==='home';center.classList.toggle('hid
   tab.openApproved=url=>{if(current===tab)openAddress(url);};
   $('#nav-back-btn').disabled=tab.navigation.index===0;
   $('#nav-forward-btn').disabled=tab.navigation.index===tab.navigation.entries.length-1;
-  lastWebTab=tab;mountBrowser(stage,tab);return;
+  lastWebTab=tab;showWebTab(tab);return;
  }
  empty(current.label,`${current.label} is ready for its new implementation. No legacy app code is loaded.`);
 }
@@ -49,7 +61,7 @@ function settingRow(title,description,control){const row=make('div',null,'settin
 function renderBrowserSettings(content){
  content.append(make('h2','Browser','settings-section-name'));
  const group=make('div',null,'settings-group');
- group.append(settingRow('Web engine','Direct HTTPS embedding and supported video embeds. Websites that do not allow embedding open in your normal browser.',make('span','Direct','browser-engine-label')));
+ group.append(settingRow('Web engine','Direct HTTPS embedding and supported video embeds. Up to four web tabs stay loaded while you switch between them. Sites that prohibit embedding open in your normal browser.',make('span','Direct','browser-engine-label')));
  content.append(group);
  const previous=lastWebTab&&tabs.includes(lastWebTab)?lastWebTab:null;
  if(previous){const resume=make('button','Return to browser','chroma-action secondary');resume.type='button';resume.onclick=()=>navigate(previous);content.append(resume);}
@@ -114,7 +126,7 @@ actions.addEventListener('click',e=>{const b=e.target.closest('[data-tab-id]');i
 for(const b of $$('[data-scene]'))b.onclick=()=>openScene(b.dataset.scene);
 $('#new-tab-btn').onclick=newTab;$('#cloud-sync-btn').onclick=()=>openScene('account');
 for(const input of [address,$('.search input')])input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();openAddress(input.value);}});
-$('#nav-back-btn').onclick=()=>{if(current.scene==='web'){const url=moveNavigation(current.navigation,-1);if(url){current.url=url;current.label=new URL(url).hostname;paintTabs();render();}return;}if(historyIndex>0){historyIndex--;const tab=tabs.find(t=>t.id===history[historyIndex]);if(tab)navigate(tab,false);}};$('#nav-forward-btn').onclick=()=>{if(current.scene==='web'){const url=moveNavigation(current.navigation,1);if(url){current.url=url;current.label=new URL(url).hostname;paintTabs();render();}return;}if(historyIndex<history.length-1){historyIndex++;const tab=tabs.find(t=>t.id===history[historyIndex]);if(tab)navigate(tab,false);}};$('#nav-reload-btn').onclick=render;
+$('#nav-back-btn').onclick=()=>{if(current.scene==='web'){const url=moveNavigation(current.navigation,-1);if(url){current.url=url;current.label=new URL(url).hostname;paintTabs();render();}return;}if(historyIndex>0){historyIndex--;const tab=tabs.find(t=>t.id===history[historyIndex]);if(tab)navigate(tab,false);}};$('#nav-forward-btn').onclick=()=>{if(current.scene==='web'){const url=moveNavigation(current.navigation,1);if(url){current.url=url;current.label=new URL(url).hostname;paintTabs();render();}return;}if(historyIndex<history.length-1){historyIndex++;const tab=tabs.find(t=>t.id===history[historyIndex]);if(tab)navigate(tab,false);}};$('#nav-reload-btn').onclick=()=>{if(current.scene==='web')showWebTab(current,true);else render();};
 $('#sidebar-toggle-btn').onclick=()=>{if(matchMedia('(max-width:760px)').matches)document.body.classList.toggle('drawer-nav-open');else{const collapsed=document.body.classList.toggle('sidebar-collapsed');document.body.style.setProperty('--sidebar-w',collapsed?'64px':'240px');document.body.style.setProperty('--rail-w',collapsed?'64px':'240px');}$('#sidebar-toggle-btn').setAttribute('aria-expanded',String(!document.body.classList.contains('sidebar-collapsed')));};
 $('#sidebar-nav-collapse-btn').onclick=()=>{const collapsed=$('#sidebar-nav-section').classList.toggle('collapsed');$('#sidebar-nav-collapse-label').textContent=collapsed?'Expand':'Collapse';$('#sidebar-nav-collapse-btn').setAttribute('aria-expanded',String(!collapsed));};
 $('#focus-btn').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{}};

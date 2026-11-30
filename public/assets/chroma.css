@@ -40,3 +40,5 @@ body{color:#fff;font-family:Inter,Roboto,system-ui,sans-serif}
 .privacy-cover[hidden],.privacy-artwork[hidden]{display:none!important}
 
 .browser-retry{margin-left:auto;border:1px solid #fff2;border-radius:5px;background:transparent;color:#ccc;font:inherit;padding:5px 10px;cursor:pointer}.browser-retry:hover{background:#fff1;color:#fff}.browser-notice>span{flex:1;min-width:0}.browser-notice{flex-wrap:wrap}.browser-toolbar .browser-host{flex:1}
+
+.chroma-browser-layer,.chroma-browser-tab{position:absolute;inset:0;min-height:0;overflow:hidden}.chroma-browser-layer[hidden],.chroma-browser-tab[hidden],.chroma-scene[hidden]{display:none!important}

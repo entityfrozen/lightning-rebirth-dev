@@ -30,7 +30,7 @@ test('browser history is tab-local and truncates forward entries',()=>{
 import {resolveView} from '../public/browser.js';
 test('ordinary HTTPS websites use a direct frame, never a proxy endpoint',()=>{
  assert.deepEqual(resolveView('https://www.example.org/docs'),{mode:'frame',url:'https://www.example.org/docs',src:'https://www.example.org/docs'});
- assert.equal(resolveView('https://example.com/').mode,'preview');
+ assert.equal(resolveView('https://example.com/').mode,'frame');
  assert.equal(resolveView('https://www.google.com/search?q=youtube').mode,'external');
 });
 test('YouTube watch URLs map only to official video embeds',()=>{
@@ -58,4 +58,15 @@ test('engine routing never claims an inactive runtime is running',()=>{
  assert.deepEqual(engineRoute('vanillia',{mode:'preview'}),{preferred:'vanillia',actual:'vanillia',fallback:false});
  assert.equal(engineRoute('vanillia',{mode:'frame'}).actual,'direct');
  assert.equal(engineRoute('direct',{mode:'preview'}).actual,'direct');
+});
+
+import {parseAddress} from '../public/browser.js';
+test('address field accepts HTTPS, search text and explicit ports',()=>{
+ assert.equal(parseAddress('example.org/docs'),'https://example.org/docs');
+ assert.equal(parseAddress('example.org:8080'),'https://example.org:8080/');
+ assert.equal(parseAddress('hello world'),'https://www.google.com/search?q=hello%20world');
+ assert.equal(parseAddress('https://example.org/'),'https://example.org/');
+});
+test('address field rejects unsafe schemes and credentials',()=>{
+ for(const value of ['javascript:alert(1)','data:text/html,x','https://u:p@example.org/','https://example.org bad',''])assert.equal(parseAddress(value),null);
 });
