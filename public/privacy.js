@@ -12,8 +12,9 @@ export function createPrivacyCover(root){
  const heading=document.createElement('h1');heading.textContent='Privacy screen';
  const description=document.createElement('p');description.textContent='Your session is still open. Return to Chroma to continue.';
  const artwork=document.createElement('img');artwork.className='privacy-artwork';artwork.alt='';artwork.hidden=true;
- const inner=document.createElement('div');inner.className='privacy-cover-inner';inner.append(symbol,mark,artwork,heading,description);cover.append(inner);document.body.append(cover);
- let enabled=false,previousInert=false,covered=false,timer;
+ const inner=document.createElement('div');inner.className='privacy-cover-inner';inner.append(symbol,mark,heading,description);cover.append(artwork,inner);document.body.append(cover);
+ let enabled=false,previousInert=false,covered=false,timer,imageVersion=0;
+ function showArtwork(ready){artwork.hidden=!ready;inner.hidden=ready;}
  const update=()=>{
   const next=shouldCover({enabled,hidden:document.hidden,focused:document.hasFocus(),frameFocused:document.activeElement?.tagName==='IFRAME'&&!document.hidden});
   if(next===covered)return;
@@ -23,5 +24,5 @@ export function createPrivacyCover(root){
  const onBlur=()=>{clearTimeout(timer);timer=setTimeout(update,60);};
  const onFocus=()=>{clearTimeout(timer);update();};
  window.addEventListener('blur',onBlur);window.addEventListener('focus',onFocus);document.addEventListener('visibilitychange',onFocus);
- return {setEnabled(value){enabled=Boolean(value);update();},setImage(url){artwork.hidden=true;artwork.removeAttribute('src');if(typeof url==='string'&&/^\/api\/privacy\/image\/[a-f0-9]{24}$/.test(url)){artwork.onload=()=>{artwork.hidden=false;};artwork.onerror=()=>{artwork.hidden=true;};artwork.src=url;}}};
+ return {setEnabled(value){enabled=Boolean(value);update();},setImage(url){const version=++imageVersion;showArtwork(false);artwork.onload=null;artwork.onerror=null;artwork.removeAttribute('src');if(typeof url==='string'&&/^\/api\/privacy\/image\/[a-f0-9]{24}$/.test(url)){artwork.onload=()=>{if(version===imageVersion)showArtwork(true);};artwork.onerror=()=>{if(version===imageVersion)showArtwork(false);};artwork.src=url;}}};
 }

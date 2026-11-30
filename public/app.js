@@ -88,7 +88,7 @@ function mountGallery(content){
   if(file.size>512*1024||!['image/png','image/jpeg','image/webp'].includes(file.type)){message.textContent='Choose a PNG, JPEG or WebP under 512 KB.';upload.value='';return;}
   const reader=new FileReader();reader.onload=()=>mutate({action:'add',name:file.name,data:reader.result});reader.onerror=()=>{message.textContent='Could not read image.';};reader.readAsDataURL(file);
  };
- api('/api/privacy/gallery').then(gallery=>{if(!area.isConnected)return;draw(gallery);message.textContent='Up to six images. The selected artwork appears on the branded privacy screen.';}).catch(e=>{message.textContent=e.message;});
+ api('/api/privacy/gallery').then(gallery=>{if(!area.isConnected)return;draw(gallery);message.textContent='Up to six images. The selected artwork fills the entire tab when the privacy screen activates.';}).catch(e=>{message.textContent=e.message;});
 }
 function renderAccount(){
  const box=empty(user.username,'Account · '+user.role.replaceAll('_',' '));

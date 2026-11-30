@@ -1,3 +1,4 @@
+import {AI_MODES,resolveMode} from './ai-modes.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(text,cls='chroma-action')=>{const b=el('button',text,cls);b.type='button';return b;};
 const roleName=r=>({user:'Member',admin:'Admin',moderator:'Moderator',community_manager:'Community manager',account_manager:'Account manager',support_agent:'Support'})[r]||'Member';
@@ -18,7 +19,8 @@ function sourceLink(source){
 export function mountAI(stage,api,user,preferences={}){
  const {section,head,body}=shell(stage,'Chroma AI','A place to ask, write and explore.');
  const tools=el('div',null,'social-tools'),toggle=el('input'),label=el('label',' Search the web'),reset=button('New conversation','chroma-action secondary');
- toggle.type='checkbox';toggle.checked=preferences.aiSearch===true;label.prepend(toggle);tools.append(label,reset);head.append(tools);
+ const mode=el('select',null,'ai-mode-select');mode.setAttribute('aria-label','Reasoning mode');for(const [id,config] of Object.entries(AI_MODES)){const opt=el('option',config.label);opt.value=id;mode.append(opt);}mode.value=resolveMode(preferences.aiMode);
+ toggle.type='checkbox';toggle.checked=preferences.aiSearch===true;label.prepend(toggle);tools.append(mode,label,reset);head.append(tools);
  const log=el('div',null,'social-log'),notice=el('p',null,'social-notice'),{form,input,send}=composer('Ask anything…');input.maxLength=4000;
  body.append(log,notice,form);
  let history=conversations.get(user.id)||[];conversations.set(user.id,history);
@@ -26,18 +28,18 @@ export function mountAI(stage,api,user,preferences={}){
  function draw(){
   log.replaceChildren();
   if(!history.length){const welcome=el('div',null,'social-empty');welcome.append(el('h2','What are you working on?'),el('p','Ask a question or enable web search for current information.'));log.append(welcome);}
-  for(const item of history){const msg=el('article',null,'social-message '+item.role);msg.append(el('strong',item.role==='user'?'You':'Chroma'),el('p',item.content));if(item.sources?.length){const refs=el('div',null,'social-sources');for(const s of item.sources)refs.append(sourceLink(s));msg.append(refs);}log.append(msg);}
+  for(const item of history){const msg=el('article',null,'social-message '+item.role);msg.append(el('strong',item.role==='user'?'You':'Chroma'+(item.mode?' · '+AI_MODES[resolveMode(item.mode)].label:'')),el('p',item.content));if(item.sources?.length){const refs=el('div',null,'social-sources');for(const s of item.sources)refs.append(sourceLink(s));msg.append(refs);}log.append(msg);}
   log.scrollTop=log.scrollHeight;
  }
  reset.onclick=()=>{if(busy)return;history.length=0;notice.textContent='';draw();};
  api('/api/ai/status').then(x=>{if(!section.isConnected)return;toggle.disabled=!x.search;if(!x.search)toggle.checked=false;label.title=x.search?'':'Web search is not configured';if(!x.ai){notice.textContent='AI is not configured yet. Contact an administrator.';send.disabled=true;}}).catch(e=>{notice.textContent=e.message;});
  form.onsubmit=async e=>{e.preventDefault();const content=input.value.trim();if(!content||busy)return;
-  busy=true;send.disabled=reset.disabled=true;history.push({role:'user',content});input.value='';draw();notice.textContent='Thinking…';
+  busy=true;send.disabled=reset.disabled=mode.disabled=true;history.push({role:'user',content});input.value='';draw();const selectedMode=resolveMode(mode.value);notice.textContent=selectedMode==='instant'?'Responding…':selectedMode==='smart'?'Thinking…':'Reasoning deeply…';
   const messages=history.slice(-15).map(({role,content})=>({role,content:content.slice(0,4000)}));
   while(messages.reduce((n,x)=>n+x.content.length,0)>10000&&messages.length>1)messages.shift();
-  try{const result=await api('/api/ai',{messages,search:toggle.checked});history.push({role:'assistant',content:result.answer,sources:result.sources});if(history.length>50)history.splice(0,history.length-50);notice.textContent='';}
+  try{const result=await api('/api/ai',{messages,search:toggle.checked,mode:selectedMode});history.push({role:'assistant',content:result.answer,sources:result.sources,mode:result.mode});if(history.length>50)history.splice(0,history.length-50);notice.textContent=result.truncated?'Response reached its token limit. Ask Chroma to continue.':'';}
   catch(err){history.pop();input.value=content;notice.textContent=err.message;}
-  finally{busy=false;send.disabled=reset.disabled=false;if(section.isConnected){draw();input.focus();}}
+  finally{busy=false;send.disabled=reset.disabled=mode.disabled=false;if(section.isConnected){draw();input.focus();}}
  };
  draw();
 }
