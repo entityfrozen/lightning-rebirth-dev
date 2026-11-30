@@ -52,13 +52,19 @@ const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.class
 function externalLink(url,label='Open in browser ↗'){
  const a=node('a','browser-external',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;
 }
-export function mountBrowser(stage,tab,{direct=false,engine='vanillia'}={}){
+export function chooseBrowserEngine(url,origin=APP_ORIGIN){
+ const view=resolveView(url,origin);
+ if(view.mode==='video'||view.mode==='invalid')return view.mode;
+ if(origin===APP_ORIGIN&&publicAddress(url))return 'vanillia';
+ return view.mode==='frame'?'direct':'external';
+}
+export function mountBrowser(stage,tab,{direct=false,engine='auto'}={}){
  const shell=node('section','browser-viewport'),bar=node('div','browser-toolbar'),dot=node('span','browser-indicator'),host=node('span','browser-host',new URL(tab.url).hostname),status=node('span','browser-state'),body=node('div','browser-body');
  host.title=tab.url;status.setAttribute('role','status');
  bar.append(dot,host,status,externalLink(tab.url));shell.append(bar,body);stage.append(shell);
  const view=resolveView(tab.url,location.origin);
- if(!direct&&location.origin===APP_ORIGIN&&publicAddress(tab.url)&&view.mode!=='video'){
-  if(engine==='vanillia')mountVanillia(stage,shell,body,dot,status,tab);
+ if(!direct&&chooseBrowserEngine(tab.url,location.origin)==='vanillia'){
+  if(engine!=='scramjet')mountVanillia(stage,shell,body,dot,status,tab);
   else mountScramjet(stage,shell,body,bar,dot,status,tab);
   return;
  }
@@ -152,7 +158,7 @@ function mountVanillia(stage,shell,body,dot,status,tab){
   if(!response.ok)throw Error(session.error||'Browser unavailable');
   if(!isBrowserOrigin(session.origin))throw Error('Invalid browser origin');
   if(!shell.isConnected)return;
-  let timer,navigating=false,handedOff=false;
+  let timer,navigating=false,handedOff=false,errored=false;
   const observer=new MutationObserver(()=>{if(!shell.isConnected)cleanup();});
   observer.observe(document.body,{childList:true,subtree:true});
   function receive(event){
@@ -161,11 +167,11 @@ function mountVanillia(stage,shell,body,dot,status,tab){
     handedOff=true;
     frame.contentWindow.postMessage({type:'chroma-vanillia-open',url:tab.url,ticket:session.ticket},session.origin);
    }else if(event.data.state==='navigating'){navigating=true;hint.textContent='Opening website…';}
-   else if(event.data.state==='error'){clearTimeout(timer);failed(String(event.data.message).slice(0,200));}
+   else if(event.data.state==='error'){errored=true;clearTimeout(timer);failed(String(event.data.message).slice(0,200));}
   }
   function loaded(){
-   if(!navigating||!shell.isConnected)return;
-   clearTimeout(timer);dot.dataset.state='idle';hint.textContent='If the page reports an error, try Scramjet or Direct.';
+   if(!navigating||errored||!shell.isConnected)return;
+   clearTimeout(timer);dot.dataset.state='idle';hint.textContent='';
   }
   cleanup=()=>{clearTimeout(timer);observer.disconnect();window.removeEventListener('message',receive);frame.removeEventListener('load',loaded);};
   window.addEventListener('message',receive);

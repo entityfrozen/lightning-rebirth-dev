@@ -9,7 +9,24 @@ const fail=(status,message)=>new Response(message,{status,headers:{...common,'Co
 const bridgePolicy="default-src 'none'; script-src 'self'; connect-src 'self'; frame-ancestors "+APP_ORIGIN+"; base-uri 'none'; form-action 'none'";
 const bridgeHeaders={...common,'Content-Security-Policy':bridgePolicy};
 const bridgeHtml='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chroma browser</title><script type="module" src="/vanillia/launch.js"></script></head><body><p id="status" role="status">Starting VanilliaPXY…</p></body></html>';
-export const isVanilliaRoute=path=>[scope,scope+'/start',scope+'/launch',scope+'/launch.js'].includes(path);
+export const isVanilliaRoute=path=>[scope,scope+'/start',scope+'/launch',scope+'/launch.js',scope+'/health','/favicon','/api/icon'].includes(path);
+
+// Match the upstream URL and Google form conventions without accepting a relay server.
+export function resolveVanilliaTarget(params){
+ if(params.has('url'))return params.getAll('url').length===1?publicAddress(params.get('url'),true):null;
+ if(!params.has('q')||params.getAll('q').length!==1)return null;
+ const search=new URL('https://www.google.com/search');
+ for(const [key,value] of params){
+  if(['q','hl','tbm','start','tbs','safe','num','ie','oe'].includes(key))search.searchParams.append(key,value);
+ }
+ return publicAddress(search.href);
+}
+function pageError(req,status,message){
+ if(req.headers.get('sec-fetch-dest')!=='iframe')return fail(status,message);
+ const safe=message.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const json=JSON.stringify({type:'chroma-vanillia-launch',state:'error',message}).replace(/</g,'\\u003c');
+ return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><title>Website unavailable</title><style>body{margin:0;padding:24px;font:14px system-ui,sans-serif;color:#dedede;background:#171717}h1{font-size:19px;font-weight:550;margin:0 0 12px}p{line-height:1.6}</style><h1>Website unavailable</h1><p>'+safe+'</p><script>parent.postMessage('+json+','+JSON.stringify(APP_ORIGIN)+');</script></html>',{status,headers:{...common,'Content-Type':'text/html; charset=utf-8'}});
+}
 const getTicket=req=>new RegExp('(?:^|; *)'+cookieName+'=([A-Za-z0-9_-]{43})(?:;|$)').exec(req.headers.get('cookie')||'')?.[1];
 
 // Handle both upstream's wrapped Location format and ordinary HTTP redirects.
@@ -41,6 +58,12 @@ function redirectTarget(value,origin,source,redirects){
 export async function vanilliaRoute(req,authorize,handler=handleWorkerRequest,assets){
  const url=new URL(req.url);
  if(!isBrowserOrigin(url.origin)||!isVanilliaRoute(url.pathname))return fail(404,'Not found');
+ if(url.pathname===scope+'/health'){
+  if(req.method!=='GET')return fail(405,'Method not allowed');
+  const upstream=await handler(new Request(new URL('/health',url)));
+  const data=await upstream.json();
+  return Response.json({ok:upstream.ok,engine:'VanilliaPXY',packageVersion:'0.4.0',runtime:data.runtime,reportedVersion:data.version},{headers:bridgeHeaders});
+ }
  if(url.pathname===scope+'/launch'){
   if(req.method!=='GET')return fail(405,'Method not allowed');
   return new Response(bridgeHtml,{headers:{...bridgeHeaders,'Content-Type':'text/html; charset=utf-8'}});
@@ -65,9 +88,17 @@ export async function vanilliaRoute(req,authorize,handler=handleWorkerRequest,as
   return Response.json({location:location.pathname+location.search},{headers:{...bridgeHeaders,'Set-Cookie':cookieName+'='+ticket+'; Path=/; Secure; HttpOnly; SameSite=None; Partitioned; Max-Age=900'}});
  }
  if(!['GET','HEAD'].includes(req.method))return fail(405,'Read-only browsing');
- const target=publicAddress(url.searchParams.get('url'),true);
- if(!target)return fail(403,'Destination is not enabled');
- if(!await authorize(getTicket(req)))return fail(401,'Browser session unavailable. Reload from Chroma.');
+ let target=resolveVanilliaTarget(url.searchParams);
+ if(!target)return pageError(req,403,'Destination is not enabled');
+ if(!await authorize(getTicket(req)))return pageError(req,401,'Browser session unavailable. Reload from Chroma.');
+ if(url.pathname==='/api/icon'){
+  const icon=new URL('/favicon',url);icon.searchParams.set('url',target.href);
+  return Response.json({url:target.href,icon:icon.pathname+icon.search},{headers:common});
+ }
+ if(url.pathname==='/favicon'){
+  target=publicAddress(new URL('/favicon.ico',target).href,true);
+  if(!target)return fail(404,'Website icon unavailable');
+ }
  // Rebuild the request rather than forwarding app cookies, bearer tokens or arbitrary parameters.
  const destination=new URL(scope,url);
  destination.searchParams.set('url',target.href);
@@ -82,12 +113,13 @@ export async function vanilliaRoute(req,authorize,handler=handleWorkerRequest,as
   const location=h.get('location');
   if(location){
    const next=redirectTarget(location,url.origin,target,redirects);
-   if(next.error)return fail(next.status||403,next.error);
+   if(next.error)return pageError(req,next.status||403,next.error);
    h.set('location',next.location);
   }
   // Keep account isolation and do not persist third-party credentials.
   for(const name of ['set-cookie','access-control-allow-origin','access-control-allow-credentials','service-worker-allowed','refresh'])h.delete(name);
   for(const [name,value] of Object.entries(common))h.set(name,value);
+  if(upstream.status>=400&&req.headers.get('sec-fetch-dest')==='iframe')return pageError(req,upstream.status,'Website returned HTTP '+upstream.status+'. Open the original website to continue.');
   return new Response(upstream.body,{status:upstream.status,headers:h});
- }catch{return fail(502,'VanilliaPXY could not reach this website');}
+ }catch{return pageError(req,502,'VanilliaPXY could not reach this website');}
 }

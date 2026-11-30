@@ -60,3 +60,40 @@ test('consent and verification redirects give a useful explanation without forwa
   const message=await response.text();assert.ok(message.includes(expected));assert.ok(!message.includes('secret'));assert.equal(response.headers.get('location'),null);
  }
 });
+
+test('upstream Google form convention works without accepting relay parameters',async()=>{
+ const url=origin+'/vanillia?q=example+search&hl=en&server=untrusted';
+ const response=await vanilliaRoute(new Request(url,{headers:{cookie:'__Host-chroma_vanillia='+ticket}}),auth,req=>{
+  const target=new URL(new URL(req.url).searchParams.get('url'));
+  assert.equal(target.origin,'https://www.google.com');assert.equal(target.pathname,'/search');
+  assert.equal(target.searchParams.get('q'),'example search');assert.equal(target.searchParams.get('hl'),'en');assert.equal(target.searchParams.has('server'),false);
+  return new Response('Results');
+ });
+ assert.equal(response.status,200);
+});
+test('icon routes use the authenticated validated public route',async()=>{
+ const headers={cookie:'__Host-chroma_vanillia='+ticket};
+ const response=await vanilliaRoute(new Request(origin+'/api/icon?url=https%3A%2F%2Fexample.com%2F',{headers}),auth,never);
+ assert.equal(response.status,200);
+ assert.equal((await response.json()).icon,'/favicon?url=https%3A%2F%2Fexample.com%2F');
+ const icon=await vanilliaRoute(new Request(origin+'/favicon?url=https%3A%2F%2Fexample.com%2F',{headers}),auth,req=>{
+  assert.equal(new URL(req.url).searchParams.get('url'),'https://example.com/favicon.ico');
+  return new Response('icon');
+ });
+ assert.equal(icon.status,200);
+ assert.equal((await vanilliaRoute(new Request(origin+'/favicon?url=https%3A%2F%2F127.0.0.1%2F',{headers}),auth,never)).status,403);
+});
+test('iframe errors report to the app without leaking redirect query values',async()=>{
+ const response=await vanilliaRoute(request('https://www.google.com/',{headers:{cookie:'__Host-chroma_vanillia='+ticket,'sec-fetch-dest':'iframe'}}),auth,()=>Response.redirect('https://consent.google.com/?token=secret',302));
+ assert.equal(response.status,403);assert.match(response.headers.get('content-type'),/text\/html/);
+ const html=await response.text();assert.match(html,/chroma-vanillia-launch/);assert.match(html,/privacy consent/);assert.ok(!html.includes('secret'));
+});
+test('Auto selects Vanillia for enabled pages, official embeds for video and direct for other public sites',async()=>{
+ const {chooseBrowserEngine}=await import('../public/browser.js');
+ assert.equal(chooseBrowserEngine('https://www.google.com/search?q=example'),'vanillia');
+ assert.equal(chooseBrowserEngine('https://www.youtube.com/'),'vanillia');
+ assert.equal(chooseBrowserEngine('https://www.youtube.com/watch?v=dQw4w9WgXcQ'),'video');
+ assert.equal(chooseBrowserEngine('https://www.wikipedia.org/'),'direct');
+ assert.equal(chooseBrowserEngine('https://accounts.google.com/'),'external');
+ assert.equal(chooseBrowserEngine('https://127.0.0.1/'),'external');
+});

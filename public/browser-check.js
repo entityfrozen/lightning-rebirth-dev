@@ -11,8 +11,8 @@ else{
   const state=stage.querySelector('.browser-state')?.textContent||'Starting';
   const hint=stage.querySelector('.browser-notice span')?.textContent||'';
   result.textContent=state+(hint?' — '+hint:'');
-  if(['Embedded page','Unavailable','External'].includes(state))result.dataset.complete='true';
+  if(['Embedded page','Unavailable','External'].includes(state)||(state==='VanilliaPXY'&&!hint))result.dataset.complete='true';
  };
- new MutationObserver(update).observe(stage,{childList:true,subtree:true,characterData:true});
+ new MutationObserver(()=>{const before=result.textContent;update();if(result.textContent===before)return;}).observe(stage,{childList:true,subtree:true,characterData:true});
  update();
 }

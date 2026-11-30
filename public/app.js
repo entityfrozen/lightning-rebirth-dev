@@ -61,7 +61,7 @@ function settingRow(title,description,control){const row=make('div',null,'settin
 function renderBrowserSettings(content){
  content.append(make('h2','Browser','settings-section-name'));
  const group=make('div',null,'settings-group');
- group.append(settingRow('Web engine','VanilliaPXY for enabled public websites. Scramjet and Direct remain available from the browser toolbar.',make('span','VanilliaPXY 0.4.0','browser-engine-label')));
+ group.append(settingRow('Web engine','VanilliaPXY first, direct viewing and official video embeds where supported.',make('span','Auto','browser-engine-label')));
  content.append(group);
  const previous=lastWebTab&&tabs.includes(lastWebTab)?lastWebTab:null;
  if(previous){const resume=make('button','Return to browser','chroma-action secondary');resume.type='button';resume.onclick=()=>navigate(previous);content.append(resume);}
