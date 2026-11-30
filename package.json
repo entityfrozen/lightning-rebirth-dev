@@ -14,7 +14,8 @@
     "postinstall": "npm run build",
     "build:cloudflare": "node scripts/assemble-media.js && npm run check:scramjet-deps && node scripts/assemble-scramjet.js && node --check cloudflare/worker.js && npm test && cf build",
     "deploy:cloudflare": "cf deploy --prebuilt --mode production --no-provision",
-    "check:scramjet-deps": "npm ls @mercuryworkshop/scramjet @mercuryworkshop/scramjet-controller @mercuryworkshop/proxy-transports @mercuryworkshop/libcurl-transport @mercuryworkshop/epoxy-transport @mercuryworkshop/scramjet-utils @mercuryworkshop/wisp-js --depth=0"
+    "check:scramjet-deps": "npm ls @mercuryworkshop/scramjet @mercuryworkshop/scramjet-controller @mercuryworkshop/proxy-transports @mercuryworkshop/libcurl-transport @mercuryworkshop/epoxy-transport @mercuryworkshop/scramjet-utils @mercuryworkshop/wisp-js --depth=0",
+    "check:wisp-compat": "node scripts/check-wisp-compat.js"
   },
   "devDependencies": {
     "cf": "1.0.0-rc.1",
