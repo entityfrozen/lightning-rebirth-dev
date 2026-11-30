@@ -66,7 +66,6 @@ async function route(req,env,url){
  if(m==='GET'){
   if(p==='/api/me')return reply(200,{user:publicUser(u)});
   if(!u)return fail(401,'Sign in required');
-  if(p==='/api/browser/status'||p==='/api/browser/document')return fail(503,'Direct viewing only');
   if(p==='/api/privacy/gallery')return reply(200,await gallery(db,admin));
   if(/^\/api\/privacy\/image\/[a-f0-9]{24}$/.test(p)){
    const row=await db.prepare('SELECT data FROM artwork WHERE id=? AND (?=1 OR id=(SELECT image_id FROM privacy_selection WHERE singleton=1))').bind(p.split('/').at(-1),admin?1:0).first();

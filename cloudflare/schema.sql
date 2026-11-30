@@ -31,7 +31,6 @@ CREATE TABLE IF NOT EXISTS rate_limits (
  count INTEGER NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS browser_tickets (hash TEXT PRIMARY KEY, session_hash TEXT NOT NULL, expires INTEGER NOT NULL, uses INTEGER NOT NULL DEFAULT 0);
 
 CREATE TABLE IF NOT EXISTS chroma_chat (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,channel TEXT NOT NULL,text TEXT NOT NULL,created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS chroma_chat_channel ON chroma_chat(channel,created_at);

@@ -1,6 +1,5 @@
 import http from 'node:http';
 import {galleryState,galleryView,changeGallery,decodeImage} from './privacy-gallery.js';
-import {readPreview} from './browser-preview.js';
 import {readFile,mkdir,writeFile,rename,stat} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {randomBytes,createHash,scryptSync,timingSafeEqual} from 'node:crypto';
@@ -49,24 +48,6 @@ async function api(req,res,url){
   const {type,bytes}=decodeImage(image.data);
   res.writeHead(200,{'Content-Type':type,'Content-Length':bytes.length,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"});
   return res.end(bytes);
- }
- if(m==='GET'&&p==='/api/browser/document'){
-  if(!u)return fail(res,401,'Sign in required');
-  if(limited(req,'browser-document:'+u.id,30))return fail(res,429,'Too many requests. Try again later.');
-  const {status,...data}=await readPreview(url.searchParams.get('url'));
-  return reply(res,status,data);
- }
- if(m==='GET'&&p==='/api/browser/status'){
-  if(!u)return fail(res,401,'Sign in required');
-  if(limited(req,'browser-status:'+u.id,15))return fail(res,429,'Try again later');
-  try{
-   const base='http://chroma-vanillia.railway.internal:8080';
-   const health=await fetch(base+'/health',{redirect:'error',signal:AbortSignal.timeout(5000)});
-   if(!health.ok)throw Error('Backend unavailable');
-   const info=await health.json();
-   if(info.status!=='ok'||info.version!=='0.4.0')throw Error('Unexpected backend version');
-   return reply(res,200,{ready:true,version:info.version,mode:'restricted test'});
-  }catch{return reply(res,503,{error:'VanilliaPXY is not ready yet.'});}
  }
  if(m==='GET'&&p==='/api/admin/accounts'){
   if(!u||u.role!=='admin')return fail(res,403,'Not authorized');

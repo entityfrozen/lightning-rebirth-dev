@@ -8,4 +8,3 @@ public/assets/default.mp4
 .env*
 dist/
 
-public/browser-lab/vendor/

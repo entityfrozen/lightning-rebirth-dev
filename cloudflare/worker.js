@@ -1,8 +1,5 @@
 import {socialRoute} from './social.js';
 import {randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto';
-import {vanilliaRoute,isVanilliaRoute} from './vanillia-route.js';
-import {browserLab,ticketSchema,ticketHash,consume} from './browser-lab.js';
-import {APP_ORIGIN,isBrowserOrigin,versionOrigin} from '../public/browser-policy.js';
 import {decodeImage} from '../privacy-gallery.js';
 
 const roles=['user','support_agent','moderator','community_manager','account_manager','admin'];
@@ -59,7 +56,6 @@ async function route(req,env,url){
  if(m==='GET'){
   if(p==='/api/me')return reply(200,{user:publicUser(u)});
   if(!u)return fail(401,'Sign in required');
-  if(p==='/api/browser/status'||p==='/api/browser/document')return fail(503,'Direct viewing only');
   if(p==='/api/privacy/gallery')return reply(200,await gallery(db,admin));
   if(/^\/api\/privacy\/image\/[a-f0-9]{24}$/.test(p)){
    const row=await db.prepare('SELECT data FROM artwork WHERE id=? AND (?=1 OR id=(SELECT image_id FROM privacy_selection WHERE singleton=1))').bind(p.split('/').at(-1),admin?1:0).first();
@@ -102,16 +98,6 @@ async function route(req,env,url){
   return reply(200,{ok:true},{'Set-Cookie':'lightning_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0'});
  }
  if(!u)return fail(401,'Sign in required');
- if(p==='/api/browser/session'){
-  const origin=versionOrigin(env.VERSION?.id);
-  if(!origin)return fail(503,'Browser runtime version is unavailable');
-  if(await limited(db,req,'browser:'+u.id,24))return fail(429,'Too many browser sessions');
-  const t=randomBytes(32).toString('base64url'),now=Date.now();
-  await db.prepare(ticketSchema).run();
-  await db.prepare('DELETE FROM browser_tickets WHERE expires<=?').bind(now).run();
-  await db.prepare('INSERT INTO browser_tickets(hash,session_hash,expires) VALUES(?,?,?)').bind(ticketHash(t),hash(token(req)),now+900000).run();
-  return reply(200,{origin,ticket:t});
- }
  if(p==='/api/admin/privacy/gallery'){
   if(!admin)return fail(403,'Administrator required');
   if(await limited(db,req,'gallery:'+u.id,30))return fail(429,'Try again later');
@@ -159,11 +145,7 @@ async function route(req,env,url){
 }
 export default {async fetch(req,env){
  const url=new URL(req.url);
- if(isBrowserOrigin(url.origin)){
-  try{if(isVanilliaRoute(url.pathname))return await vanilliaRoute(req,ticket=>consume(env.DB,ticket),undefined,env.ASSETS);return await browserLab(req,env.ASSETS,env.DB);}catch{return fail(503,'Browser runtime unavailable');}
- }
- if(url.hostname.endsWith('.perissological.workers.dev')&&url.origin!==APP_ORIGIN)return new Response('Not found',{status:404});
- if(isVanilliaRoute(url.pathname)||url.pathname==='/browser-lab'||url.pathname.startsWith('/browser-lab/'))return new Response('Not found',{status:404});
+ if(url.hostname.endsWith('.perissological.workers.dev')&&url.origin!=='https://chroma-staging.perissological.workers.dev')return new Response('Not found',{status:404});
  if(url.pathname==='/login')return Response.redirect(new URL('/',url),302);
  if(!url.pathname.startsWith('/api/'))return env.ASSETS.fetch(req);
  try{return await route(req,env,url);}catch{return fail(503,'Chroma database or runtime unavailable');}
