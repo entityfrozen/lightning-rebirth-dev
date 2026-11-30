@@ -1,0 +1,32 @@
+-- Chroma staging schema. Safe to apply repeatedly; does not delete records.
+CREATE TABLE IF NOT EXISTS accounts (
+ id TEXT PRIMARY KEY,
+ username TEXT NOT NULL COLLATE NOCASE UNIQUE,
+ record TEXT NOT NULL CHECK(json_valid(record)),
+ revision INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS sessions (
+ hash TEXT PRIMARY KEY,
+ user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+ expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires);
+CREATE TABLE IF NOT EXISTS artwork (
+ id TEXT PRIMARY KEY,
+ name TEXT NOT NULL,
+ data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS privacy_selection (
+ singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+ image_id TEXT REFERENCES artwork(id) ON DELETE SET NULL
+);
+INSERT OR IGNORE INTO privacy_selection(singleton,image_id) VALUES(1,NULL);
+CREATE TRIGGER IF NOT EXISTS artwork_limit BEFORE INSERT ON artwork
+ WHEN (SELECT COUNT(*) FROM artwork)>=6
+ BEGIN SELECT RAISE(ABORT,'Maximum six images'); END;
+CREATE TABLE IF NOT EXISTS rate_limits (
+ key TEXT PRIMARY KEY,
+ bucket INTEGER NOT NULL,
+ count INTEGER NOT NULL
+);
