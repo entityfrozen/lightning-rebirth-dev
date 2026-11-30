@@ -1,10 +1,12 @@
+import {accountDefaults,normalizeAccountPreferences,normalizeWorkspace,normalizeDrafts} from './account-state.js';
+import {createAccountSync} from './account-sync.js';
 import {mountSettings} from './settings.js';
-import {defaults,readPreferences,savePreferences,applyPreferences} from './preferences.js';
+import {readPreferences,applyPreferences} from './preferences.js';
 import {mountAdmin} from './admin.js';
 import {mountRoblox} from './roblox.js';
-import {mountBrowser,parseAddress,pushAddress,stepAddress,browserEngine,setBrowserEngine} from './browser.js';
+import {mountBrowser,parseAddress,pushAddress,stepAddress,browserEngine} from './browser.js';
 import {mountAI,mountChat} from './social.js';
-import {createPrivacyCover,readPrivacy,savePrivacy} from './privacy.js';
+import {createPrivacyCover,readPrivacy} from './privacy.js';
 const socialStyle=document.createElement('link');socialStyle.rel='stylesheet';socialStyle.href='/assets/social.css';document.head.append(socialStyle);
 const $=(selector,root=document)=>root.querySelector(selector);
 const $$=(selector,root=document)=>[...root.querySelectorAll(selector)];
@@ -23,16 +25,23 @@ function browserButtons(){const b=current.scene==='browser';$('#nav-back-btn').d
 function setBrowserAddress(){address.hidden=current.scene!=='browser';if(!address.hidden&&document.activeElement!==addressInput)addressInput.value=current.url;browserButtons();}
 function browserLabel(tab){try{tab.label=new URL(tab.url).hostname.replace(/^www\\./,'');}catch{tab.label='Browser';}}
 function openAddress(value){if(!user)return;const url=parseAddress(value,preferences.search);if(!url)return;let tab=current;if(tab.id==='home'||!['home','browser'].includes(tab.scene)){tab={id:crypto.randomUUID(),scene:'home',label:'New tab'};tabs.push(tab);}if(tab.scene!=='browser'){tab.scene='browser';tab.entries=[];tab.index=-1;}pushAddress(tab,url);browserLabel(tab);disposeBrowser(tab);navigate(tab);addressInput.value=tab.url;homeSearch.reset();}
-function showBrowser(tab){stage.hidden=true;browserLayer.hidden=false;for(const view of browserViews.values())view.node.hidden=true;let view=browserViews.get(tab.id);if(!view){const node=make('div',null,'browser-surface');browserLayer.append(node);const dispose=mountBrowser(node,tab,{api,account:user.id,onNavigate:url=>{pushAddress(tab,url);browserLabel(tab);paintTabs();if(current===tab)setBrowserAddress();}});view={node,dispose};browserViews.set(tab.id,view);}view.node.hidden=false;}
-function browserStep(delta){if(stepAddress(current,delta)){browserLabel(current);disposeBrowser(current);paintTabs();render();}}
+function showBrowser(tab){stage.hidden=true;browserLayer.hidden=false;for(const view of browserViews.values())view.node.hidden=true;let view=browserViews.get(tab.id);if(!view){const node=make('div',null,'browser-surface');browserLayer.append(node);const dispose=mountBrowser(node,tab,{api,account:user.id,engine:preferences.engine,onNavigate:url=>{pushAddress(tab,url);browserLabel(tab);paintTabs();saveWorkspace();if(current===tab)setBrowserAddress();}});view={node,dispose};browserViews.set(tab.id,view);}view.node.hidden=false;}
+function browserStep(delta){if(stepAddress(current,delta)){browserLabel(current);disposeBrowser(current);paintTabs();render();saveWorkspace();}}
 homeSearch.onsubmit=e=>{e.preventDefault();openAddress($('input',homeSearch).value);};address.onsubmit=e=>{e.preventDefault();openAddress(addressInput.value);addressInput.blur();};
 const privacyCover=createPrivacyCover($('#root'));
-let privacyEnabled=false,preferences={...defaults};
+let privacyEnabled=false,preferences={...accountDefaults},accountDrafts={},sync=null,ready=false;
+const syncNotice=make('div',null,'account-sync-notice');syncNotice.hidden=true;syncNotice.setAttribute('role','status');document.body.append(syncNotice);
+function syncStatus(state,error){syncNotice.hidden=state!=='error';if(state==='error'){syncNotice.replaceChildren(make('span','Account sync failed: '+error.message));const retry=make('button','Retry','chroma-action secondary');retry.onclick=()=>sync?.flush().catch(()=>{});syncNotice.append(retry);}}
+function saveWorkspace(){if(ready)sync.enqueue('workspace',normalizeWorkspace({tabs,active:current.id}));}
+function saveDraft(name,value){accountDrafts[name]=value;if(ready)sync.enqueue('drafts',{[name]:value});}
+function applyAccount(next){preferences=normalizeAccountPreferences(next);applyPreferences(preferences);privacyEnabled=preferences.privacy;privacyCover.setEnabled(privacyEnabled);updateMotion();}
+
 function applyGallery(gallery){privacyCover.setImage(gallery.images.find(x=>x.id===gallery.selected)?.url||null);}
 async function refreshGallery(){try{applyGallery(await api('/api/privacy/gallery'));}catch{privacyCover.setImage(null);}}
-const scenes={roblox:'Roblox',ai:'AI',chat:'Chat',settings:'Settings',account:'Account',admin:'Admin'};
-function updatePreferences(next){preferences=applyPreferences(next);updateMotion();return savePreferences(localStorage,user.id,preferences);}
-function updatePrivacy(enabled){privacyEnabled=enabled;privacyCover.setEnabled(enabled);return savePrivacy(localStorage,user.id,enabled);}
+const scenes={roblox:'Roblox',ai:'Prism',chat:'Chat',settings:'Settings',account:'Account',admin:'Admin'};
+async function updatePreferences(next){const patch={};for(const [key,value] of Object.entries(next))if(value!==preferences[key])patch[key]=value;applyAccount({...preferences,...patch});if(!Object.keys(patch).length)return true;try{return await sync.enqueue('preferences',patch,true);}catch{return false;}}
+function updatePrivacy(enabled){return updatePreferences({privacy:enabled});}
+function updateEngine(value){for(const tab of tabs)disposeBrowser(tab);return updatePreferences({engine:value});}
 async function api(path,data){const response=await fetch(path,{credentials:'same-origin',...(data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})});const result=await response.json();if(!response.ok)throw Error(result.error||'Request failed');return result;}
 function status(element,text,error=false){element.textContent=text;element.classList.toggle('error',error);}
 function link(url,label){const a=make('a',label,'chroma-link');a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;}
@@ -42,20 +51,20 @@ function paintTabs(){
  for(const tab of tabs){const button=make('button',null,'sidebar-tab'+(tab===current?' active':''));button.type='button';button.dataset.tabId=tab.id;button.title=tab.label;const icon=(tab.scene==='home'?homeIcon:iconMap.get(tab.scene)||homeIcon).cloneNode(true);icon.classList.add('tab-icon');button.append(icon,make('span',tab.label,'sidebar-tab-label'));if(tab.id!=='home'){const close=make('span','×','sidebar-tab-close');close.setAttribute('role','button');close.setAttribute('aria-label','Close '+tab.label);button.append(close);}actions.append(button);}
  const active=$('.sidebar-tab.active',actions);if(active){indicator.style.transform=`translateY(${active.offsetTop}px)`;indicator.style.height=active.offsetHeight+'px';}
 }
-function navigate(tab,record=true){closeDrawer();current=tab;if(record){history.splice(historyIndex+1);if(history.at(-1)!==tab.id)history.push(tab.id);historyIndex=history.length-1;}paintTabs();render();}
+function navigate(tab,record=true){closeDrawer();current=tab;if(record){history.splice(historyIndex+1);if(history.at(-1)!==tab.id)history.push(tab.id);historyIndex=history.length-1;}paintTabs();render();saveWorkspace();}
 function openScene(scene){if(scene==='admin'&&!['admin','moderator','community_manager','account_manager'].includes(user?.role))return;const found=tabs.find(t=>t.scene===scene);if(found)return navigate(found);const tab={id:crypto.randomUUID(),scene,label:scenes[scene]||'New tab'};tabs.push(tab);navigate(tab);}
 function newTab(){const tab={id:crypto.randomUUID(),scene:'home',label:'New tab'};tabs.push(tab);navigate(tab);}
-function closeTab(tab){if(tab.id==='home')return;const index=tabs.indexOf(tab);disposeBrowser(tab);tabs.splice(index,1);history=history.filter(id=>id!==tab.id);historyIndex=Math.max(0,history.length-1);if(current===tab)navigate(tabs[Math.max(0,index-1)]);else paintTabs();}
+function closeTab(tab){if(tab.id==='home')return;const index=tabs.indexOf(tab);disposeBrowser(tab);tabs.splice(index,1);history=history.filter(id=>id!==tab.id);historyIndex=Math.max(0,history.length-1);if(current===tab)navigate(tabs[Math.max(0,index-1)]);else {paintTabs();saveWorkspace();}}
 function empty(title,description){const box=make('section',null,'empty-scene');box.append(make('h1',title),make('p',description));stage.append(box);return box;}
 function render(){const home=current.scene==='home';center.classList.toggle('hidden',!home);overlay.classList.toggle('open',!home);stage.replaceChildren();stage.hidden=false;browserLayer.hidden=true;setBrowserAddress();
  if(current.scene==='browser')return showBrowser(current);
  if(home)return;
- if(current.scene==='settings')return mountSettings(stage,{user,api,getPreferences:()=>preferences,updatePreferences,getPrivacy:()=>privacyEnabled,updatePrivacy,getEngine:()=>browserEngine(user.id),updateEngine:value=>{setBrowserEngine(user.id,value);for(const tab of tabs)disposeBrowser(tab);return browserEngine(user.id)===value;},openScene});
+ if(current.scene==='settings')return mountSettings(stage,{user,api,getPreferences:()=>preferences,updatePreferences,getPrivacy:()=>privacyEnabled,updatePrivacy,getEngine:()=>preferences.engine,updateEngine,openScene});
  if(current.scene==='admin')return mountAdmin(stage,api,user,mountGallery);
  if(current.scene==='roblox')return mountRoblox(stage);
  if(current.scene==='account')return renderAccount();
- if(current.scene==='ai')return mountAI(stage,api,user,preferences);
- if(current.scene==='chat')return mountChat(stage,api,user,preferences);
+ if(current.scene==='ai')return mountAI(stage,api,user,preferences,{drafts:accountDrafts,saveDraft,updatePreferences});
+ if(current.scene==='chat')return mountChat(stage,api,user,preferences,{drafts:accountDrafts,saveDraft});
  empty(current.label,`${current.label} is ready for its new implementation. No legacy app code is loaded.`);
 }
 function mountGallery(content){
@@ -92,7 +101,7 @@ function mountGallery(content){
 }
 function renderAccount(){
  const box=empty(user.username,'Account · '+user.role.replaceAll('_',' '));
- const logout=make('button','Sign out','chroma-action');logout.onclick=async()=>{logout.disabled=true;try{await api('/api/logout',{});location.reload();}catch(e){logout.disabled=false;box.append(make('p',e.message));}};box.append(logout);
+ const logout=make('button','Sign out','chroma-action');logout.onclick=async()=>{logout.disabled=true;try{await sync?.flush();await api('/api/logout',{});location.reload();}catch(e){logout.disabled=false;box.append(make('p',e.message));}};box.append(logout);
  if(['admin','moderator','community_manager','account_manager'].includes(user.role)){const manage=make('button','Open admin panel','chroma-action secondary');manage.onclick=()=>openScene('admin');box.append(manage);}
 }
 function updateMotion(){const video=$('#bg-video');if(!preferences.motion||preferences.reducedMotion||matchMedia('(prefers-reduced-motion: reduce)').matches||document.hidden)video.pause();else video.play().catch(()=>{});}
@@ -147,7 +156,7 @@ function authScreen(){
    pass.value='';
    if(request){
     setMode(false);feedback('Request sent. Pending approval.');
-   }else if(data.user){cover.remove();start(data.user);}
+   }else if(data.user){cover.remove();await start(data.user);}
    else feedback('Unable to sign in.',true);
   }catch(error){feedback(error.message,true);}
   finally{
@@ -159,7 +168,28 @@ function authScreen(){
  card.append(mark,title,form,footer);cover.append(card);document.body.append(cover);
  $('#root').inert=true;
 }
-function start(account){user=account;$('#admin-nav').hidden=!['admin','moderator','community_manager','account_manager'].includes(user.role);$('#root').inert=false;privacyEnabled=readPrivacy(localStorage,user.id);privacyCover.setEnabled(privacyEnabled);refreshGallery();preferences=applyPreferences(readPreferences(localStorage,user.id));$('.cloud-sync-name').textContent=user.username;paintTabs();render();updateMotion();}
+async function start(account){
+ user=account;$('#root').inert=true;
+ try{
+  let saved=await api('/api/account/state');
+  if(saved.preferences===null){
+   const migrated={...readPreferences(localStorage,user.id),engine:browserEngine(user.id),privacy:readPrivacy(localStorage,user.id)};
+   const result=await api('/api/account/state',{slot:'preferences',value:migrated,initialize:true});
+   saved.preferences=result.value;
+  }
+  const workspace=normalizeWorkspace(saved.workspace);
+  tabs.splice(0,tabs.length,...workspace.tabs);for(const tab of tabs)if(tab.scene==='ai')tab.label='Prism';current=tabs.find(t=>t.id===workspace.active)||tabs[0];history=[current.id];historyIndex=0;
+  accountDrafts=normalizeDrafts(saved.drafts);sync=createAccountSync(api,syncStatus);
+  $('#admin-nav').hidden=!['admin','moderator','community_manager','account_manager'].includes(user.role);
+  $('#root').inert=false;applyAccount(saved.preferences);refreshGallery();$('.cloud-sync-name').textContent=user.username;ready=true;paintTabs();render();
+ }catch(error){
+  ready=false;$('#root').inert=true;syncNotice.hidden=false;syncNotice.replaceChildren(make('span','Could not load account settings: '+error.message));
+  const retry=make('button','Retry','chroma-action secondary');retry.onclick=()=>{syncNotice.hidden=true;start(account);};syncNotice.append(retry);
+ }
+}
+window.addEventListener('online',()=>sync?.flush().catch(()=>{}));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)sync?.flush().catch(()=>{});});
+
 actions.addEventListener('click',e=>{const b=e.target.closest('[data-tab-id]');if(!b)return;const tab=tabs.find(t=>t.id===b.dataset.tabId);if(!tab)return;if(e.target.closest('.sidebar-tab-close'))closeTab(tab);else navigate(tab);});
 for(const b of $$('[data-scene]'))b.onclick=()=>openScene(b.dataset.scene);
 $('#new-tab-btn').onclick=newTab;$('#cloud-sync-btn').onclick=()=>openScene('account');

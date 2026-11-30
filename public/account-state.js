@@ -1,0 +1,33 @@
+import {defaults,normalizePreferences} from './preferences.js';
+export const accountDefaults=Object.freeze({...defaults,engine:'scramjet2',privacy:false});
+export function normalizeAccountPreferences(raw){
+ return {...normalizePreferences(raw),engine:['scramjet2','scramjet','ultraviolet'].includes(raw?.engine)?raw.engine:'scramjet2',privacy:raw?.privacy===true};
+}
+export const channels=['general','announcements','help','off-topic','ai'];
+export const initialWorkspace=()=>({tabs:[{id:'home',scene:'home',label:'Home'}],active:'home'});
+const scenes=new Set(['home','browser','roblox','ai','chat','settings','account','admin']);
+function safeURL(value){
+ if(typeof value!=='string'||value.length>4000)return null;
+ try{const url=new URL(value);return ['https:','http:'].includes(url.protocol)&&!url.username&&!url.password&&!url.port?url.href:null;}catch{return null;}
+}
+export function normalizeWorkspace(raw){
+ const result=initialWorkspace(),seen=new Set(['home']);
+ for(const item of (Array.isArray(raw?.tabs)?raw.tabs:[]).slice(0,20)){
+  if(!item||typeof item.id!=='string'||!/^[a-zA-Z0-9-]{1,64}$/.test(item.id)||seen.has(item.id)||!scenes.has(item.scene))continue;
+  // Privileged views are reopened explicitly, not restored on login.
+  if(item.scene==='admin'||item.scene==='account')continue;
+  const tab={id:item.id,scene:item.scene,label:typeof item.label==='string'?item.label.slice(0,100):'New tab'};
+  if(item.scene==='browser'){
+   const entries=Array.isArray(item.entries)?item.entries.slice(-30).map(safeURL).filter(Boolean):[];
+   const url=safeURL(item.url);if(!url)continue;
+   let index=entries.lastIndexOf(url);if(index<0){entries.push(url);index=entries.length-1;}
+   tab.entries=entries;tab.index=index;tab.url=url;
+  }
+  if(JSON.stringify([...result.tabs,tab]).length>80000)break;
+  result.tabs.push(tab);seen.add(tab.id);
+ }
+ result.active=seen.has(raw?.active)?raw.active:'home';return result;
+}
+export function normalizeDrafts(raw){
+ const out={};for(const name of channels)if(typeof raw?.[name]==='string')out[name]=raw[name].slice(0,name==='ai'?4000:2000);return out;
+}

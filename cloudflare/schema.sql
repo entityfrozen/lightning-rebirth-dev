@@ -44,3 +44,5 @@ CREATE TABLE IF NOT EXISTS browser_tickets (hash TEXT PRIMARY KEY, session_hash 
 
 CREATE TABLE IF NOT EXISTS chroma_provider_keys (provider TEXT PRIMARY KEY,sealed TEXT NOT NULL,updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS chroma_admin_audit (id INTEGER PRIMARY KEY AUTOINCREMENT,actor TEXT NOT NULL,action TEXT NOT NULL,target TEXT NOT NULL,created_at TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS chroma_account_state (user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,slot TEXT NOT NULL,value TEXT NOT NULL CHECK(json_valid(value)),revision INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,slot));

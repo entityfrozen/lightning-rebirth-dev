@@ -1,0 +1,58 @@
+import {normalizeAccountPreferences,normalizeWorkspace,normalizeDrafts,initialWorkspace} from '../public/account-state.js';
+const table="CREATE TABLE IF NOT EXISTS chroma_account_state (user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,slot TEXT NOT NULL,value TEXT NOT NULL CHECK(json_valid(value)),revision INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,slot))";
+export async function ensureState(db){await db.prepare(table).run();}
+export async function readSlot(db,userId,slot,fallback){
+ const row=await db.prepare('SELECT value,revision FROM chroma_account_state WHERE user_id=? AND slot=?').bind(userId,slot).first();
+ return row?{value:JSON.parse(row.value),revision:row.revision}:{value:fallback,revision:null};
+}
+export async function writeSlot(db,userId,slot,value,revision){
+ const json=JSON.stringify(value);
+ if(revision===null)return (await db.prepare('INSERT OR IGNORE INTO chroma_account_state(user_id,slot,value) VALUES(?,?,?)').bind(userId,slot,json).run()).meta.changes===1;
+ return (await db.prepare('UPDATE chroma_account_state SET value=?,revision=revision+1 WHERE user_id=? AND slot=? AND revision=?').bind(json,userId,slot,revision).run()).meta.changes===1;
+}
+async function mergeSlot(db,userId,slot,patch,normalize){
+ // Retry only compare-and-swap conflicts, preserving changes from another device.
+ for(let i=0;i<5;i++){
+  const old=await readSlot(db,userId,slot,{});
+  const next=normalize({...old.value,...patch});
+  if(await writeSlot(db,userId,slot,next,old.revision))return next;
+ }
+ return null;
+}
+export async function accountStateRoute(req,env,url,user,{reply,fail,body,limited}){
+ const path=url.pathname;
+ if(path!=='/api/account/state'&&path!=='/api/account/ai')return null;
+ if(!user)return fail(401,'Sign in required');
+ const db=env.DB;
+ if(req.method==='POST'&&req.headers.get('origin')!==url.origin)return fail(403,'Invalid origin');
+ await ensureState(db);
+ if(path==='/api/account/ai'){
+  if(req.method==='GET'){const thread=await readSlot(db,user.id,'ai',[]);return reply(200,{messages:thread.value,revision:thread.revision});}
+  if(req.method!=='POST')return fail(405,'Method not allowed');
+  let input;try{input=await body(req,1024);}catch(e){return fail(400,e.message);}
+  if(input.action!=='reset'||!(input.revision===null||Number.isSafeInteger(input.revision)))return fail(400,'Invalid conversation action');
+  if(!await writeSlot(db,user.id,'ai',[],input.revision))return fail(409,'Conversation changed on another device. Reopen Prism and try again.');
+  return reply(200,{messages:[],revision:input.revision===null?0:input.revision+1});
+ }
+ if(req.method==='GET'){
+  const [prefs,workspace,drafts]=await Promise.all([readSlot(db,user.id,'preferences',null),readSlot(db,user.id,'workspace',initialWorkspace()),readSlot(db,user.id,'drafts',{})]);
+  return reply(200,{preferences:prefs.value===null?null:normalizeAccountPreferences(prefs.value),workspace:normalizeWorkspace(workspace.value),drafts:normalizeDrafts(drafts.value)});
+ }
+ if(req.method!=='POST')return fail(405,'Method not allowed');
+ let input;try{input=await body(req,400000);}catch(e){return fail(400,e.message);}
+ if(await limited(db,req,'account-state:'+user.id,600))return fail(429,'Too many sync requests');
+ const {slot,value}=input;
+ if(!value||typeof value!=='object'||Array.isArray(value))return fail(400,'Invalid account data');
+ if(slot==='preferences'){
+  if(input.initialize===true){const old=await readSlot(db,user.id,slot,null);if(old.revision===null)await writeSlot(db,user.id,slot,normalizeAccountPreferences(value),null);const saved=await readSlot(db,user.id,slot,{});return reply(200,{value:normalizeAccountPreferences(saved.value)});}
+  const next=await mergeSlot(db,user.id,slot,value,normalizeAccountPreferences);
+  return next?reply(200,{value:next}):fail(409,'Settings changed; try again');
+ }
+ if(slot==='drafts'){const next=await mergeSlot(db,user.id,slot,normalizeDrafts(value),normalizeDrafts);return next?reply(200,{value:next}):fail(409,'Draft changed; try again');}
+ if(slot==='workspace'){
+  const next=normalizeWorkspace(value);
+  await db.prepare('INSERT INTO chroma_account_state(user_id,slot,value) VALUES(?,?,?) ON CONFLICT(user_id,slot) DO UPDATE SET value=excluded.value,revision=revision+1').bind(user.id,slot,JSON.stringify(next)).run();
+  return reply(200,{value:next});
+ }
+ return fail(400,'Unknown account data');
+}

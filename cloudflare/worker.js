@@ -1,3 +1,4 @@
+import {accountStateRoute} from './account-state.js';
 import {adminRoute,audit} from './admin.js';
 import {browserRuntime,browserSchema,browserTicketHash} from './browser-runtime.js';
 import {APP_ORIGIN,isBrowserOrigin,versionOrigin} from '../public/browser-policy.js';
@@ -55,6 +56,7 @@ async function route(req,env,url){
  // Keep public authentication disabled until a disposable account passes runtime tests.
  if(env.AUTH_ENABLED!=='true')return fail(503,'Chroma Cloudflare staging: accounts are not enabled yet.');
  const u=await current(db,req),admin=u?.role==='admin';
+ const accountState=await accountStateRoute(req,env,url,u,{reply,fail,body,limited});if(accountState)return accountState;
  const management=await adminRoute(req,env,url,u,{reply,fail,body,limited,id});if(management)return management;
  const social=await socialRoute(req,env,url,u,{reply,fail,body,limited,id});if(social)return social;
  if(m==='GET'){
