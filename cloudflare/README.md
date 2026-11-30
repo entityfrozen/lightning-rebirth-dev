@@ -1,10 +1,16 @@
-# Cloudflare migration — staging only
+# Chroma Cloudflare staging
 
-This branch contains a native Worker account API and D1 schema. Existing production is untouched. It is deliberately not a production deployment: auth is disabled unless AUTH_ENABLED=true. The previous Node.js frontend is retained. No Railway or arbitrary browser forwarding is available.
+Use the existing chroma-staging Worker and chroma-db D1 database. No account data is copied from Alwaysdata.
 
-1. In the chroma-db D1 console, apply cloudflare/schema.sql. It creates tables without deleting records.
-2. Configure a staging Worker with cloudflare/worker.js as the module entrypoint, nodejs_compat, and D1 binding DB pointing to chroma-db. The Worker imports ../privacy-gallery.js; bundle these modules together. Test /api/health first.
-3. Before enabling auth on a public Worker, use an isolated test database and verify registration, login with legacy hashes, approval, role restrictions, logout, and gallery operations. Cloudflare Free CPU time is 10 ms per request; existing scrypt parameters are unchanged and may exceed that. Do not reduce hashing security just to fit free hosting.
-4. Production static assets deployment and private account import are pending. Do not import passwords or account records through GitHub, chat, or public files. Keep Alwaysdata running. Expired session/rate-limit cleanup and concurrency/security validation are required before production.
+## Workers Builds
+Connect the existing Worker under Settings > Builds to entityfrozen/lightning-rebirth-dev.
+Production branch: chroma-cloudflare. Root directory: repository root.
+Build command: npm run build:cloudflare
+Deploy command: npm run deploy:cloudflare
+Disable preview builds. Set NODE_VERSION=24 and CHROMA_D1_ID to the UUID shown in the existing D1 database overview, not its name. CHROMA_STAGING_AUTH defaults to false. Set it to true only for disposable staging account testing. Build settings require a Cloudflare token with Workers and D1 permissions; use the dashboard's own authorization flow, not a committed token.
 
-No existing database credentials or account records are included.
+The original public assets are copied by Vite. The build reconstructs and verifies both videos. The Worker routes API requests to D1 and serves only the application assets. The browser backend remains direct viewing only. The deployment command fails rather than provisioning a replacement database.
+
+Test /api/health, the sign-in screen, disposable account login, non-admin permissions, admin settings, logout and privacy artwork. Do not transfer real accounts until all tests pass. Keep Alwaysdata running. This release is a staging build; cleanup and security/concurrency tests are still required.
+
+If the build fails, inspect its log before changing deployment settings. This project uses the Cloudflare cf CLI and Cloudflare Vite plugin release candidate; the cloud build has not yet been run.

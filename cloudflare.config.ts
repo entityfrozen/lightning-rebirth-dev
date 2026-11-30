@@ -1,0 +1,21 @@
+import { bindings, defineConfig } from 'cf/config';
+
+const databaseId = process.env.CHROMA_D1_ID;
+if (!databaseId || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(databaseId)) {
+  throw new Error('Set CHROMA_D1_ID to the UUID of the existing chroma-db database.');
+}
+
+export default defineConfig({
+  worker: {
+    name: 'chroma-staging',
+    entrypoint: './cloudflare/worker.js',
+    compatibilityDate: '2026-11-29',
+    compatibilityFlags: ['nodejs_compat'],
+    assets: { runWorkerFirst: ['/api/*', '/login'], notFoundHandling: 'none' },
+    env: {
+      DB: bindings.d1({ id: databaseId, name: 'chroma-db' }),
+      ASSETS: bindings.assets(),
+      AUTH_ENABLED: bindings.text(process.env.CHROMA_STAGING_AUTH === 'true' ? 'true' : 'false')
+    }
+  }
+});

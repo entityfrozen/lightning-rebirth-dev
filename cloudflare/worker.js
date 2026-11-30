@@ -144,6 +144,7 @@ async function route(req,env,url){
 }
 export default {async fetch(req,env){
  const url=new URL(req.url);
- if(!url.pathname.startsWith('/api/'))return new Response('Chroma staging API',{status:404});
+ if(url.pathname==='/login')return Response.redirect(new URL('/',url),302);
+ if(!url.pathname.startsWith('/api/'))return env.ASSETS.fetch(req);
  try{return await route(req,env,url);}catch{return fail(503,'Chroma database or runtime unavailable');}
 }};

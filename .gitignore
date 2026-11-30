@@ -3,3 +3,7 @@ node_modules/
 .env
 *.tmp
 public/assets/default.mp4
+.cloudflare/
+.dev.vars*
+.env*
+dist/
