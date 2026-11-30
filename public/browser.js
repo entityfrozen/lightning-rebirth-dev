@@ -21,6 +21,6 @@ export function mountBrowser(stage,tab,{api,account,onNavigate}){
   if(d?.type==='chroma-browser-url'&&allowedAddress(d.url)){external.href=d.url;onNavigate(d.url);}
  }
  window.addEventListener('message',onMessage);
- getSession(api).then(s=>{if(disposed)return;if(!isBrowserOrigin(s.origin))throw Error('Invalid browser runtime');origin=s.origin;iframe.src=origin+'/browser-runtime/index.html';timer=setTimeout(()=>{status.textContent='Browser startup timed out. Refresh to retry.';},30000);}).catch(e=>{if(!disposed)status.textContent=e.message;});
+ getSession(api).then(s=>{if(disposed)return;if(!isBrowserOrigin(s.origin))throw Error('Invalid browser runtime');origin=s.origin;iframe.src=origin+'/browser-runtime/';timer=setTimeout(()=>{status.textContent='Browser startup timed out. Refresh to retry.';},30000);}).catch(e=>{if(!disposed)status.textContent=e.message;});
  return ()=>{disposed=true;clearTimeout(timer);window.removeEventListener('message',onMessage);iframe.remove();};
 }
