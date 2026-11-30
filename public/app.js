@@ -42,7 +42,7 @@ const scenes={roblox:'Roblox',ai:'Prism',chat:'Chat',settings:'Settings',account
 async function updatePreferences(next){const patch={};for(const [key,value] of Object.entries(next))if(value!==preferences[key])patch[key]=value;applyAccount({...preferences,...patch});if(!Object.keys(patch).length)return true;try{return await sync.enqueue('preferences',patch,true);}catch{return false;}}
 function updatePrivacy(enabled){return updatePreferences({privacy:enabled});}
 function updateEngine(value){for(const tab of tabs)disposeBrowser(tab);return updatePreferences({engine:value});}
-async function api(path,data){const response=await fetch(path,{credentials:'same-origin',...(data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})});const result=await response.json();if(!response.ok)throw Error(result.error||'Request failed');return result;}
+async function api(path,data){const payload=data===undefined?undefined:JSON.stringify(data);const response=await fetch(path,{credentials:'same-origin',...(payload===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:payload,keepalive:path==='/api/account/state'&&new TextEncoder().encode(payload).byteLength<60000})});const result=await response.json();if(!response.ok)throw Error(result.error||'Request failed');return result;}
 function status(element,text,error=false){element.textContent=text;element.classList.toggle('error',error);}
 function link(url,label){const a=make('a',label,'chroma-link');a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;}
 
@@ -209,5 +209,5 @@ mobile.addEventListener('change',()=>{if(mobile.matches){document.body.style.rem
 setDrawer(false);
 $('#sidebar-nav-collapse-btn').onclick=()=>{const collapsed=$('#sidebar-nav-section').classList.toggle('collapsed');$('#sidebar-nav-collapse-label').textContent=collapsed?'Expand':'Collapse';$('#sidebar-nav-collapse-btn').setAttribute('aria-expanded',String(!collapsed));};
 $('#focus-btn').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{}};
-document.addEventListener('keydown',e=>{if(!user)return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='t'){e.preventDefault();newTab();}});document.addEventListener('visibilitychange',updateMotion);matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',updateMotion);
+document.addEventListener('keydown',e=>{if(!user||!ready)return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='t'){e.preventDefault();newTab();}});document.addEventListener('visibilitychange',updateMotion);matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',updateMotion);
 $('#root').inert=true;applyPreferences(preferences);updateMotion();api('/api/me').then(data=>data.user?start(data.user):authScreen()).catch(()=>authScreen());

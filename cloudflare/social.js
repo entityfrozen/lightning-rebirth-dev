@@ -101,6 +101,7 @@ export async function socialRoute(req,env,url,u,{reply,fail,body,limited,id}){
    if(typeof answer!=='string'||!answer.trim())return fail(502,'No final answer was returned. Try a lower reasoning mode or a shorter request.');
    const refs=sources.map(({title,url})=>({title,url}));
    const saved=[...thread.value,{role:'user',content},{role:'assistant',content:answer.slice(0,30000),mode,sources:refs}].slice(-50);
+   while(saved.length>2&&new TextEncoder().encode(JSON.stringify(saved)).byteLength>900000)saved.splice(0,2);
    if(!await writeSlot(db,u.id,'ai',saved,thread.revision))return fail(409,'Conversation changed on another device. Reopen Prism and try again.');
    return reply(200,{answer:saved.at(-1).content,mode,model:AI_MODEL,truncated:d.choices?.[0]?.finish_reason==='length'||answer.length>30000,sources:refs,messages:saved,revision:thread.revision===null?0:thread.revision+1});
   }catch(e){return fail(503,e.message==='Web search is not configured.'?e.message:'The request could not be completed.');}

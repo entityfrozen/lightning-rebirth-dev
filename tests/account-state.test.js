@@ -16,3 +16,30 @@ test('account state endpoints require authentication and same origin for writes'
  const req=new Request(url,{method:'POST',headers:{origin:'https://other.test'}});
  assert.equal((await accountStateRoute(req,{},url,{id:'one'},{fail})).status,403);
 });
+
+import {DatabaseSync} from 'node:sqlite';
+import {ensureState,readSlot,writeSlot} from '../cloudflare/account-state.js';
+import {createAccountSync} from '../public/account-sync.js';
+test('D1 account data survives independent sessions and prevents cross-account reads',async()=>{
+ const sqlite=new DatabaseSync(':memory:');
+ sqlite.exec("PRAGMA foreign_keys=ON;CREATE TABLE accounts(id TEXT PRIMARY KEY);INSERT INTO accounts VALUES('a'),('b');");
+ const db={prepare(sql){const q=sqlite.prepare(sql);const make=(args=[])=>({bind:(...next)=>make(next),run:async()=>({meta:{changes:Number(q.run(...args).changes)}}),first:async()=>q.get(...args)||null});return make();}};
+ await ensureState(db);
+ const args={reply:(status,value)=>Response.json(value,{status}),fail:(status,error)=>Response.json({error},{status}),body:req=>req.json(),limited:async()=>false};
+ const url=new URL('https://chroma.test/api/account/state');
+ async function save(user,value){return accountStateRoute(new Request(url,{method:'POST',headers:{origin:url.origin},body:JSON.stringify({slot:'preferences',value})}),{DB:db},url,{id:user},args);}
+ async function get(user){return (await accountStateRoute(new Request(url),{DB:db},url,{id:user},args)).json();}
+ assert.equal((await save('a',{accent:'mint'})).status,200);assert.equal((await save('a',{privacy:true})).status,200);
+ assert.equal((await get('a')).preferences.accent,'mint');assert.equal((await get('a')).preferences.privacy,true);assert.equal((await get('b')).preferences,null);
+ assert.equal(await writeSlot(db,'a','ai',[{role:'user',content:'hello'}],null),true);
+ assert.equal(await writeSlot(db,'a','ai',[],null),false);
+ assert.equal((await readSlot(db,'a','ai',[])).value[0].content,'hello');
+ assert.deepEqual((await readSlot(db,'b','ai',[])).value,[]);
+ sqlite.exec("DELETE FROM accounts WHERE id='a'");assert.equal((await readSlot(db,'a','ai',[])).revision,null);sqlite.close();
+});
+test('sync keeps failed writes and retries without dropping newer changes',async()=>{
+ let failed=true;const sent=[];const sync=createAccountSync(async(_path,data)=>{if(failed){failed=false;throw Error('offline');}sent.push(data);});
+ await assert.rejects(sync.enqueue('preferences',{accent:'mint'},true),/offline/);
+ await sync.enqueue('preferences',{privacy:true},true);
+ assert.deepEqual(sent,[{slot:'preferences',value:{accent:'mint',privacy:true}}]);
+});

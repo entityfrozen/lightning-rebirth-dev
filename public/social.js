@@ -39,7 +39,7 @@ export function mountAI(stage,api,user,preferences={},account={}){
  form.onsubmit=async e=>{e.preventDefault();const content=input.value.trim();if(!content||busy||!available||!loaded)return;
   busy=true;controls();history.push({role:'user',content});input.value='';draw();const selectedMode=resolveMode(mode.value);notice.textContent=selectedMode==='instant'?'Responding…':selectedMode==='smart'?'Thinking…':'Reasoning deeply…';
   try{const result=await api('/api/ai',{content,revision,search:toggle.checked,mode:selectedMode});history=result.messages;revision=result.revision;if((account.drafts?.ai||'').trim()===content)account.saveDraft?.('ai','');notice.textContent=result.truncated?'Response reached its token limit. Ask Prism to continue.':'';}
-  catch(err){history.pop();if(!input.value)input.value=content;account.saveDraft?.('ai',input.value);notice.textContent=err.message;try{await load();}catch{}}
+  catch(err){history.pop();if(!input.value)input.value=content;if(section.isConnected||!(account.drafts?.ai||'').trim())account.saveDraft?.('ai',input.value);notice.textContent=err.message;try{await load();}catch{}}
   finally{busy=false;controls();if(section.isConnected){draw();input.focus();}}
  };
 }
@@ -67,7 +67,7 @@ export function mountChat(stage,api,user,preferences={},account={}){
  const drafts={get:name=>account.drafts?.[name],set:(name,value)=>account.saveDraft?.(name,value),delete:name=>account.saveDraft?.(name,'')};
  const setUnread=n=>{unread=n;badge.hidden=!n;badge.textContent=n>99?'99+':String(n);};
  function pick(name,messageId=null){
-  if(channel!=='inbox')drafts.set(key(),input.value);channel=name;generation++;signature='';focusMessage=messageId;memberRequest++;suggestions.hidden=true;
+  if(generation>0&&channel!=='inbox')drafts.set(key(),input.value);channel=name;generation++;signature='';focusMessage=messageId;memberRequest++;suggestions.hidden=true;
   for(const [id,b] of buttons)b.classList.toggle('active',id===name);
   roomTitle.textContent=name==='inbox'?'Inbox':(name==='announcements'?'Announcements':'# '+name);
   roomDescription.textContent=name==='inbox'?'Your mentions and community updates.':name==='announcements'?'Updates from the Chroma team.':name==='help'?'Ask a question or lend a hand.':name==='off-topic'?'Anything else goes here.':'The place to hang out.';

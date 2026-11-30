@@ -18,9 +18,11 @@ export function normalizeWorkspace(raw){
   if(item.scene==='admin'||item.scene==='account')continue;
   const tab={id:item.id,scene:item.scene,label:typeof item.label==='string'?item.label.slice(0,100):'New tab'};
   if(item.scene==='browser'){
-   const entries=Array.isArray(item.entries)?item.entries.slice(-30).map(safeURL).filter(Boolean):[];
    const url=safeURL(item.url);if(!url)continue;
-   let index=entries.lastIndexOf(url);if(index<0){entries.push(url);index=entries.length-1;}
+   const original=Array.isArray(item.entries)?item.entries:[],at=Number.isInteger(item.index)?Math.max(0,Math.min(original.length-1,item.index)):original.length-1;
+   const start=Math.max(0,Math.min(at-15,original.length-30)),entries=[];let index=-1;
+   for(let i=start;i<Math.min(original.length,start+30);i++){const entry=safeURL(original[i]);if(entry){if(i===at&&entry===url)index=entries.length;entries.push(entry);}}
+   if(index<0)index=entries.lastIndexOf(url);if(index<0){entries.push(url);index=entries.length-1;}
    tab.entries=entries;tab.index=index;tab.url=url;
   }
   if(JSON.stringify([...result.tabs,tab]).length>80000)break;
