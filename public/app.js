@@ -1,5 +1,4 @@
 import {createPrivacyCover,readPrivacy,savePrivacy} from './privacy.js';
-import {engines,readEngine,writeEngine,normalizeEngine} from './browser-engines.js';
 import {mountBrowser,newNavigation,moveNavigation,pushNavigation} from './browser.js';
 const $=(selector,root=document)=>root.querySelector(selector);
 const $$=(selector,root=document)=>[...root.querySelectorAll(selector)];
@@ -10,7 +9,7 @@ const homeIcon=$('svg',$('[data-tab-id="home"]')).cloneNode(true);
 const indicator=$('.sidebar-tab-indicator');
 const tabs=[{id:'home',scene:'home',label:'Home'}];
 let current=tabs[0],user=null,history=[current.id],historyIndex=0;
-let browserEngine='scramjet',lastWebTab=null;
+let lastWebTab=null;
 const privacyCover=createPrivacyCover($('#root'));
 let privacyEnabled=false;
 function applyGallery(gallery){privacyCover.setImage(gallery.images.find(x=>x.id===gallery.selected)?.url||null);}
@@ -30,7 +29,7 @@ function paintTabs(){
 function navigate(tab,record=true){current=tab;if(record){history.splice(historyIndex+1);if(history.at(-1)!==tab.id)history.push(tab.id);historyIndex=history.length-1;}paintTabs();render();}
 function openScene(scene){const found=tabs.find(t=>t.scene===scene);if(found)return navigate(found);const tab={id:crypto.randomUUID(),scene,label:scenes[scene]||'New tab'};tabs.push(tab);navigate(tab);}
 function newTab(){const tab={id:crypto.randomUUID(),scene:'home',label:'New tab'};tabs.push(tab);navigate(tab);address.focus();}
-function openAddress(value){const url=toURL(value);if(!url)return;if(current.scene==='web'){pushNavigation(current.navigation,url);current.url=url;current.label=new URL(url).hostname;paintTabs();render();return;}const tab={id:crypto.randomUUID(),scene:'web',label:new URL(url).hostname,url,navigation:newNavigation(url)};tabs.push(tab);navigate(tab);}
+function openAddress(value){const url=toURL(value);if(!url)return;if(current.scene==='web'){pushNavigation(current.navigation,url);current.url=url;current.label=new URL(url).hostname;paintTabs();render();return;}if(current.scene==='home'&&current.id!=='home'){Object.assign(current,{scene:'web',url,label:new URL(url).hostname,navigation:newNavigation(url)});paintTabs();render();return;}const tab={id:crypto.randomUUID(),scene:'web',label:new URL(url).hostname,url,navigation:newNavigation(url)};tabs.push(tab);navigate(tab);}
 function closeTab(tab){if(tab.id==='home')return;const index=tabs.indexOf(tab);tabs.splice(index,1);history=history.filter(id=>id!==tab.id);historyIndex=Math.max(0,history.length-1);if(current===tab)navigate(tabs[Math.max(0,index-1)]);else paintTabs();}
 function empty(title,description){const box=make('section',null,'empty-scene');box.append(make('h1',title),make('p',description));stage.append(box);return box;}
 function render(){const home=current.scene==='home';center.classList.toggle('hidden',!home);overlay.classList.toggle('open',!home);stage.replaceChildren();address.value=home?'':current.url||`chroma://${current.scene}`;$('#nav-back-btn').disabled=historyIndex<=0;$('#nav-forward-btn').disabled=historyIndex>=history.length-1;
@@ -40,24 +39,18 @@ function render(){const home=current.scene==='home';center.classList.toggle('hid
  if(current.scene==='web'){
   const tab=current;tab.navigation??=newNavigation(tab.url);
   tab.openApproved=url=>{if(current===tab)openAddress(url);};
-  $('#nav-back-btn').disabled=tab.navigation.index===0&&historyIndex<=0;
-  $('#nav-forward-btn').disabled=tab.navigation.index===tab.navigation.entries.length-1&&historyIndex>=history.length-1;
-  lastWebTab=tab;mountBrowser(stage,tab,api,browserEngine);return;
+  $('#nav-back-btn').disabled=tab.navigation.index===0;
+  $('#nav-forward-btn').disabled=tab.navigation.index===tab.navigation.entries.length-1;
+  lastWebTab=tab;mountBrowser(stage,tab);return;
  }
  empty(current.label,`${current.label} is ready for its new implementation. No legacy app code is loaded.`);
 }
 function settingRow(title,description,control){const row=make('div',null,'settings-row');const copy=make('div',null,'settings-row-text');copy.append(make('div',title,'settings-row-title'),make('div',description,'settings-row-subtext'));const wrap=make('div',null,'settings-row-control');wrap.append(control);row.append(copy,wrap);return row;}
 function renderBrowserSettings(content){
  content.append(make('h2','Browser','settings-section-name'));
- const group=make('div',null,'settings-group'),select=make('select',null,'browser-engine-select');
- select.setAttribute('aria-label','Browser engine');
- for(const engine of engines){const option=make('option',engine.name+(engine.version?' '+engine.version:''));option.value=engine.id;select.append(option);}
- select.value=browserEngine;
- const detail=make('p',null,'browser-setting-detail'),message=make('p',null,'browser-setting-message');
- message.setAttribute('role','status');
- const update=()=>{const engine=engines.find(x=>x.id===browserEngine);detail.textContent=engine.status+' — '+engine.description;};
- select.onchange=()=>{browserEngine=normalizeEngine(select.value);const saved=writeEngine(localStorage,user.id,browserEngine);update();message.textContent=saved?'Preference saved on this device.':'Preference applies this session only.';};
- group.append(settingRow('Engine','Choose your preferred browser engine.',select),detail,message);content.append(group);update();
+ const group=make('div',null,'settings-group');
+ group.append(settingRow('Web engine','Direct HTTPS embedding and supported video embeds. Websites that do not allow embedding open in your normal browser.',make('span','Direct','browser-engine-label')));
+ content.append(group);
  const previous=lastWebTab&&tabs.includes(lastWebTab)?lastWebTab:null;
  if(previous){const resume=make('button','Return to browser','chroma-action secondary');resume.type='button';resume.onclick=()=>navigate(previous);content.append(resume);}
 }
@@ -108,7 +101,7 @@ async function renderAccount(){const box=empty(user.username,'Account · '+user.
 }
 function updateMotion(){const video=$('#bg-video');if(localStorage.getItem('chroma.motion')==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches||document.hidden)video.pause();else video.play().catch(()=>{});}
 function authScreen(){const cover=make('div',null,'auth-cover');const card=make('section',null,'modal-card');const title=make('h1','Sign in to Chroma');const desc=make('p','Use your existing account.');const form=make('form',null,'chroma-form');const name=make('input',null,'chroma-field');name.placeholder='Username';name.autocomplete='username';name.required=true;name.maxLength=32;name.setAttribute('aria-label','Username');const pass=make('input',null,'chroma-field');pass.type='password';pass.placeholder='Password';pass.autocomplete='current-password';pass.required=true;pass.maxLength=128;pass.setAttribute('aria-label','Password');const msg=make('div',null,'chroma-status');msg.setAttribute('role','status');const submit=make('button','Sign in','chroma-action');submit.type='submit';const toggle=make('button','Request an account','chroma-action secondary');toggle.type='button';let registering=false;toggle.onclick=()=>{registering=!registering;title.textContent=registering?'Request an account':'Sign in to Chroma';desc.textContent=registering?'An administrator must approve your account.':'Use your existing account.';submit.textContent=registering?'Request account':'Sign in';toggle.textContent=registering?'Back to sign in':'Request an account';pass.autocomplete=registering?'new-password':'current-password';status(msg,'');};form.onsubmit=async e=>{e.preventDefault();submit.disabled=toggle.disabled=true;try{const data=await api(registering?'/api/register':'/api/login',{username:name.value,password:pass.value});pass.value='';if(registering){toggle.disabled=false;toggle.click();status(msg,'Request received. Wait for an administrator to approve it.');}else if(data.user){cover.remove();start(data.user);}}catch(e){status(msg,e.message,true);}finally{submit.disabled=toggle.disabled=false;}};form.append(name,pass,msg,submit,toggle);card.append(title,desc,form);cover.append(card);document.body.append(cover);$('#root').inert=true;}
-function start(account){user=account;browserEngine=readEngine(localStorage,user.id);lastWebTab=null;$('#root').inert=false;privacyEnabled=readPrivacy(localStorage,user.id);privacyCover.setEnabled(privacyEnabled);refreshGallery();theme(localStorage.getItem(themeKey()));$('.cloud-sync-name').textContent=user.username;paintTabs();render();updateMotion();}
+function start(account){user=account;lastWebTab=null;$('#root').inert=false;privacyEnabled=readPrivacy(localStorage,user.id);privacyCover.setEnabled(privacyEnabled);refreshGallery();theme(localStorage.getItem(themeKey()));$('.cloud-sync-name').textContent=user.username;paintTabs();render();updateMotion();}
 const shortcutRoot=$('#sidebar-shortcuts'),shortcutModal=$('#shortcut-modal'),shortcutForm=$('#shortcut-form');
 const storedShortcuts=()=>{try{return JSON.parse(localStorage.getItem('chroma.shortcuts')||'[]').filter(x=>typeof x==='string'&&toURL(x)===x).slice(0,12);}catch{return [];}};
 function customShortcuts(){for(const el of $$('[data-custom-shortcut]',shortcutRoot))el.remove();for(const url of storedShortcuts()){const b=make('button',new URL(url).hostname.slice(0,8),'sidebar-shortcut');b.dataset.customShortcut=url;b.type='button';b.title=url;b.onclick=()=>openAddress(url);shortcutRoot.insertBefore(b,$('#add-shortcut-btn'));}}
@@ -121,7 +114,7 @@ actions.addEventListener('click',e=>{const b=e.target.closest('[data-tab-id]');i
 for(const b of $$('[data-scene]'))b.onclick=()=>openScene(b.dataset.scene);
 $('#new-tab-btn').onclick=newTab;$('#cloud-sync-btn').onclick=()=>openScene('account');
 for(const input of [address,$('.search input')])input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();openAddress(input.value);}});
-$('#nav-back-btn').onclick=()=>{if(current.scene==='web'){const url=moveNavigation(current.navigation,-1);if(url){current.url=url;current.label=new URL(url).hostname;paintTabs();render();return;}}if(historyIndex>0){historyIndex--;const tab=tabs.find(t=>t.id===history[historyIndex]);if(tab)navigate(tab,false);}};$('#nav-forward-btn').onclick=()=>{if(current.scene==='web'){const url=moveNavigation(current.navigation,1);if(url){current.url=url;current.label=new URL(url).hostname;paintTabs();render();return;}}if(historyIndex<history.length-1){historyIndex++;const tab=tabs.find(t=>t.id===history[historyIndex]);if(tab)navigate(tab,false);}};$('#nav-reload-btn').onclick=render;
+$('#nav-back-btn').onclick=()=>{if(current.scene==='web'){const url=moveNavigation(current.navigation,-1);if(url){current.url=url;current.label=new URL(url).hostname;paintTabs();render();}return;}if(historyIndex>0){historyIndex--;const tab=tabs.find(t=>t.id===history[historyIndex]);if(tab)navigate(tab,false);}};$('#nav-forward-btn').onclick=()=>{if(current.scene==='web'){const url=moveNavigation(current.navigation,1);if(url){current.url=url;current.label=new URL(url).hostname;paintTabs();render();}return;}if(historyIndex<history.length-1){historyIndex++;const tab=tabs.find(t=>t.id===history[historyIndex]);if(tab)navigate(tab,false);}};$('#nav-reload-btn').onclick=render;
 $('#sidebar-toggle-btn').onclick=()=>{if(matchMedia('(max-width:760px)').matches)document.body.classList.toggle('drawer-nav-open');else{const collapsed=document.body.classList.toggle('sidebar-collapsed');document.body.style.setProperty('--sidebar-w',collapsed?'64px':'240px');document.body.style.setProperty('--rail-w',collapsed?'64px':'240px');}$('#sidebar-toggle-btn').setAttribute('aria-expanded',String(!document.body.classList.contains('sidebar-collapsed')));};
 $('#sidebar-nav-collapse-btn').onclick=()=>{const collapsed=$('#sidebar-nav-section').classList.toggle('collapsed');$('#sidebar-nav-collapse-label').textContent=collapsed?'Expand':'Collapse';$('#sidebar-nav-collapse-btn').setAttribute('aria-expanded',String(!collapsed));};
 $('#focus-btn').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{}};

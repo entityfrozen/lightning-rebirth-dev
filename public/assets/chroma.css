@@ -38,3 +38,5 @@ body{color:#fff;font-family:Inter,Roboto,system-ui,sans-serif}
 .privacy-gallery{padding:16px 0}.privacy-gallery h3{font-size:16px;margin:0 0 12px}.privacy-gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px;margin-bottom:12px}.privacy-gallery-card{display:flex;flex-wrap:wrap;gap:8px;padding:10px;border:1px solid #fff2;border-radius:9px;background:#fff1}.privacy-gallery-card img{width:100%;height:90px;object-fit:contain;background:#111;border-radius:5px}.privacy-gallery-card span{width:100%;font-size:12px;overflow-wrap:anywhere}.privacy-gallery-card button{font-size:11px;padding:6px 9px}.privacy-gallery input{max-width:100%;font-size:12px;margin-right:10px}.privacy-gallery>.chroma-action{margin-top:8px}
 
 .privacy-cover[hidden],.privacy-artwork[hidden]{display:none!important}
+
+.browser-retry{margin-left:auto;border:1px solid #fff2;border-radius:5px;background:transparent;color:#ccc;font:inherit;padding:5px 10px;cursor:pointer}.browser-retry:hover{background:#fff1;color:#fff}.browser-notice>span{flex:1;min-width:0}.browser-notice{flex-wrap:wrap}.browser-toolbar .browser-host{flex:1}
