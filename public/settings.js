@@ -1,3 +1,4 @@
+import {brandAI} from './ai-brand.js';
 import {defaults} from './preferences.js';
 
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -29,7 +30,7 @@ export function mountSettings(stage,ctx){
  function row(parent,title,description,control){const line=el('div',null,'pref-row'),copy=el('div',null,'pref-copy');copy.append(el('strong',title),el('p',description));line.append(copy,control);parent.append(line);}
  function toggle(title,value,onChange){const label=el('label',null,'pref-switch'),input=el('input');input.type='checkbox';input.checked=value;input.setAttribute('aria-label',title);input.onchange=()=>onChange(input.checked);label.append(input,el('span',null,'pref-track'));return label;}
  function select(title,options,value,onChange){const control=el('select',null,'pref-select');control.setAttribute('aria-label',title);for(const [id,label] of options){const opt=el('option',label);opt.value=id;control.append(opt);}control.value=value;control.onchange=()=>onChange(control.value);return control;}
- function heading(container,id){const item=sections.find(x=>x[0]===id),h=el('header',null,'pref-page-head'),mark=el('span',null,'pref-page-icon');mark.append(icon(item[3]));const copy=el('div');copy.append(el('h2',item[1]),el('p',item[2]));h.append(mark,copy);container.append(h);}
+ function heading(container,id){const item=sections.find(x=>x[0]===id),h=el('header',null,'pref-page-head'),mark=el('span',null,'pref-page-icon');mark.append(icon(item[3]));const copy=el('div');const title=el('h2',item[1]);if(id==='ai')brandAI(title);copy.append(title,el('p',item[2]));h.append(mark,copy);container.append(h);}
  function drawSection(id,container,rev){
   heading(container,id);const p=getPreferences();
   if(id==='appearance'){
@@ -55,6 +56,6 @@ export function mountSettings(stage,ctx){
   let matches=0;for(const [id] of sections){const wrapper=el('div',null,'pref-search-section');drawSection(id,wrapper,rev);let visible=0;for(const group of wrapper.querySelectorAll('.pref-group')){const rows=[...group.querySelectorAll('.pref-row')];const groupMatch=group.querySelector('.pref-group-heading').textContent.toLowerCase().includes(query);const sectionMatch=wrapper.querySelector('.pref-page-head').textContent.toLowerCase().includes(query);if(!groupMatch&&!sectionMatch){for(const r of rows)r.hidden=!r.textContent.toLowerCase().includes(query);if(rows.length&&!rows.some(r=>!r.hidden))group.hidden=true;if(!rows.length&&!group.textContent.toLowerCase().includes(query))group.hidden=true;}if(!group.hidden)visible++;}if(visible){matches+=visible;panel.append(wrapper);}}
   if(!matches)panel.append(el('p','No matching settings. Try a different search.','pref-empty'));
  }
- for(const [id,label,desc,name] of sections){const b=button('',()=>{active=lastSection=id;search.value='';render();},'pref-nav-item');const copy=el('span');copy.append(el('strong',label),el('small',desc));b.append(icon(name),copy);menu.set(id,b);nav.append(b);}
+ for(const [id,label,desc,name] of sections){const b=button('',()=>{active=lastSection=id;search.value='';render();},'pref-nav-item');const copy=el('span');const title=el('strong',label);if(id==='ai')brandAI(title);copy.append(title,el('small',desc));b.append(icon(name),copy);menu.set(id,b);nav.append(b);}
  search.oninput=render;render();
 }

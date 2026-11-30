@@ -1,3 +1,4 @@
+import {brandAI} from './ai-brand.js';
 import {AI_MODES,resolveMode} from './ai-modes.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(text,cls='chroma-action')=>{const b=el('button',text,cls);b.type='button';return b;};
@@ -16,7 +17,7 @@ function sourceLink(source){
  const link=el('a',source.title||source.url,'social-source');link.href=source.url;link.target='_blank';link.rel='noopener noreferrer';return link;
 }
 export function mountAI(stage,api,user,preferences={},account={}){
- const {section,head,body}=shell(stage,'Prism','Your AI assistant, built into Chroma.');
+ const {section,head,body}=shell(stage,'Prism','Your AI assistant, built into Chroma.');brandAI(head.querySelector('h1'));
  const tools=el('div',null,'social-tools'),toggle=el('input'),label=el('label',' Search the web'),reset=button('New conversation','chroma-action secondary');
  const mode=el('select',null,'ai-mode-select');mode.setAttribute('aria-label','Reasoning mode');for(const [id,config] of Object.entries(AI_MODES)){const opt=el('option',config.label);opt.value=id;mode.append(opt);}mode.value=resolveMode(preferences.aiMode);
  toggle.type='checkbox';toggle.checked=preferences.aiSearch===true;label.prepend(toggle);tools.append(mode,label,reset);head.append(tools);
