@@ -43,3 +43,15 @@ test('public suffix list is served from the isolated browser runtime',async()=>{
  assert.equal(res.status,200);
  assert.equal(await res.text(),'/assets/scramjet/public_suffix_list.dat');
 });
+
+import {awaitLibcurlWasm} from '../scripts/libcurl-wasm.js';
+test('Libcurl transport waits for embedded WASM before constructing its session',async()=>{
+ const source='async function init(){\n    libcurl.set_websocket(this.wisp);\n    this.session = new libcurl.HTTPSession({});\n}';
+ const patched=awaitLibcurlWasm(source);
+ const calls=[];let ready=false;
+ const libcurl={load_wasm:async()=>{calls.push('wasm');await Promise.resolve();ready=true;},set_websocket:()=>{assert.equal(ready,true);calls.push('socket');},HTTPSession:class{constructor(){assert.equal(ready,true);calls.push('session');}}};
+ const init=new Function('libcurl',patched+'\nreturn init;')(libcurl);
+ await init.call({wisp:'wss://example.com/'});
+ assert.deepEqual(calls,['wasm','socket','session']);
+ assert.throws(()=>awaitLibcurlWasm('unrecognized bundle'),/changed upstream/);
+});

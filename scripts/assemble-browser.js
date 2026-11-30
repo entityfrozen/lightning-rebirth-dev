@@ -1,3 +1,4 @@
+import {awaitLibcurlWasm} from './libcurl-wasm.js';
 import {createHash} from 'node:crypto';
 import {useLocalSuffixList} from './scramjet-psl.js';
 import {execFileSync} from 'node:child_process';
@@ -25,6 +26,8 @@ function copy(src,dst,names){
 }
 copy(baremuxPath,'public/baremux',['index.mjs','worker.js']);
 copy(libcurlPath,'public/libcurl');
+const curlBundle='public/libcurl/index.mjs';
+writeFileSync(curlBundle,awaitLibcurlWasm(readFileSync(curlBundle,'utf8')));
 copy(uvPath,'public/assets/ultraviolet',['uv.bundle.js','uv.client.js','uv.handler.js','uv.sw.js']);
 copy(scramjetPath,'public/assets/scramjet',['scramjet.all.js','scramjet.sync.js','scramjet.wasm.wasm']);
 const psl=readFileSync('third-party/publicsuffix/public_suffix_list.dat');
