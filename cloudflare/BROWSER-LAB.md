@@ -13,3 +13,7 @@ The adapter returns the controller's status, statusText, raw header pairs and tr
 ## Activation race
 
 `navigator.serviceWorker.ready` can resolve while the active worker is still activating. Wait for `statechange`, `updatefound`, or `controllerchange` until an activated worker exists before constructing the upstream Controller. Regression coverage: `node --test tests/scramjet-activation.test.js`. See https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/active.
+
+## Dependency verification
+
+The official [existing-app wiki](https://github.com/MercuryWorkshop/scramjet/wiki/Install-into-an-existing-app) distinguishes the core, controller, network transport, Wisp server and optional utility plugins. Chroma uses the published core and controller with its existing authenticated HTTP adapter. Wisp, libcurl, Epoxy and optional utils are not required for this adapter and are not installed. Source-build tools (Rust, wasm-bindgen and wasm-opt) are unnecessary when using published prebuilt WASM. Run `npm install` and `node scripts/assemble-scramjet.js` in a registry-connected build environment. The assembler now verifies installed versions and their direct runtime dependencies, checks all five runtime files including the WASM magic/version bytes, and verifies SHA-256 after copying. The repository currently has no committed npm lockfile; generate and review one after a successful clean install before switching CI to npm ci.
