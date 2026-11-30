@@ -32,12 +32,27 @@ function deadline(promise,message,ms=20000){
  let timer;
  return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(message)),ms);})]).finally(()=>clearTimeout(timer));
 }
+async function getServiceWorker(){
+ const workers=navigator.serviceWorker;
+ const registration=await deadline(workers.register(root+'sw.js',{scope:root}),'Service worker registration timed out',10000);
+ if(workers.controller?.state==='activated')return workers.controller;
+ let listener;
+ const changed=new Promise(resolve=>{listener=()=>{if(workers.controller?.state==='activated')resolve(workers.controller);};workers.addEventListener('controllerchange',listener);listener();});
+ try{
+  await deadline(Promise.race([workers.ready,changed]),'Service worker activation timed out',10000);
+  const active=workers.controller??registration.active;
+  if(!active||active.state!=='activated')throw Error('No active service worker');
+  return active;
+ }finally{workers.removeEventListener('controllerchange',listener);}
+}
 async function start(url,ticket){
  if(!isBrowserOrigin(location.origin)||!publicAddress(url)||!navigator.serviceWorker)throw Error('Browser is unavailable');
- const registration=await navigator.serviceWorker.register(root+'sw.js',{scope:root});
- const active=registration.active||(await deadline(navigator.serviceWorker.ready,'Service worker timed out')).active;
- if(!active)throw Error('No active service worker');
- const {Controller}=globalThis.$scramjetController;
+ report('loading','Starting service worker…');
+ const active=await getServiceWorker();
+ const {Controller,versionInfo}=globalThis.$scramjetController??{};
+ if(typeof Controller!=='function')throw Error('Scramjet controller script did not load');
+ if(versionInfo?.version&&versionInfo.version!=='0.1.0')throw Error('Unexpected controller version: '+versionInfo.version);
+ report('loading','Initializing Scramjet…');
  const transport=new WorkerTransport(ticket,url);
  const controller=new Controller({
   serviceworker:active,transport,
@@ -54,7 +69,8 @@ async function start(url,ticket){
     report('error',transport.documentStatus||text.slice(0,160));status.hidden=false;frame.hidden=true;return;
    }
    if(transport.documentStatus){report('error',transport.documentStatus);status.hidden=false;frame.hidden=true;return;}
-   if(!doc.body||!text){report('error','The website returned an empty page');return;}
+   if(!doc.body){report('error','The website did not return a document');return;}
+   if(!text&&!doc.body.children.length){report('error','The website returned an empty document');return;}
    report('loaded','Page loaded');status.hidden=true;frame.hidden=false;
   }catch(error){report('error','Page inspection failed: '+error.message);}
  });

@@ -1,6 +1,6 @@
 importScripts('./vendor/controller.sw.js');
-self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
-self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
+// The upstream controller owns install/activate and revival.
 self.addEventListener('fetch',event=>{
- if(self.$scramjetController.shouldRoute(event))event.respondWith(self.$scramjetController.route(event));
+ const controller=self.$scramjetController;
+ if(controller.shouldRoute(event))event.respondWith(controller.route(event));
 });
