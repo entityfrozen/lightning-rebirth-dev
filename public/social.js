@@ -46,7 +46,7 @@ export function mountChat(stage,api,user,preferences={},account={}){
  const manage=iconButton('Manage channels','settings','community-channel-manage');manage.hidden=true;inboxSlot.append(manage);
  function roomFor(id){return id==='inbox'?{id,name:'Inbox',...roomInfo.inbox}:rooms.find(r=>r.id===id)||{id,name:id,icon:'hash',description:'',color:'neutral'};}
  function renderRooms(next,allowed){rooms=next;canManage=allowed;manage.hidden=!allowed;const sig=JSON.stringify(next);if(sig===roomSignature)return;roomSignature=sig;nav.replaceChildren();for(const [id] of buttons)if(id!=='inbox')buttons.delete(id);for(const room of rooms){const b=button('','community-nav-item');b.dataset.channelColor=room.color;b.append(chatIcon(room.icon),el('span',room.name,'community-nav-text'));b.onclick=()=>pick(room.id);buttons.set(room.id,b);nav.append(b);}if(!rooms.some(r=>r.id===channel)&&channel!=='inbox'){pick('general');return;}paintRoom();}
- function paintRoom(){const room=roomFor(channel);for(const [id,b] of buttons){b.classList.toggle('active',id===channel);if(id===channel)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}roomIcon.replaceChildren(chatIcon(room.icon));roomTitle.textContent=room.name;roomDescription.textContent=room.description;section.dataset.channelColor=room.color||'neutral';}
+ function paintRoom(){const room=roomFor(channel);for(const [id,b] of buttons){b.classList.toggle('active',id===channel);if(id===channel)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}roomIcon.replaceChildren(chatIcon(room.icon));roomTitle.textContent=room.name;roomDescription.textContent=room.description;if(channel!=='inbox'){input.placeholder='Message #'+room.name;input.setAttribute('aria-label',input.placeholder);}section.dataset.channelColor=room.color||'neutral';}
  async function loadRooms(){const data=await api('/api/chat/channels');if(section.isConnected)renderRooms(data.channels,data.canManage);}
 
  const markAll=button('Mark all as read','chroma-action secondary');markAll.hidden=true;roomHeader.append(markAll);
@@ -76,7 +76,7 @@ export function mountChat(stage,api,user,preferences={},account={}){
   if(isInbox)meta.append(el('span',item.broadcast?'Announcement':'Mention in #'+(item.channelName||roomFor(item.channel).name),'inbox-kind'));
   wrap.className='community-message-body';const bubble=el('div',null,'community-bubble');bubble.append(messageText(item.text,user.username));if(!grouped)wrap.append(meta);else{row.setAttribute('aria-label',item.username+' · '+time.textContent);}
   wrap.append(bubble);row.append(avatar,wrap);const actions=el('div',null,'community-message-actions');
-  if(isInbox){const open=iconButton('Open message','arrow');open.onclick=async()=>{await read(item);if(section.isConnected)pick(item.channel,item.id);};actions.append(open);if(!item.isRead){const done=iconButton('Mark read','check');done.onclick=async()=>{await read(item);refresh();};actions.append(done);}}
+  if(isInbox){const open=iconButton('Open message','arrow');open.onclick=async()=>{await read(item);if(section.isConnected){try{await loadRooms();}catch{}if(rooms.some(r=>r.id===item.channel))pick(item.channel,item.id);else notice.textContent='This channel is no longer available.';}};actions.append(open);if(!item.isRead){const done=iconButton('Mark read','check');done.onclick=async()=>{await read(item);refresh();};actions.append(done);}}
   else {const reply=iconButton('Mention '+item.username,'reply');reply.onclick=()=>replyTo(item.username);if(!form.hidden)actions.append(reply);
    if(data.canModerate||item.userId===user.id){const remove=iconButton('Delete message','trash','community-icon-action danger');remove.onclick=async()=>{if(!confirm('Delete this message?'))return;try{await api('/api/chat/delete',{id:item.id});signature='';refresh();refreshInboxCount();}catch(e){notice.textContent=e.message;}};actions.append(remove);}
   }
@@ -101,7 +101,7 @@ export function mountChat(stage,api,user,preferences={},account={}){
 
  function scheduleRead(){clearTimeout(readTimer);readTimer=setTimeout(readVisible,380);}
  async function readVisible(){
-  if(reading||channel==='inbox'||!section.isConnected||document.hidden||!document.hasFocus()||document.getElementById('root')?.inert)return;
+  if(reading||channel==='inbox'||section.querySelector('.community-manager[open]')||!section.isConnected||document.hidden||!document.hasFocus()||document.getElementById('root')?.inert)return;
   const rect=log.getBoundingClientRect();const ids=[...log.children].filter(row=>unreadIds.has(row.dataset.messageId)).filter(row=>{const r=row.getBoundingClientRect();return r.bottom>rect.top+4&&r.top<rect.bottom-4;}).map(row=>row.dataset.messageId).slice(0,80);
   if(!ids.length)return;reading=true;
   try{await api('/api/inbox/read',{ids});for(const id of ids)unreadIds.delete(id);await refreshInboxCount();}catch{}finally{reading=false;}
@@ -119,9 +119,9 @@ export function mountChat(stage,api,user,preferences={},account={}){
   catch(e){if(channel===room)notice.textContent=e.message;}finally{sending=false;updateSend();if(channel===room&&!matchMedia('(pointer:coarse)').matches)input.focus();}
  };
 
- // A native dialog keeps focus inside the editor and supports Escape.
+ // Use a non-modal dialog so the global privacy cover can always obscure it.
  manage.onclick=async()=>{
-  if(!canManage)return;
+  if(!canManage)return;const existing=section.querySelector('.community-manager');if(existing){existing.querySelector('button')?.focus();return;}
   const dialog=el('dialog',null,'community-manager');const header=el('div',null,'community-manager-head'),title=el('h2','Channels'),close=button('Close','community-manager-close');header.append(title,close);const content=el('div',null,'community-manager-content'),list=el('div',null,'community-manager-list'),editor=el('form',null,'community-manager-editor'),feedback=el('p',null,'community-manager-feedback');feedback.setAttribute('role','status');content.append(list,editor);dialog.append(header,content,feedback);section.append(dialog);dialog.addEventListener('close',()=>dialog.remove());close.onclick=()=>dialog.close();
   let all=[],selected=null,busy=false;
   const field=(name,node)=>{const l=el('label',null,'community-manager-field');l.append(el('span',name),node);editor.append(l);return node;};
@@ -139,7 +139,7 @@ export function mountChat(stage,api,user,preferences={},account={}){
   async function mutate(payload){if(busy)return;busy=true;save.disabled=archive.disabled=true;feedback.textContent='Saving…';try{const result=await api('/api/chat/channels',payload);all=result.channels;renderRooms(all.filter(r=>!r.archived),true);const next=payload.id?all.find(r=>r.id===payload.id):all.find(r=>r.name===payload.name);choose(next);feedback.textContent='Saved';refresh();}catch(e){feedback.textContent=e.message;}finally{busy=false;save.disabled=archive.disabled=false;}}
   editor.onsubmit=e=>{e.preventDefault();mutate({action:selected?'update':'create',id:selected?.id,name:name.value,description:description.value,icon:icon.value,color:color.value,position:Number(position.value),staffOnly:staff.checked,broadcast:broadcast.checked});};
   archive.onclick=()=>{if(!selected)return;if(selected.archived||confirm('Delete #'+selected.name+' from the channel list? Its messages are retained and it can be restored.'))mutate({action:selected.archived?'restore':'archive',id:selected.id});};
-  choose(null);dialog.showModal();save.disabled=true;try{const data=await api('/api/chat/channels?all=1');if(dialog.isConnected){all=data.channels;drawList();save.disabled=false;}}catch(e){feedback.textContent=e.message;}
+  choose(null);dialog.show();dialog.addEventListener('keydown',e=>{if(e.key==='Escape')dialog.close();});close.focus();save.disabled=true;try{const data=await api('/api/chat/channels?all=1');if(dialog.isConnected){all=data.channels;drawList();save.disabled=false;}}catch(e){feedback.textContent=e.message;}
  };
 
  renderRooms(rooms,false);pick(account.initial==='inbox'?'inbox':channelNames.includes(preferences.chatChannel)?preferences.chatChannel:'general');loadRooms().catch(e=>{if(section.isConnected)notice.textContent=e.message;});refreshInboxCount();

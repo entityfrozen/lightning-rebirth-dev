@@ -32,3 +32,5 @@ body[data-chat-motion=subtle] .community-bubble::after,body[data-chat-motion=sub
 @keyframes chroma-fade{from{opacity:0}to{opacity:1}}
 body[data-chat-motion=off] .community-shell *,body[data-chat-motion=off] .prism-shell *,body[data-chat-motion=off] .chroma-inbox-toast,body[data-chat-motion=off] .community-shell *::after,body[data-chat-motion=off] .prism-shell *::after{animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){.community-shell *,.prism-shell *, .chroma-inbox-toast,.community-shell *::after,.prism-shell *::after{animation:none!important;transition:none!important}}
+
+body[data-motion=reduced] .community-shell *,body[data-motion=reduced] .prism-shell *,body[data-motion=reduced] .chroma-inbox-toast,body[data-motion=reduced] .community-shell *::after,body[data-motion=reduced] .prism-shell *::after{animation:none!important;transition:none!important}

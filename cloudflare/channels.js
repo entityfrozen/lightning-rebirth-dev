@@ -12,6 +12,7 @@ const schema="CREATE TABLE IF NOT EXISTS chroma_channels(id TEXT PRIMARY KEY,nam
 export async function ensureChannels(db){
  await db.prepare(schema).run();
  const defaults=[['general','General conversation','hash',0,0,10],['announcements','Updates from the Chroma team','announce',1,1,20],['help','Questions and support','help',0,0,30],['off-topic','Everything else','hash',0,0,40]];
+ const existing=await db.prepare("SELECT count(*) AS n FROM chroma_channels WHERE id IN ('general','announcements','help','off-topic')").first();if(existing?.n===4)return;
  await db.batch(defaults.map(([id,description,icon,staff,broadcast,position])=>db.prepare("INSERT OR IGNORE INTO chroma_channels(id,name,description,color,icon,staff_only,broadcast,position) VALUES(?,?,?,'neutral',?,?,?,?)").bind(id,id,description,icon,staff,broadcast,position)));
 }
 const selection='id,name,description,color,icon,staff_only AS staffOnly,broadcast,position,archived';
