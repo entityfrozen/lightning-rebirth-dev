@@ -40,7 +40,7 @@ function applyAccount(next){preferences=normalizeAccountPreferences(next);applyP
 
 function applyGallery(gallery){privacyCover.setImage(gallery.images.find(x=>x.id===gallery.selected)?.url||null);}
 async function refreshGallery(){try{applyGallery(await api('/api/privacy/gallery'));}catch{privacyCover.setImage(null);}}
-const scenes={roblox:'Roblox',ai:'Prism',chat:'Chat',settings:'Settings',account:'Account',admin:'Admin'};
+const scenes={roblox:'Roblox',ai:'Prism',chat:'Chat',inbox:'Inbox',settings:'Settings',account:'Account',admin:'Admin'};
 async function updatePreferences(next){const patch={};for(const [key,value] of Object.entries(next))if(value!==preferences[key])patch[key]=value;applyAccount({...preferences,...patch});if(!Object.keys(patch).length)return true;try{return await sync.enqueue('preferences',patch,true);}catch{return false;}}
 function updatePrivacy(enabled){return updatePreferences({privacy:enabled});}
 function updateEngine(value){for(const tab of tabs)disposeBrowser(tab);return updatePreferences({engine:value});}
@@ -48,6 +48,11 @@ async function api(path,data){const payload=data===undefined?undefined:JSON.stri
 function status(element,text,error=false){element.textContent=text;element.classList.toggle('error',error);}
 function link(url,label){const a=make('a',label,'chroma-link');a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;}
 
+let inboxPoll=false,inboxKnown=null,inboxTimer=null;
+function paintInbox(count){const badge=$('#global-inbox-count');badge.hidden=!count;badge.textContent=count>99?'99+':String(count);const btn=$('[data-scene="inbox"]');btn.setAttribute('aria-label',count?'Inbox, '+count+' unread':'Inbox');}
+function inboxToast(count){if(!preferences.chatNotifications||document.hidden||!document.hasFocus()||$('#root').inert||current.scene==='inbox')return;const root=$('#root');let toast=$('.chroma-inbox-toast',root);if(toast)toast.remove();toast=make('button',null,'chroma-inbox-toast');toast.type='button';toast.append(make('strong',count===1?'New notification':count+' new notifications'),make('span','Open inbox'));toast.onclick=()=>{toast.remove();openScene('inbox');};root.append(toast);setTimeout(()=>toast.remove(),6000);}
+async function pollInbox(){if(!ready||inboxPoll||document.hidden)return;inboxPoll=true;try{const data=await api('/api/inbox');if(!ready)return;paintInbox(data.unread);const ids=new Set(data.items.map(item=>item.id));if(inboxKnown){const incoming=data.items.filter(item=>!item.isRead&&!inboxKnown.has(item.id));if(incoming.length)inboxToast(incoming.length);}inboxKnown=ids;}catch{}finally{inboxPoll=false;}}
+function startInbox(){clearInterval(inboxTimer);inboxKnown=null;pollInbox();inboxTimer=setInterval(pollInbox,10000);}
 function paintTabs(){
  for(const el of $$('[data-tab-id]',actions))el.remove();
  for(const tab of tabs){const button=make('button',null,'sidebar-tab'+(tab===current?' active':''));button.type='button';button.dataset.tabId=tab.id;button.title=tab.label;const icon=(tab.scene==='home'?homeIcon:iconMap.get(tab.scene)||homeIcon).cloneNode(true);icon.classList.add('tab-icon');const label=make('span',tab.label,'sidebar-tab-label');if(tab.scene==='ai')brandAI(label);button.append(icon,label);if(tab.id!=='home'){const close=make('span','×','sidebar-tab-close');close.setAttribute('role','button');close.setAttribute('aria-label','Close '+tab.label);button.append(close);}actions.append(button);}
@@ -66,7 +71,7 @@ function render(){const home=current.scene==='home';center.classList.toggle('hid
  if(current.scene==='roblox')return mountRoblox(stage);
  if(current.scene==='account')return renderAccount();
  if(current.scene==='ai')return mountAI(stage,api,user,preferences,{drafts:accountDrafts,saveDraft,updatePreferences});
- if(current.scene==='chat')return mountChat(stage,api,user,preferences,{drafts:accountDrafts,saveDraft});
+ if(current.scene==='chat'||current.scene==='inbox')return mountChat(stage,api,user,preferences,{drafts:accountDrafts,saveDraft,initial:current.scene==='inbox'?'inbox':null,onUnread:paintInbox});
  empty(current.label,`${current.label} is ready for its new implementation. No legacy app code is loaded.`);
 }
 function mountGallery(content){
@@ -183,14 +188,14 @@ async function start(account){
   tabs.splice(0,tabs.length,...workspace.tabs);for(const tab of tabs)if(tab.scene==='ai')tab.label='Prism';current=tabs.find(t=>t.id===workspace.active)||tabs[0];history=[current.id];historyIndex=0;
   accountDrafts=normalizeDrafts(saved.drafts);sync=createAccountSync(api,syncStatus);
   $('#admin-nav').hidden=!['admin','moderator','community_manager','account_manager'].includes(user.role);
-  $('#root').inert=false;applyAccount(saved.preferences);refreshGallery();$('.cloud-sync-name').textContent=user.username;ready=true;paintTabs();render();
+  $('#root').inert=false;applyAccount(saved.preferences);refreshGallery();$('.cloud-sync-name').textContent=user.username;ready=true;paintTabs();render();startInbox();
  }catch(error){
   ready=false;$('#root').inert=true;syncNotice.hidden=false;syncNotice.replaceChildren(make('span','Could not load account settings: '+error.message));
   const retry=make('button','Retry','chroma-action secondary');retry.onclick=()=>{syncNotice.hidden=true;start(account);};syncNotice.append(retry);
  }
 }
 window.addEventListener('online',()=>sync?.flush().catch(()=>{}));
-document.addEventListener('visibilitychange',()=>{if(document.hidden)sync?.flush().catch(()=>{});});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)sync?.flush().catch(()=>{});else pollInbox();});
 
 actions.addEventListener('click',e=>{const b=e.target.closest('[data-tab-id]');if(!b)return;const tab=tabs.find(t=>t.id===b.dataset.tabId);if(!tab)return;if(e.target.closest('.sidebar-tab-close'))closeTab(tab);else navigate(tab);});
 for(const b of $$('[data-scene]'))b.onclick=()=>openScene(b.dataset.scene);

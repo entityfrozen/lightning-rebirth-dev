@@ -5,7 +5,7 @@ export function normalizeAccountPreferences(raw){
 }
 export const channels=['general','announcements','help','off-topic','ai'];
 export const initialWorkspace=()=>({tabs:[{id:'home',scene:'home',label:'Home'}],active:'home'});
-const scenes=new Set(['home','browser','roblox','ai','chat','settings','account','admin']);
+const scenes=new Set(['home','browser','roblox','ai','chat','inbox','settings','account','admin']);
 function safeURL(value){
  if(typeof value!=='string'||value.length>4000)return null;
  try{const url=new URL(value);return ['https:','http:'].includes(url.protocol)&&!url.username&&!url.password&&!url.port?url.href:null;}catch{return null;}
@@ -32,5 +32,6 @@ export function normalizeWorkspace(raw){
 }
 export function normalizeDrafts(raw){
  const out={};for(const name of channels)if(typeof raw?.[name]==='string')out[name]=raw[name].slice(0,name==='ai'?4000:2000);
+ for(const name of Object.keys(raw||{}).filter(k=>/^room-[a-f0-9-]{36}$/.test(k)).slice(0,28))if(typeof raw[name]==='string')out[name]=raw[name].slice(0,2000);
  for(const name of Object.keys(raw||{}).filter(k=>/^ai:[a-f0-9-]{36}$/.test(k)).slice(0,29))if(typeof raw[name]==='string')out[name]=raw[name].slice(0,4000);return out;
 }
