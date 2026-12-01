@@ -6,7 +6,7 @@ import {lookupFavicon,faviconRoute} from '../cloudflare/favicon.js';
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=';
 test('tab appearance is bounded and account preferences reject unsafe images',()=>{
  assert.equal(normalizeTabTitle('  My workspace  '),'My workspace');
- assert.equal(normalizeTabTitle(''),'Chroma');assert.equal(normalizeTabTitle('a'.repeat(100)).length,80);
+ assert.equal(normalizeTabTitle(''),'Chroma');assert.equal(normalizeTabTitle(' '),' ');assert.equal(normalizeAccountPreferences({tabTitle:' '}).tabTitle,' ');assert.equal(normalizeTabTitle('a'.repeat(100)).length,80);
  assert.equal(normalizeTabIcon(png),png);assert.equal(normalizeTabIcon('https://example.com/icon.svg'),'');
  assert.equal(normalizeAccountPreferences({tabTitle:'Workspace',tabIcon:png}).tabIcon,png);
  assert.equal(normalizeAccountPreferences({tabIcon:'data:image/svg+xml,<svg/>'}).tabIcon,'');
@@ -36,4 +36,21 @@ test('local preset paths are allowlisted and title/icon changes apply synchronou
  const attrs={href:'/assets/chroma-tab.svg'},link={getAttribute:k=>attrs[k],setAttribute:(k,v)=>{attrs[k]=v;}},doc={title:'Chroma',getElementById:()=>link};
  applyTabAppearance({tabTitle:preset.title,tabIcon:preset.icon},doc);assert.equal(doc.title,preset.title);assert.equal(attrs.href,preset.icon);assert.equal(link.type,'image/svg+xml');
  applyTabAppearance({tabTitle:'Custom',tabIcon:png},doc);assert.equal(doc.title,'Custom');assert.equal(attrs.href,png);assert.equal(link.type,'image/png');
+ applyTabAppearance({tabTitle:' ',tabIcon:png},doc);assert.equal(doc.title,'\u00a0');
+});
+
+import {browseIcons,iconLibraryRoute} from '../cloudflare/icon-library.js';
+test('Iconify picker browses safe icon IDs and returns image-only previews',async()=>{
+ const urls=[];const result=await browseIcons({query:'github',category:'brands',offset:0},async url=>{
+  urls.push(new URL(url));if(url.includes('/search?'))return Response.json({icons:['simple-icons:github','bad/../:x','simple-icons:bad']});
+  return new Response(url.includes('/bad.svg')?'<svg><script>alert(1)</script></svg>':'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M1 1h20v20H1Z"/></svg>');
+ });
+ assert.equal(result.icons.length,1);assert.equal(result.icons[0].id,'simple-icons:github');assert.ok(result.icons[0].preview.startsWith('data:image/svg+xml;base64,'));
+ assert.equal(urls.every(u=>u.origin==='https://api.iconify.design'),true);
+ assert.equal(urls[0].searchParams.get('prefix'),'simple-icons');
+ const browse=await browseIcons({query:'',category:'brands',offset:0},async url=>url.includes('/collection?')?Response.json({uncategorized:['github','google']}):new Response('<svg xmlns="http://www.w3.org/2000/svg"/>'));
+ assert.equal(browse.icons.length,2);
+ const url=new URL('https://chroma.test/api/account/icon-library'),args={fail:(status,error)=>Response.json({error},{status})};
+ assert.equal((await iconLibraryRoute(new Request(url),{},url,null,args)).status,401);
+ assert.equal((await iconLibraryRoute(new Request(url,{method:'POST',headers:{origin:'https://other.test'}}),{},url,{id:'a'},args)).status,403);
 });

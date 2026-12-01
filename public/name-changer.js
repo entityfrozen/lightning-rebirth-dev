@@ -10,13 +10,41 @@ async function pngFromFile(file){
  const scale=64/Math.max(image.naturalWidth,image.naturalHeight),w=image.naturalWidth*scale,h=image.naturalHeight*scale;ctx.drawImage(image,(64-w)/2,(64-h)/2,w,h);
  const icon=normalizeTabIcon(canvas.toDataURL('image/png'));if(!icon)throw Error('Unable to prepare favicon.');return icon;
 }
+function rasterizePreview(image){const canvas=document.createElement('canvas');canvas.width=canvas.height=64;const scale=64/Math.max(image.naturalWidth,image.naturalHeight),w=image.naturalWidth*scale,h=image.naturalHeight*scale;canvas.getContext('2d').drawImage(image,(64-w)/2,(64-h)/2,w,h);const icon=normalizeTabIcon(canvas.toDataURL('image/png'));if(!icon)throw Error('Could not prepare this icon.');return icon;}
 export function mountNameChanger(parent,{api,getPreferences,updatePreferences}){
  const wrap=el('div',null,'name-changer'),p=getPreferences();parent.append(wrap);
  let selected=p.tabIcon||'',busy=false,saveVersion=0;
  const preview=el('div',null,'name-preview'),tab=el('div',null,'name-preview-tab'),img=el('img'),title=el('span'),close=el('span','×','name-preview-close');img.alt='';tab.append(img,title,close);preview.append(tab);wrap.append(el('p','TAB PREVIEW','name-caption'),preview);
- const name=el('input',null,'name-input');name.type='text';name.maxLength=80;name.value=p.tabTitle||'Chroma';name.placeholder='Chroma';name.setAttribute('aria-label','Tab title');
- const nameLabel=el('label',null,'name-field');nameLabel.append(el('span','Tab title'),name);wrap.append(nameLabel);
+ const name=el('input',null,'name-input');name.type='text';name.maxLength=80;name.value=p.tabTitle??'Chroma';name.placeholder='Chroma';name.setAttribute('aria-label','Tab title');
+ const nameLabel=el('label',null,'name-field');nameLabel.append(el('span','Tab title'),name);wrap.append(nameLabel);nameLabel.append(el('small','A space is accepted as a blank title.','name-autosave'));
  const presets=el('section',null,'name-presets'),presetHeading=el('h4','Website presets'),presetSearch=el('input',null,'name-input'),presetList=el('div',null,'name-preset-list');presetSearch.type='search';presetSearch.placeholder='Filter presets';presetSearch.setAttribute('aria-label','Filter website presets');presetList.setAttribute('aria-label','Website presets');presets.append(presetHeading,el('p','Choose a title and icon together, or edit the title above.'),presetSearch,presetList);wrap.append(presets);
+ const library=el('section',null,'name-finder name-library'),libraryHeading=el('h4','Favicon picker'),libraryForm=el('form',null,'name-finder-form'),query=el('input',null,'name-input'),category=el('select',null,'pref-select'),searchIcons=el('button','Search','pref-button');
+ query.type='search';query.placeholder='Search brands or icons';query.maxLength=80;query.setAttribute('aria-label','Search icon library');
+ for(const [value,label] of [['brands','Brand logos'],['all','All icons']]){const o=el('option',label);o.value=value;category.append(o);}category.setAttribute('aria-label','Icon category');searchIcons.type='submit';libraryForm.append(query,category,searchIcons);
+ const libraryGrid=el('div',null,'name-library-grid'),libraryStatus=el('p','Browse the Iconify library or search for a specific icon.','name-library-status');libraryStatus.setAttribute('role','status');
+ const loadMore=button('Browse icons',()=>loadLibrary(false));const moreRow=el('div',null,'name-actions');moreRow.append(loadMore);
+ library.append(libraryHeading,el('p','Search thousands of brand and general-purpose icons. Click a preview to apply it immediately. Only your search terms are sent to Iconify.'),libraryForm,libraryStatus,libraryGrid,moreRow);wrap.append(library);
+ let libraryBusy=false,libraryVersion=0,nextOffset=0,lastQuery='',lastCategory='brands';
+ async function loadLibrary(reset){
+  if(libraryBusy)return;const version=++libraryVersion;
+  if(reset){nextOffset=0;libraryGrid.replaceChildren();lastQuery=query.value.trim();lastCategory=category.value;}
+  else if(!libraryGrid.children.length&&nextOffset===0){lastQuery=query.value.trim();lastCategory=category.value;}
+  if(nextOffset===null)return;
+  libraryBusy=true;searchIcons.disabled=loadMore.disabled=true;libraryStatus.textContent='Loading icons…';
+  try{
+   const data=await api('/api/account/icon-library',{query:lastQuery,category:lastCategory,offset:nextOffset});
+   if(version!==libraryVersion||!wrap.isConnected)return;
+   for(const entry of data.icons||[]){
+    if(typeof entry.id!=='string'||typeof entry.preview!=='string'||!/^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+={0,2}$/.test(entry.preview)||entry.preview.length>66000)continue;
+    const label=entry.id.split(':').at(-1).replaceAll('-',' '),image=el('img');image.src=entry.preview;image.alt='';image.loading='lazy';
+    const pick=button('',()=>{try{if(!image.complete||!image.naturalWidth){note('Icon is still loading.',true);return;}selected=rasterizePreview(image);for(const node of libraryGrid.children)node.setAttribute('aria-pressed',String(node===pick));draw();persist({tabIcon:selected});}catch(e){note(e.message,true);}});pick.className='name-library-icon';pick.title=entry.id;pick.setAttribute('aria-label','Use '+label+' icon');pick.setAttribute('aria-pressed','false');pick.append(image,el('span',label));libraryGrid.append(pick);
+   }
+   nextOffset=data.next;loadMore.textContent='Load more';loadMore.hidden=nextOffset===null;libraryStatus.textContent=libraryGrid.children.length?libraryGrid.children.length+' icons shown':'No icons found. Try another search.';
+  }catch(e){libraryStatus.textContent=e.message;loadMore.hidden=false;}
+  finally{libraryBusy=false;searchIcons.disabled=loadMore.disabled=false;}
+ }
+ libraryForm.onsubmit=e=>{e.preventDefault();loadMore.hidden=false;loadLibrary(true);};
+ category.onchange=()=>{loadMore.hidden=false;loadLibrary(true);};
  const iconSection=el('div',null,'name-finder'),iconHeading=el('h4','Favicon finder'),desc=el('p','Enter a public website domain or paste its URL. Only the domain is sent to the favicon provider.');iconSection.append(iconHeading,desc);
  const finder=el('form',null,'name-finder-form'),domain=el('input',null,'name-input');domain.placeholder='example: wikipedia.org';domain.type='text';domain.maxLength=2048;domain.autocomplete='off';domain.spellcheck=false;domain.setAttribute('aria-label','Website domain or URL');const find=el('button','Find favicon','pref-button');find.type='submit';finder.append(domain,find);iconSection.append(finder);
  const result=el('div',null,'name-result');result.hidden=true;iconSection.append(result);
@@ -58,4 +86,5 @@ export function mountNameChanger(parent,{api,getPreferences,updatePreferences}){
  };
  upload.onchange=async()=>{const file=upload.files?.[0];if(!file||busy)return;lock(true);try{selected=await pngFromFile(file);result.hidden=true;draw();persist({tabIcon:selected});}catch(e){note(e.message,true);}finally{upload.value='';lock(false);}};
  drawPresets();
+ if(parent.isConnected)loadLibrary(true);
 }

@@ -1,3 +1,4 @@
+import {iconLibraryRoute} from './icon-library.js';
 import {faviconDomain,normalizeTabIcon} from '../public/tab-appearance.js';
 // Only contact a fixed favicon service and its known image CDN. Never fetch a
 // user-supplied URL or forward client cookies, credentials, or request headers.
@@ -26,6 +27,7 @@ export async function lookupFavicon(domain,fetcher=fetch){
  throw Error('No usable favicon found. Try another domain or upload a PNG.');
 }
 export async function faviconRoute(req,env,url,user,{reply,fail,body,limited}){
+ if(url.pathname==='/api/account/icon-library')return iconLibraryRoute(req,env,url,user,{reply,fail,body,limited});
  if(url.pathname!=='/api/account/favicon')return null;
  if(!user)return fail(401,'Sign in required');
  if(req.method!=='POST')return fail(405,'Method not allowed');

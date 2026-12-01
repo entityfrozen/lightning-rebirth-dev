@@ -5,7 +5,11 @@ export const DEFAULT_TAB_ICON='/assets/chroma-tab.svg';
 export const TAB_PRESETS=Object.freeze([{"title":"Google","domain":"google.com","icon":"/assets/tab-presets/google.svg"},{"title":"Wikipedia","domain":"wikipedia.org","icon":"/assets/tab-presets/wikipedia.svg"},{"title":"GitHub","domain":"github.com","icon":"/assets/tab-presets/github.svg"},{"title":"YouTube","domain":"youtube.com","icon":"/assets/tab-presets/youtube.svg"},{"title":"Reddit","domain":"reddit.com","icon":"/assets/tab-presets/reddit.svg"},{"title":"Spotify","domain":"spotify.com","icon":"/assets/tab-presets/spotify.svg"},{"title":"Discord","domain":"discord.com","icon":"/assets/tab-presets/discord.svg"},{"title":"Notion","domain":"notion.so","icon":"/assets/tab-presets/notion.svg"}]);
 const presetIcons=new Set(TAB_PRESETS.map(p=>p.icon));
 export function normalizeTabTitle(value){
- return typeof value==='string'?value.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,80)||DEFAULT_TAB_TITLE:DEFAULT_TAB_TITLE;
+ if(typeof value!=='string')return DEFAULT_TAB_TITLE;
+ const clean=value.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,'').slice(0,80);
+ // An intentionally space-only title is not a missing title.
+ if(clean.length&&/^[ \u00a0]+$/.test(clean))return clean;
+ return clean.trim()||DEFAULT_TAB_TITLE;
 }
 export function normalizeTabIcon(value){
  if(presetIcons.has(value))return value;
@@ -32,7 +36,8 @@ export function faviconDomain(value){
  }catch{return null;}
 }
 export function applyTabAppearance(p,doc=document){
- doc.title=normalizeTabTitle(p.tabTitle);
+ const title=normalizeTabTitle(p.tabTitle);
+ doc.title=/^[ \u00a0]+$/.test(title)?'\u00a0':title;
  const link=doc.getElementById('chroma-tab-icon');
  if(link){const icon=normalizeTabIcon(p.tabIcon);const href=icon||DEFAULT_TAB_ICON;if(link.getAttribute('href')!==href){link.type=icon.startsWith('data:')?'image/png':'image/svg+xml';link.setAttribute('href',href);}}
 }
