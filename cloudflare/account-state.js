@@ -10,6 +10,32 @@ export async function writeSlot(db,userId,slot,value,revision){
  if(revision===null)return (await db.prepare('INSERT OR IGNORE INTO chroma_account_state(user_id,slot,value) VALUES(?,?,?)').bind(userId,slot,json).run()).meta.changes===1;
  return (await db.prepare('UPDATE chroma_account_state SET value=?,revision=revision+1 WHERE user_id=? AND slot=? AND revision=?').bind(json,userId,slot,revision).run()).meta.changes===1;
 }
+
+export const validChatId=value=>value==='ai'||typeof value==='string'&&/^ai:[a-f0-9-]{36}$/.test(value);
+export async function readChat(db,userId,chat){
+ if(!validChatId(chat))return null;
+ const thread=await readSlot(db,userId,chat,[]);
+ return chat==='ai'||thread.revision!==null?thread:null;
+}
+function chatTitle(value){return String(value||'').replace(/\s+/g,' ').trim().slice(0,64)||'New chat';}
+export async function chatList(db,userId){
+ const {results}=await db.prepare("SELECT slot, json_extract(value,'$[0].content') AS title FROM chroma_account_state WHERE user_id=? AND (slot='ai' OR slot LIKE 'ai:%') ORDER BY rowid DESC LIMIT 30").bind(userId).all();
+ const chats=results.filter(r=>validChatId(r.slot)).map(r=>({id:r.slot,title:chatTitle(r.title)}));
+ if(!chats.some(c=>c.id==='ai'))chats.push({id:'ai',title:'New chat'});
+ return chats;
+}
+export async function chatView(db,userId,requested){
+ const chats=await chatList(db,userId);
+ const saved=await readSlot(db,userId,'ai-selection','ai');
+ const active=requested??saved.value;
+ const selected=chats.some(c=>c.id===active)?active:'ai';
+ const thread=await readChat(db,userId,selected);
+ return {chat:selected,chats,messages:thread.value,revision:thread.revision};
+}
+async function selectChat(db,userId,chat){
+ await db.prepare('INSERT INTO chroma_account_state(user_id,slot,value) VALUES(?,?,?) ON CONFLICT(user_id,slot) DO UPDATE SET value=excluded.value,revision=revision+1').bind(userId,'ai-selection',JSON.stringify(chat)).run();
+}
+
 async function mergeSlot(db,userId,slot,patch,normalize){
  // Retry only compare-and-swap conflicts, preserving changes from another device.
  for(let i=0;i<5;i++){
@@ -27,12 +53,26 @@ export async function accountStateRoute(req,env,url,user,{reply,fail,body,limite
  if(req.method==='POST'&&req.headers.get('origin')!==url.origin)return fail(403,'Invalid origin');
  await ensureState(db);
  if(path==='/api/account/ai'){
-  if(req.method==='GET'){const thread=await readSlot(db,user.id,'ai',[]);return reply(200,{messages:thread.value,revision:thread.revision});}
+  if(req.method==='GET')return reply(200,await chatView(db,user.id));
   if(req.method!=='POST')return fail(405,'Method not allowed');
   let input;try{input=await body(req,1024);}catch(e){return fail(400,e.message);}
+  if(await limited(db,req,'ai-chats:'+user.id,120))return fail(429,'Too many chat changes');
+  if(input.action==='create'){
+   const chat='ai:'+crypto.randomUUID();
+   const result=await db.prepare("INSERT INTO chroma_account_state(user_id,slot,value) SELECT ?,?,'[]' WHERE (SELECT count(*) FROM chroma_account_state WHERE user_id=? AND slot LIKE 'ai:%')<29").bind(user.id,chat,user.id).run();
+   if(!result.meta.changes)return fail(409,'Your account has reached its 30-chat limit.');
+   await selectChat(db,user.id,chat);
+   return reply(200,await chatView(db,user.id,chat));
+  }
+  if(input.action==='select'){
+   if(!await readChat(db,user.id,input.chat))return fail(404,'Chat not found');
+   await selectChat(db,user.id,input.chat);
+   return reply(200,await chatView(db,user.id,input.chat));
+  }
+  // Legacy clients can only reset the original thread.
   if(input.action!=='reset'||!(input.revision===null||Number.isSafeInteger(input.revision)))return fail(400,'Invalid conversation action');
   if(!await writeSlot(db,user.id,'ai',[],input.revision))return fail(409,'Conversation changed on another device. Reopen Prism and try again.');
-  return reply(200,{messages:[],revision:input.revision===null?0:input.revision+1});
+  return reply(200,await chatView(db,user.id,'ai'));
  }
  if(req.method==='GET'){
   const [prefs,workspace,drafts]=await Promise.all([readSlot(db,user.id,'preferences',null),readSlot(db,user.id,'workspace',initialWorkspace()),readSlot(db,user.id,'drafts',{})]);

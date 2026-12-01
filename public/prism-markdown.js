@@ -23,14 +23,15 @@ export function parseBlocks(text){
  }
  return blocks;
 }
-export function inlineTokens(text){
- const pattern=/\x60([^\x60\n]+)\x60|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|\[([^\]\n]+)\]\(([^)\s]+)\)/g;
+export function inlineTokens(text,sources=[]){
+ const pattern=/\x60([^\x60\n]+)\x60|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|\[([^\]\n]+)\]\(([^)\s]+)\)|\[(\d{1,3})\]/g;
  const tokens=[];let offset=0;
  for(const m of String(text).matchAll(pattern)){
   if(m.index>offset)tokens.push({type:'text',text:text.slice(offset,m.index)});
   if(m[1])tokens.push({type:'code',text:m[1]});
   else if(m[2])tokens.push({type:'strong',text:m[2]});
   else if(m[3])tokens.push({type:'em',text:m[3]});
+  else if(m[6]){const source=sources[Number(m[6])-1],url=safeLink(source?.url);tokens.push(url?{type:'citation',text:m[0],url,title:source.title||url}:{type:'text',text:m[0]});}
   else {const url=safeLink(m[5]);tokens.push(url?{type:'link',text:m[4],url}:{type:'text',text:m[0]});}
   offset=m.index+m[0].length;
  }
@@ -38,11 +39,11 @@ export function inlineTokens(text){
  return tokens;
 }
 function node(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;}
-function appendInline(parent,text){
- for(const token of inlineTokens(text)){
+function appendInline(parent,text,sources=[]){
+ for(const token of inlineTokens(text,sources)){
   if(token.type==='text'){parent.append(document.createTextNode(token.text));continue;}
-  const n=node(token.type==='link'?'a':token.type,token.text);
-  if(token.type==='link'){n.href=token.url;n.target='_blank';n.rel='noopener noreferrer';}
+  const linked=token.type==='link'||token.type==='citation';const n=node(linked?'a':token.type,token.text);
+  if(linked){n.href=token.url;n.target='_blank';n.rel='noopener noreferrer';}if(token.type==='citation'){n.className='prism-citation';n.title=token.title;n.setAttribute('aria-label',token.text+' '+token.title);}
   parent.append(n);
  }
 }
@@ -51,15 +52,15 @@ export function copyButton(text,label='Copy'){
  b.onclick=async()=>{try{await navigator.clipboard.writeText(text);b.textContent='Copied';}catch{b.textContent='Copy unavailable';}setTimeout(()=>{b.textContent=label;},1800);};
  return b;
 }
-export function renderMarkdown(target,text){
+export function renderMarkdown(target,text,sources=[]){
  for(const block of parseBlocks(text)){
   if(block.type==='code'){
    const box=node('div',null,'prism-code'),head=node('div',null,'prism-code-head'),pre=node('pre');
    head.append(node('span',block.language),copyButton(block.text,'Copy code'));pre.append(node('code',block.text));box.append(head,pre);target.append(box);continue;
   }
-  if(block.type==='list'){const list=node(block.ordered?'ol':'ul');if(block.ordered)list.start=block.start;for(const item of block.items){const li=node('li');appendInline(li,item);list.append(li);}target.append(list);continue;}
+  if(block.type==='list'){const list=node(block.ordered?'ol':'ul');if(block.ordered)list.start=block.start;for(const item of block.items){const li=node('li');appendInline(li,item,sources);list.append(li);}target.append(list);continue;}
   if(block.type==='rule'){target.append(node('hr'));continue;}
-  if(block.type==='table'){const wrap=node('div',null,'prism-table-wrap'),table=node('table',null,'prism-table'),head=node('thead'),body=node('tbody'),header=node('tr');for(const value of block.headers){const th=node('th');th.scope='col';appendInline(th,value);header.append(th);}head.append(header);for(const row of block.rows){const tr=node('tr');for(const value of row){const td=node('td');appendInline(td,value);tr.append(td);}body.append(tr);}table.append(head,body);wrap.append(table);target.append(wrap);continue;}
-  const n=node(block.type==='heading'?'h'+block.level:block.type==='quote'?'blockquote':'p');appendInline(n,block.text);target.append(n);
+  if(block.type==='table'){const wrap=node('div',null,'prism-table-wrap'),table=node('table',null,'prism-table'),head=node('thead'),body=node('tbody'),header=node('tr');for(const value of block.headers){const th=node('th');th.scope='col';appendInline(th,value,sources);header.append(th);}head.append(header);for(const row of block.rows){const tr=node('tr');for(const value of row){const td=node('td');appendInline(td,value,sources);tr.append(td);}body.append(tr);}table.append(head,body);wrap.append(table);target.append(wrap);continue;}
+  const n=node(block.type==='heading'?'h'+block.level:block.type==='quote'?'blockquote':'p');appendInline(n,block.text,sources);target.append(n);
  }
 }

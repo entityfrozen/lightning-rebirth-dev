@@ -1,6 +1,5 @@
-import {brandAI} from './ai-brand.js';
 import {AI_MODES,resolveMode} from './ai-modes.js';
-import {renderMarkdown,copyButton,safeLink} from './prism-markdown.js';
+import {renderMarkdown,copyButton} from './prism-markdown.js';
 
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const glyphs={send:'m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13',plus:'M12 5v14M5 12h14',globe:'M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',up:'M12 19V5m-6 6 6-6 6 6',down:'M12 5v14m-6-6 6 6 6-6',bolt:'m13 2-9 12h7l-1 8 10-12h-7z',brain:'M12 5a4 4 0 0 0-7 3 4 4 0 0 0-1 7 4 4 0 0 0 8 2V5Zm0 0a4 4 0 0 1 7 3 4 4 0 0 1 1 7 4 4 0 0 1-8 2M5 8l3 2m11-2-3 2M8 15l-2 1m10-1 2 1',spark:'m12 2 2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z',code:'m9 6-6 6 6 6m6-12 6 6-6 6',pen:'m4 20 4-1 12-12-4-4L4 15zM13 6l4 4',book:'M12 6c-3-3-7-3-10-2v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 2Zm0 0v15'};
@@ -11,16 +10,16 @@ const modeIcons={instant:'bolt',smart:'brain',ultra:'spark'};
 const modeDescriptions={instant:'Fast everyday answers',smart:'More deliberate reasoning',ultra:'For complex problems'};
 const inflight=new Map();
 export function mountAI(stage,api,user,preferences={},account={}){
- const section=el('section',null,'prism-shell'),head=el('header',null,'prism-header'),identity=el('div',null,'prism-identity'),logo=el('span',null,'prism-mark'),title=brandAI(el('h1')),label=el('div');
- logo.append(mark());label.append(title);identity.append(logo,label);
- const provider=el('span','NVIDIA','prism-provider');provider.title='Prism uses NVIDIA AI, not ChatGPT';identity.append(provider);
+ const section=el('section',null,'prism-shell'),head=el('header',null,'prism-header'),identity=el('div',null,'prism-identity'),logo=el('span',null,'prism-mark');
+ logo.append(mark());const selector=el('select',null,'prism-chat-select');selector.setAttribute('aria-label','Saved conversations');selector.disabled=true;
+ identity.append(logo,selector);
  const reset=button('New chat','prism-button prism-new','plus');head.append(identity,reset);
  reset.title='Start a new conversation';
  const log=el('div',null,'prism-scroll'),thread=el('div',null,'prism-thread');log.append(thread);
  log.setAttribute('aria-label','Prism conversation');log.setAttribute('tabindex','0');
  const dock=el('div',null,'prism-dock'),notice=el('div','Loading your conversation…','prism-notice'),form=el('form',null,'prism-composer'),input=el('textarea');
  notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
- input.placeholder='Ask anything…';input.setAttribute('aria-label',input.placeholder);input.maxLength=4000;input.rows=1;input.value=account.drafts?.ai||'';
+ input.placeholder='Ask anything…';input.setAttribute('aria-label',input.placeholder);input.maxLength=4000;input.rows=1;input.value='';
  const toolbar=el('div',null,'prism-toolbar'),controlsLeft=el('div',null,'prism-tools'),modeWrap=el('div',null,'prism-mode-wrap'),modeButton=button('','prism-button prism-mode-button'),modeMenu=el('div',null,'prism-mode-menu');modeMenu.hidden=true;
  modeButton.setAttribute('aria-label','Reasoning mode');modeButton.setAttribute('aria-expanded','false');
  const search=button('Web','prism-button prism-web','globe');search.setAttribute('aria-label','Search the web');search.append(el('span',null,'prism-switch'));
@@ -28,7 +27,7 @@ export function mountAI(stage,api,user,preferences={},account={}){
  const footer=el('p','Ai can make mistakes','prism-disclaimer');
  const jump=button('Latest','prism-button prism-jump','down');jump.hidden=true;
  controlsLeft.append(modeWrap,search);modeWrap.append(modeButton,modeMenu);toolbar.append(controlsLeft,send);form.append(input,toolbar);dock.append(jump,notice,form,footer);const workspace=el('div',null,'prism-workspace');workspace.append(log,dock);section.append(head,workspace);stage.append(section);
- let history=[],revision=null,busy=false,loaded=false,available=false,searchAvailable=false,webEnabled=preferences.aiSearch!==false,selectedMode=resolveMode(preferences.aiMode),pendingLabel='';
+ let chat='ai',chats=[],history=[],revision=null,busy=false,loaded=false,available=false,searchAvailable=false,webEnabled=preferences.aiSearch!==false,selectedMode=resolveMode(preferences.aiMode),pendingLabel='';
  const scrollBottom=()=>{log.scrollTop=log.scrollHeight;};
  function resizeInput(){input.style.height='auto';input.style.height=Math.min(input.scrollHeight,160)+'px';}
  function showMenu(open){modeMenu.hidden=!open;modeButton.setAttribute('aria-expanded',String(open));}
@@ -39,7 +38,7 @@ export function mountAI(stage,api,user,preferences={},account={}){
  modeButton.onclick=()=>{const open=modeMenu.hidden;showMenu(open);if(open)modeMenu.querySelector('[aria-pressed=true]')?.focus();};modeWrap.addEventListener('focusout',e=>{if(!modeWrap.contains(e.relatedTarget))showMenu(false);});modeWrap.addEventListener('keydown',e=>{if(e.key==='Escape'){showMenu(false);modeButton.focus();}else if(!modeMenu.hidden&&['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();const options=[...modeMenu.children],index=options.indexOf(document.activeElement);const next=e.key==='Home'?0:e.key==='End'?options.length-1:(index+(e.key==='ArrowDown'?1:-1)+options.length)%options.length;options[next]?.focus();}});
  search.onclick=()=>{if(!searchAvailable||busy)return;webEnabled=!webEnabled;updateControls();account.updatePreferences?.({aiSearch:webEnabled});};
  function updateControls(){
-  send.disabled=busy||!loaded||!available||!input.value.trim();reset.disabled=busy||!loaded;modeButton.disabled=busy;search.disabled=busy||!searchAvailable;
+  send.disabled=busy||!loaded||!available||!input.value.trim();reset.disabled=busy||!loaded;selector.disabled=busy||!loaded;modeButton.disabled=busy;search.disabled=busy||!searchAvailable;
   search.setAttribute('aria-pressed',String(webEnabled&&searchAvailable));search.querySelector('span').textContent='Web';search.title=searchAvailable?(webEnabled?'Web search enabled':'Web search disabled'):'Web search is not configured';
   if(busy)showMenu(false);resizeInput();
  }
@@ -55,8 +54,8 @@ export function mountAI(stage,api,user,preferences={},account={}){
   for(const item of history){
    const message=el('article',null,'prism-message '+(item.role==='user'?'user':'assistant'));
    if(item.role==='user'){message.append(el('div',item.content,'prism-user-bubble'));thread.append(message);continue;}
-   const avatar=el('span',null,'prism-avatar');avatar.append(mark());const content=el('div',null,'prism-answer'),meta=el('div',null,'prism-meta');meta.append(el('strong','Prism'));if(item.mode)meta.append(el('span',AI_MODES[resolveMode(item.mode)].label,'prism-mode-tag'));const prose=el('div',null,'prism-prose');renderMarkdown(prose,item.content);content.append(meta,prose);
-   if(item.sources?.length){const sources=el('details',null,'prism-sources'),list=el('div',null,'prism-source-list');let count=0;for(const [index,source] of item.sources.entries()){const href=safeLink(source.url);if(!href)continue;const a=el('a',null,'prism-source');a.href=href;a.target='_blank';a.rel='noopener noreferrer';const copy=el('span',null,'prism-source-copy');copy.append(el('strong',source.title||new URL(href).hostname),el('small',new URL(href).hostname));a.append(el('span',String(index+1),'prism-source-index'),copy);list.append(a);count++;}if(count){sources.append(el('summary',count+' '+(count===1?'source':'sources')),list);content.append(sources);}}
+   const avatar=el('span',null,'prism-avatar');avatar.append(mark());const content=el('div',null,'prism-answer'),meta=el('div',null,'prism-meta');meta.append(el('strong','Prism'));if(item.mode)meta.append(el('span',AI_MODES[resolveMode(item.mode)].label,'prism-mode-tag'));const prose=el('div',null,'prism-prose');renderMarkdown(prose,item.content,item.sources||[]);content.append(meta,prose);
+
    const actions=el('div',null,'prism-response-actions');actions.append(copyButton(item.content,'Copy response'));content.append(actions);message.append(avatar,content);thread.append(message);
   }
   if(busy){const waiting=el('div',null,'prism-thinking'),avatar=el('span',null,'prism-avatar');avatar.append(mark());const dots=el('span',null,'prism-dots');for(let i=0;i<3;i++)dots.append(el('i'));waiting.append(avatar,dots,el('span',pendingLabel||'Working on it…'));thread.append(waiting);}
@@ -64,22 +63,32 @@ export function mountAI(stage,api,user,preferences={},account={}){
   jump.hidden=log.scrollHeight-log.scrollTop-log.clientHeight<100;
  }
  log.addEventListener('scroll',()=>{jump.hidden=log.scrollHeight-log.scrollTop-log.clientHeight<100;});jump.onclick=scrollBottom;
- async function load(){const data=await api('/api/account/ai');history=data.messages;revision=data.revision;loaded=true;if(section.isConnected)draw(true);}
+ function updateSelector(){selector.replaceChildren();for(const item of chats){const option=el('option',item.title);option.value=item.id;selector.append(option);}selector.value=chat;}
+ function applyChat(data,restoreDraft=true){chat=data.chat;chats=data.chats;history=data.messages;revision=data.revision;loaded=true;updateSelector();if(restoreDraft)input.value=account.drafts?.[chat]||'';if(section.isConnected)draw(true);}
+ async function load(){applyChat(await api('/api/account/ai'));}
  async function initialize(){
-  const pending=inflight.get(user.id);if(pending){busy=true;pendingLabel='Finishing your previous request…';updateControls();draw(true);try{await pending;}catch{}busy=false;if(!section.isConnected)return;input.value=account.drafts?.ai||'';}
+  const pending=inflight.get(user.id);if(pending){busy=true;pendingLabel='Finishing your previous request…';updateControls();draw(true);try{await pending;}catch{}busy=false;if(!section.isConnected)return;input.value=account.drafts?.[chat]||'';}
   try{const [,status]=await Promise.all([load(),api('/api/ai/status')]);if(!section.isConnected)return;available=status.ai;searchAvailable=status.search;notice.textContent=available?'':'Prism is not configured yet. Contact an administrator.';}
   catch(e){if(!section.isConnected)return;notice.replaceChildren(el('span',e.message));const retry=button('Retry','prism-button');retry.onclick=()=>{retry.disabled=true;notice.textContent='Connecting…';initialize();};notice.append(retry);}finally{if(section.isConnected){updateControls();draw(true);}}
  }
- reset.onclick=async()=>{if(busy||!loaded||!confirm('Start over? This clears your saved Prism conversation across devices.'))return;busy=true;pendingLabel='Starting a new chat…';updateControls();try{const result=await api('/api/account/ai',{action:'reset',revision});history=result.messages;revision=result.revision;notice.textContent='';}catch(e){notice.textContent=e.message;try{await load();}catch{}}finally{busy=false;updateControls();draw(true);}};
- input.addEventListener('input',()=>{account.saveDraft?.('ai',input.value);updateControls();});
+ async function changeChat(action,target){
+  if(busy||!loaded)return;
+  account.saveDraft?.(chat,input.value);busy=true;updateControls();notice.textContent='';
+  try{applyChat(await api('/api/account/ai',{action,chat:target}));}
+  catch(e){notice.textContent=e.message;updateSelector();}
+  finally{busy=false;updateControls();draw(true);}
+ }
+ reset.onclick=()=>changeChat('create');
+ selector.onchange=()=>changeChat('select',selector.value);
+ input.addEventListener('input',()=>{account.saveDraft?.(chat,input.value);updateControls();});
  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();if(!send.disabled)form.requestSubmit();}});
  form.onsubmit=async e=>{
   e.preventDefault();const content=input.value.trim();if(!content||busy||!available||!loaded||inflight.has(user.id))return;
-  busy=true;history.push({role:'user',content});input.value='';account.saveDraft?.('ai',content);
+  busy=true;history.push({role:'user',content});input.value='';account.saveDraft?.(chat,content);
   const mode=selectedMode;pendingLabel=mode==='instant'?'Responding…':'Thinking…';notice.textContent='';updateControls();draw(true);
   const request=(async()=>{
-   try{const result=await api('/api/ai',{content,revision,search:searchAvailable&&webEnabled,mode});history=result.messages;revision=result.revision;if((account.drafts?.ai||'').trim()===content)account.saveDraft?.('ai','');notice.textContent=result.truncated?'Response reached its token limit. Ask Prism to continue.':'';}
-   catch(err){history.pop();if(!input.value)input.value=content;if(section.isConnected||!(account.drafts?.ai||'').trim())account.saveDraft?.('ai',input.value);notice.textContent=err.message;try{await load();}catch{}}
+   try{const result=await api('/api/ai',{content,revision,chat,search:searchAvailable&&webEnabled,mode});history=result.messages;revision=result.revision;chats=result.chats;updateSelector();if((account.drafts?.[chat]||'').trim()===content)account.saveDraft?.(chat,'');notice.textContent=result.truncated?'Response reached its token limit. Ask Prism to continue.':'';}
+   catch(err){history.pop();if(!input.value)input.value=content;if(section.isConnected||!(account.drafts?.[chat]||'').trim())account.saveDraft?.(chat,input.value);notice.textContent=err.message;try{await load();}catch{}}
   })();
   inflight.set(user.id,request);
   try{await request;}finally{if(inflight.get(user.id)===request)inflight.delete(user.id);busy=false;if(section.isConnected){updateControls();draw();if(!matchMedia('(pointer:coarse)').matches)input.focus();}}

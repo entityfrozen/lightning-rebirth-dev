@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {accountStateRoute,ensureState,writeSlot,readChat} from '../cloudflare/account-state.js';
+import {normalizeDrafts} from '../public/account-state.js';
+test('chat selection preserves legacy conversation and separates accounts',async()=>{
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec("PRAGMA foreign_keys=ON;CREATE TABLE accounts(id TEXT PRIMARY KEY);INSERT INTO accounts VALUES('a'),('b');");
+ const db={prepare(sql){const q=sqlite.prepare(sql);const make=(args=[])=>({bind:(...next)=>make(next),run:async()=>({meta:{changes:Number(q.run(...args).changes)}}),first:async()=>q.get(...args)||null,all:async()=>({results:q.all(...args)})});return make();}};
+ const url=new URL('https://chroma.test/api/account/ai'),args={reply:(status,value)=>Response.json(value,{status}),fail:(status,error)=>Response.json({error},{status}),body:req=>req.json(),limited:async()=>false};
+ const call=(id,input)=>accountStateRoute(new Request(url,input?{method:'POST',headers:{origin:url.origin},body:JSON.stringify(input)}:{}),{DB:db},url,{id},args);
+ await ensureState(db);await writeSlot(db,'a','ai',[{role:'user',content:'Original'}],null);
+ const old=await (await call('a')).json();assert.equal(old.messages[0].content,'Original');
+ const fresh=await (await call('a',{action:'create'})).json();assert.equal(fresh.chats.length,2);assert.deepEqual(fresh.messages,[]);assert.notEqual(fresh.chat,'ai');
+ await writeSlot(db,'a',fresh.chat,[{role:'user',content:'Second'}],fresh.revision);
+ assert.equal((await (await call('a')).json()).chat,fresh.chat);
+ assert.equal((await (await call('a',{action:'select',chat:'ai'})).json()).messages[0].content,'Original');
+ assert.equal(await readChat(db,'b',fresh.chat),null);assert.equal((await call('b',{action:'select',chat:fresh.chat})).status,404);
+ assert.deepEqual(normalizeDrafts({[fresh.chat]:'draft',ai:'old',bad:'no'}),{ai:'old',[fresh.chat]:'draft'});
+ sqlite.close();
+});

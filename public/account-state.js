@@ -31,5 +31,6 @@ export function normalizeWorkspace(raw){
  result.active=seen.has(raw?.active)?raw.active:'home';return result;
 }
 export function normalizeDrafts(raw){
- const out={};for(const name of channels)if(typeof raw?.[name]==='string')out[name]=raw[name].slice(0,name==='ai'?4000:2000);return out;
+ const out={};for(const name of channels)if(typeof raw?.[name]==='string')out[name]=raw[name].slice(0,name==='ai'?4000:2000);
+ for(const name of Object.keys(raw||{}).filter(k=>/^ai:[a-f0-9-]{36}$/.test(k)).slice(0,29))if(typeof raw[name]==='string')out[name]=raw[name].slice(0,4000);return out;
 }

@@ -20,3 +20,11 @@ test('Prism parses Markdown tables without trusting HTML',()=>{
  assert.deepEqual(blocks[1].headers,['Mode','Speed']);
  assert.deepEqual(blocks[1].rows,[['Instant','Fast'],['Smart','<script>']]);
 });
+
+test('inline citations only link to matching safe sources, not code or invented IDs',()=>{
+ const sources=[{url:'https://example.com/a',title:'A'},{url:'javascript:bad',title:'Bad'}];
+ const tokens=inlineTokens('Claim [1] [2] [9] \x60[1]\x60',sources);
+ assert.deepEqual(tokens.filter(x=>x.type==='citation'),[{type:'citation',text:'[1]',url:'https://example.com/a',title:'A'}]);
+ assert.equal(tokens.at(-1).type,'code');
+ assert.equal(inlineTokens('[1]')[0].type,'text');
+});
