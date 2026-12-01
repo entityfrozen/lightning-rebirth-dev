@@ -2,6 +2,7 @@ import {appAsset,embeddedRequest,sessionCookieFor,requestToken,sessionUser} from
 import {accountStateRoute} from './account-state.js';
 import {privacyPolicy,privacyPolicyRoute} from './privacy-policy.js';
 import {personalArtwork,personalArtworkRoute} from './personal-artwork.js';
+import {faviconRoute} from './favicon.js';
 import {adminRoute,audit} from './admin.js';
 import {browserRuntime,browserSchema,browserTicketHash} from './browser-runtime.js';
 import {APP_ORIGIN,isBrowserOrigin,versionOrigin} from '../public/browser-policy.js';
@@ -59,6 +60,7 @@ async function route(req,env,url){
  // Keep public authentication disabled until a disposable account passes runtime tests.
  if(env.AUTH_ENABLED!=='true')return fail(503,'Chroma Cloudflare staging: accounts are not enabled yet.');
  const u=sessionUser(req,await current(db,req)),admin=u?.role==='admin';
+ const faviconResponse=await faviconRoute(req,env,url,u,{reply,fail,body,limited});if(faviconResponse)return faviconResponse;
  const personalResponse=await personalArtworkRoute(req,env,url,u,{reply,fail,body,limited});if(personalResponse)return personalResponse;
  const policyResponse=await privacyPolicyRoute(req,env,url,u,{reply,fail,body,limited});if(policyResponse)return policyResponse;
  const accountState=await accountStateRoute(req,env,url,u,{reply,fail,body,limited});if(accountState)return accountState;

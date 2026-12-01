@@ -2,6 +2,7 @@ import {brandAI} from './ai-brand.js';
 import {accountDefaults,normalizeAccountPreferences,normalizeWorkspace,normalizeDrafts} from './account-state.js';
 import {createAccountSync} from './account-sync.js';
 import {mountSettings} from './settings.js';
+import {applyTabAppearance} from './tab-appearance.js';
 import {readPreferences,applyPreferences} from './preferences.js';
 import {mountAdmin} from './admin.js';
 import {mountRoblox} from './roblox.js';
@@ -36,7 +37,7 @@ const syncNotice=make('div',null,'account-sync-notice');syncNotice.hidden=true;s
 function syncStatus(state,error){syncNotice.hidden=state!=='error';if(state==='error'){syncNotice.replaceChildren(make('span','Account sync failed: '+error.message));const retry=make('button','Retry','chroma-action secondary');retry.onclick=()=>sync?.flush().catch(()=>{});syncNotice.append(retry);}}
 function saveWorkspace(){if(ready)sync.enqueue('workspace',normalizeWorkspace({tabs,active:current.id}));}
 function saveDraft(name,value){accountDrafts[name]=value;if(ready)sync.enqueue('drafts',{[name]:value});}
-function applyAccount(next){preferences=normalizeAccountPreferences(next);applyPreferences(preferences);privacyEnabled=resolvePrivacy(preferences.privacyMode,privacyPolicyState);privacyCover.setEnabled(privacyEnabled);privacyCover.setImage(resolveArtwork(privacyGallery),resolveDefaultArtwork(privacyGallery));updateMotion();}
+function applyAccount(next){preferences=normalizeAccountPreferences(next);applyPreferences(preferences);applyTabAppearance(preferences);privacyEnabled=resolvePrivacy(preferences.privacyMode,privacyPolicyState);privacyCover.setEnabled(privacyEnabled);privacyCover.setImage(resolveArtwork(privacyGallery),resolveDefaultArtwork(privacyGallery));updateMotion();}
 
 function applyGallery(gallery){privacyGallery=gallery;privacyPolicyState=gallery.policy||privacyPolicyState;if(!ready)return;privacyEnabled=resolvePrivacy(preferences.privacyMode,privacyPolicyState);privacyCover.setEnabled(privacyEnabled);privacyCover.setImage(resolveArtwork(gallery),resolveDefaultArtwork(gallery));}
 async function refreshGallery(){try{applyGallery(await api('/api/privacy/gallery'));}catch{/* Retain the last known privacy policy and artwork when offline. */}}
