@@ -28,3 +28,12 @@ test('inline citations only link to matching safe sources, not code or invented 
  assert.equal(tokens.at(-1).type,'code');
  assert.equal(inlineTokens('[1]')[0].type,'text');
 });
+
+test('hidden web citations preserve ordinary numbers, links and inline code',()=>{
+ const tokens=inlineTokens('Claim [1] [9] \x60[1]\x60 [docs](https://example.com)',[{url:'https://example.com'}],{hideCitations:true});
+ assert.equal(tokens.some(x=>x.type==='citation'),false);
+ assert.equal(tokens.some(x=>x.type==='text'&&x.text==='[1]'),false);
+ assert.equal(tokens.some(x=>x.type==='text'&&x.text==='[9]'),true);
+ assert.equal(tokens.some(x=>x.type==='code'&&x.text==='[1]'),true);
+ assert.equal(tokens.some(x=>x.type==='link'),true);
+});

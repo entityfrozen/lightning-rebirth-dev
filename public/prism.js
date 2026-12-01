@@ -11,7 +11,7 @@ const modeDescriptions={instant:'Fast everyday answers',smart:'More deliberate r
 const inflight=new Map();
 export function mountAI(stage,api,user,preferences={},account={}){
  const section=el('section',null,'prism-shell'),head=el('header',null,'prism-header'),identity=el('div',null,'prism-identity'),logo=el('span',null,'prism-mark');
- logo.append(mark());const selector=el('select',null,'prism-chat-select');selector.setAttribute('aria-label','Saved conversations');selector.disabled=true;
+ logo.append(mark());logo.setAttribute('aria-label','Prism');logo.title='Prism';const selector=el('select',null,'prism-chat-select');selector.setAttribute('aria-label','Saved conversations');selector.disabled=true;
  identity.append(logo,selector);
  const reset=button('New chat','prism-button prism-new','plus');head.append(identity,reset);
  reset.title='Start a new conversation';
@@ -54,7 +54,7 @@ export function mountAI(stage,api,user,preferences={},account={}){
   for(const item of history){
    const message=el('article',null,'prism-message '+(item.role==='user'?'user':'assistant'));
    if(item.role==='user'){message.append(el('div',item.content,'prism-user-bubble'));thread.append(message);continue;}
-   const avatar=el('span',null,'prism-avatar');avatar.append(mark());const content=el('div',null,'prism-answer'),meta=el('div',null,'prism-meta');meta.append(el('strong','Prism'));if(item.mode)meta.append(el('span',AI_MODES[resolveMode(item.mode)].label,'prism-mode-tag'));const prose=el('div',null,'prism-prose');renderMarkdown(prose,item.content,item.sources||[]);content.append(meta,prose);
+   const avatar=el('span',null,'prism-avatar');avatar.append(mark());const content=el('div',null,'prism-answer'),meta=el('div',null,'prism-meta');meta.append(el('strong','Prism'));if(item.mode)meta.append(el('span',AI_MODES[resolveMode(item.mode)].label,'prism-mode-tag'));const prose=el('div',null,'prism-prose');renderMarkdown(prose,item.content,item.sources||[],{hideCitations:true});content.append(meta,prose);
 
    const actions=el('div',null,'prism-response-actions');actions.append(copyButton(item.content,'Copy response'));content.append(actions);message.append(avatar,content);thread.append(message);
   }
