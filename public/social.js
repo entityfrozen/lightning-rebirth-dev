@@ -38,15 +38,16 @@ export function mountChat(stage,api,user,preferences={},account={}){
  roomIcon.append(chatIcon('hash'));roomCopy.append(roomTitle,roomDescription);roomHeader.append(roomIcon,roomCopy);
  const log=el('div',null,'social-log'),notice=el('p',null,'social-notice'),suggestions=el('div',null,'mention-suggestions'),{form,input,send}=composer('Message #general',preferences.chatSend);
  input.maxLength=2000;input.rows=1;send.replaceChildren(chatIcon('send'));send.className='community-send';send.setAttribute('aria-label','Send message');send.title='Send message';suggestions.hidden=true;log.setAttribute('aria-label','Messages');log.setAttribute('role','log');log.setAttribute('aria-live','off');
- let channel='general',signature='',loading=false,generation=0,memberRequest=0,typingTimer,unread=0,focusMessage=null;
+ let sending=false,channel='general',signature='',loading=false,generation=0,memberRequest=0,typingTimer,unread=0,focusMessage=null;
  nav.setAttribute('aria-label','Chat channels');
- const inbox=button('','community-nav-item inbox-nav'),badge=el('span','0','inbox-count');badge.hidden=true;inbox.append(chatIcon('inbox'),el('span','Inbox','community-nav-text'),badge);nav.append(inbox,el('div','Channels','community-nav-label'));
+ const inbox=button('','community-nav-item inbox-nav'),badge=el('span','0','inbox-count');badge.hidden=true;inbox.append(chatIcon('inbox'),el('span','Inbox','community-nav-text'),badge);const inboxSlot=el('div',null,'community-inbox-slot');inboxSlot.append(inbox);head.append(inboxSlot);
  const buttons=new Map([['inbox',inbox]]);
- for(const name of channelNames){const b=button('','community-nav-item');b.append(chatIcon(roomInfo[name].icon),el('span',name,'community-nav-text'));buttons.set(name,b);nav.append(b);}
- const profile=el('div',null,'community-profile'),profileAvatar=el('span',(user.username||'?')[0].toUpperCase(),'social-avatar'),profileCopy=el('div');profileCopy.append(el('strong',user.username),el('small',roleName(user.role)));profile.append(profileAvatar,profileCopy);nav.append(profile);
+ for(const name of ['general','announcements','help','off-topic']){const b=button('','community-nav-item');b.append(chatIcon(roomInfo[name].icon),el('span',name,'community-nav-text'));buttons.set(name,b);nav.append(b);}
+
  const markAll=button('Mark all as read','chroma-action secondary');markAll.hidden=true;roomHeader.append(markAll);
- const footer=el('div',null,'community-footer');const jump=button('↓ Latest messages','community-jump');jump.hidden=true;jump.onclick=()=>{log.scrollTop=log.scrollHeight;jump.hidden=true;};footer.append(jump,suggestions,notice,form);log.addEventListener('scroll',()=>{jump.hidden=log.scrollHeight-log.scrollTop-log.clientHeight<100;});main.append(roomHeader,log,footer);layout.append(nav,main);body.append(layout);
+ const footer=el('div',null,'community-footer');const jump=button('↓ Latest messages','community-jump');jump.hidden=true;jump.onclick=()=>{log.scrollTop=log.scrollHeight;jump.hidden=true;};footer.append(jump,suggestions,notice,form);log.addEventListener('scroll',()=>{jump.hidden=log.scrollHeight-log.scrollTop-log.clientHeight<100;});main.append(roomHeader,log,footer);layout.append(main);head.append(nav);body.append(layout);
  function resizeInput(){input.style.height='auto';input.style.height=Math.min(input.scrollHeight,132)+'px';}
+ function updateSend(){send.disabled=sending||!input.value.trim()||form.hidden;}
  const key=()=>channel;
  const drafts={get:name=>account.drafts?.[name],set:(name,value)=>account.saveDraft?.(name,value),delete:name=>account.saveDraft?.(name,'')};
  const setUnread=n=>{unread=n;badge.hidden=!n;badge.textContent=n>99?'99+':String(n);};
@@ -54,21 +55,22 @@ export function mountChat(stage,api,user,preferences={},account={}){
   if(generation>0&&channel!=='inbox')drafts.set(key(),input.value);channel=name;generation++;signature='';focusMessage=messageId;memberRequest++;suggestions.hidden=true;
   for(const [id,b] of buttons){b.classList.toggle('active',id===name);if(id===name)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
   roomIcon.replaceChildren(chatIcon(roomInfo[name].icon));roomTitle.textContent=roomInfo[name].title;roomDescription.textContent=roomInfo[name].description;
-  markAll.hidden=name!=='inbox';form.hidden=name==='inbox'||(name==='announcements'&&!staffRoles.has(user.role));input.value=drafts.get(key())||'';input.placeholder='Message #'+name+' · @ to mention';input.setAttribute('aria-label',input.placeholder);resizeInput();
+  markAll.hidden=name!=='inbox';form.hidden=name==='inbox'||(name==='announcements'&&!staffRoles.has(user.role));input.value=drafts.get(key())||'';input.placeholder='Message #'+name;input.setAttribute('aria-label',input.placeholder);resizeInput();updateSend();
   log.replaceChildren();log.append(el('p','Loading…','social-empty'));notice.textContent='';refresh();
  }
  for(const [name,b] of buttons)b.onclick=()=>pick(name);
- function replyTo(username){if(channel==='inbox'||form.hidden)return;input.value+=(input.value&&!/\s$/.test(input.value)?' ':'')+'@'+username+' ';drafts.set(key(),input.value);resizeInput();input.focus();}
+ function replyTo(username){if(channel==='inbox'||form.hidden)return;input.value+=(input.value&&!/\s$/.test(input.value)?' ':'')+'@'+username+' ';drafts.set(key(),input.value);resizeInput();updateSend();input.focus();}
  async function read(item){try{await api('/api/inbox/read',{id:item.id});signature='';await refreshInboxCount();}catch(e){notice.textContent=e.message;}}
  async function refreshInboxCount(){try{const data=await api('/api/inbox');if(section.isConnected)setUnread(data.unread);}catch{}}
  function drawMessage(item,data,isInbox=false,grouped=false){
-  const row=el('article',null,'community-message'+(isInbox&&!item.isRead?' unread':'')+(grouped?' grouped':''));row.dataset.messageId=item.id;
+  const own=!isInbox&&item.userId===user.id;const row=el('article',null,'community-message'+(isInbox?' inbox-message':'')+(own?' own':'')+(isInbox&&!item.isRead?' unread':'')+(grouped?' grouped':''));row.dataset.messageId=item.id;
   const avatar=el('span',(item.username||'?')[0].toUpperCase(),'social-avatar'),wrap=el('div'),meta=el('div',null,'social-meta');
   const author=button(item.username,'community-author');author.onclick=()=>replyTo(item.username);
   const time=el('time',new Date(item.createdAt).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}));time.dateTime=item.createdAt;
   meta.append(author);if(item.role!=='user'){const role=el('span',roleName(item.role),'social-role');role.dataset.role=item.role;meta.append(role);}meta.append(time);
   if(isInbox)meta.append(el('span',item.channel==='announcements'?'Announcement':'Mention in #'+item.channel,'inbox-kind'));
-  wrap.className='community-message-body';wrap.append(meta,messageText(item.text,user.username));row.append(avatar,wrap);const actions=el('div',null,'community-message-actions');
+  wrap.className='community-message-body';const bubble=el('div',null,'community-bubble');bubble.append(messageText(item.text,user.username));if(!grouped)wrap.append(meta);else{row.setAttribute('aria-label',item.username+' · '+time.textContent);}
+  wrap.append(bubble);row.append(avatar,wrap);const actions=el('div',null,'community-message-actions');
   if(isInbox){const open=iconButton('Open message','arrow');open.onclick=async()=>{await read(item);if(section.isConnected)pick(item.channel,item.id);};actions.append(open);if(!item.isRead){const done=iconButton('Mark read','check');done.onclick=async()=>{await read(item);refresh();};actions.append(done);}}
   else {const reply=iconButton('Mention '+item.username,'reply');reply.onclick=()=>replyTo(item.username);if(!form.hidden)actions.append(reply);
    if(data.canModerate||item.userId===user.id){const remove=iconButton('Delete message','trash','community-icon-action danger');remove.onclick=async()=>{if(!confirm('Delete this message?'))return;try{await api('/api/chat/delete',{id:item.id});signature='';refresh();refreshInboxCount();}catch(e){notice.textContent=e.message;}};actions.append(remove);}
@@ -80,9 +82,9 @@ export function mountChat(stage,api,user,preferences={},account={}){
   try{
    const data=await api(room==='inbox'?'/api/inbox':'/api/chat?channel='+encodeURIComponent(room));
    if(!section.isConnected||token!==generation)return;
-   if(room==='inbox')setUnread(data.unread);else {form.hidden=data.canPost===false;if(data.mutedUntil)notice.textContent='Muted until '+new Date(data.mutedUntil).toLocaleString();else if(notice.textContent.startsWith('Muted until '))notice.textContent='';}
+   if(room==='inbox')setUnread(data.unread);else {form.hidden=data.canPost===false;updateSend();if(data.mutedUntil)notice.textContent='Muted until '+new Date(data.mutedUntil).toLocaleString();else if(notice.textContent.startsWith('Muted until '))notice.textContent='';}
    const items=room==='inbox'?data.items:data.messages,next=JSON.stringify([items,data.canModerate,data.canPost]);if(next===signature&&!focusMessage)return;
-   signature=next;const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<100,previousTop=log.scrollTop,anchor=[...log.children].find(n=>n.dataset.messageId&&n.getBoundingClientRect().bottom>log.getBoundingClientRect().top);const offset=anchor?anchor.getBoundingClientRect().top-log.getBoundingClientRect().top:0;log.replaceChildren();
+   const first=!signature;signature=next;const bottom=first||log.scrollHeight-log.scrollTop-log.clientHeight<100,previousTop=log.scrollTop,anchor=[...log.children].find(n=>n.dataset.messageId&&n.getBoundingClientRect().bottom>log.getBoundingClientRect().top);const offset=anchor?anchor.getBoundingClientRect().top-log.getBoundingClientRect().top:0;log.replaceChildren();
    if(!items.length){const empty=el('div',null,'community-empty'),symbol=el('span',null,'community-empty-icon');symbol.append(chatIcon(roomInfo[room].icon));empty.append(symbol,el('h3',room==='inbox'?'All caught up':room==='announcements'?'No announcements yet':'No messages yet'));if(room!=='inbox'&&room!=='announcements')empty.append(el('p','Start the conversation.'));log.append(empty);}
    let previous=null;for(const item of items){if(room!=='inbox'&&localDay(item.createdAt)&&localDay(previous?.createdAt)!==localDay(item.createdAt)){const date=el('div',null,'community-date');date.append(el('span',new Date(item.createdAt).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'})));log.append(date);}log.append(drawMessage(item,data,room==='inbox',room!=='inbox'&&groupMessage(previous,item)));previous=item;}
    if(focusMessage){const target=[...log.children].find(x=>x.dataset.messageId===focusMessage);if(target){target.classList.add('message-focus');target.scrollIntoView({block:'center'});}else notice.textContent='This message is older than the current channel view.';focusMessage=null;}
@@ -92,13 +94,13 @@ export function mountChat(stage,api,user,preferences={},account={}){
  }
  markAll.onclick=async()=>{markAll.disabled=true;try{await api('/api/inbox/read',{all:true});signature='';await refresh();}catch(e){notice.textContent=e.message;}finally{markAll.disabled=false;}};
  function mentionPrefix(){const end=input.selectionStart;const value=input.value.slice(0,end);const match=/(?:^|[^a-zA-Z0-9_@])@([a-zA-Z0-9_]{1,20})$/.exec(value);return match?{end,word:match[1]}:null;}
- input.addEventListener('input',()=>{resizeInput();drafts.set(key(),input.value);clearTimeout(typingTimer);const seq=++memberRequest;const prefix=mentionPrefix();suggestions.hidden=true;if(!prefix)return;
-  typingTimer=setTimeout(async()=>{try{const data=await api('/api/chat/members?q='+encodeURIComponent(prefix.word));if(seq!==memberRequest||!section.isConnected)return;suggestions.replaceChildren();for(const name of data.members){const b=button('@'+name,'community-nav-item');b.onclick=()=>{const start=prefix.end-prefix.word.length-1;input.setRangeText('@'+name+' ',start,prefix.end,'end');suggestions.hidden=true;drafts.set(key(),input.value);resizeInput();input.focus();};suggestions.append(b);}suggestions.hidden=!data.members.length;}catch{}},180);
+ input.addEventListener('input',()=>{resizeInput();updateSend();drafts.set(key(),input.value);clearTimeout(typingTimer);const seq=++memberRequest;const prefix=mentionPrefix();suggestions.hidden=true;if(!prefix)return;
+  typingTimer=setTimeout(async()=>{try{const data=await api('/api/chat/members?q='+encodeURIComponent(prefix.word));if(seq!==memberRequest||!section.isConnected)return;suggestions.replaceChildren();for(const name of data.members){const b=button('@'+name,'community-nav-item');b.onclick=()=>{const start=prefix.end-prefix.word.length-1;input.setRangeText('@'+name+' ',start,prefix.end,'end');suggestions.hidden=true;drafts.set(key(),input.value);resizeInput();updateSend();input.focus();};suggestions.append(b);}suggestions.hidden=!data.members.length;}catch{}},180);
  });
  input.addEventListener('keydown',e=>{if(e.key==='Escape'){memberRequest++;suggestions.hidden=true;}});
- form.onsubmit=async e=>{e.preventDefault();if(form.hidden||send.disabled)return;const text=input.value.trim(),room=channel,draftKey=key();if(!text)return;send.disabled=true;notice.textContent='Sending…';
+ form.onsubmit=async e=>{e.preventDefault();if(form.hidden||sending||send.disabled)return;const text=input.value.trim(),room=channel,draftKey=key();if(!text)return;sending=true;updateSend();notice.textContent='Sending…';
   try{await api('/api/chat',{channel:room,text});if((drafts.get(draftKey)||'').trim()===text)drafts.delete(draftKey);if(channel===room){if(input.value.trim()===text)input.value='';resizeInput();signature='';suggestions.hidden=true;notice.textContent='';log.scrollTop=log.scrollHeight;refresh();}}
-  catch(e){if(channel===room)notice.textContent=e.message;}finally{send.disabled=false;if(channel===room&&!matchMedia('(pointer:coarse)').matches)input.focus();}
+  catch(e){if(channel===room)notice.textContent=e.message;}finally{sending=false;updateSend();if(channel===room&&!matchMedia('(pointer:coarse)').matches)input.focus();}
  };
  pick(channelNames.includes(preferences.chatChannel)?preferences.chatChannel:'general');refreshInboxCount();const timer=setInterval(()=>{if(!section.isConnected){clearInterval(timer);clearTimeout(typingTimer);return;}refresh();if(channel!=='inbox')refreshInboxCount();},5000);
 }
