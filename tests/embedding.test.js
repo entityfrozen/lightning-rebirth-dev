@@ -44,3 +44,14 @@ test('embedding strips frame headers even when CSP has no ancestor directive',as
  assert.equal(res.headers.get('X-Frame-Options'),null);
  assert.equal(res.headers.get('Content-Security-Policy'),"default-src 'self'; script-src 'self'");
 });
+
+import {isExternalEmbed} from '../public/embed-context.js';
+test('same-origin about:blank wrappers retain normal sessions; external ancestors do not',()=>{
+ const root={origin:'https://chroma.test',document:{}};root.top=root;root.parent=root;
+ const own={origin:root.origin,parent:root,top:root};
+ assert.equal(isExternalEmbed(root),false);assert.equal(isExternalEmbed(own),false);
+ const external={origin:'https://other.test',document:{}};external.top=external;external.parent=external;
+ assert.equal(isExternalEmbed({origin:root.origin,parent:external,top:external}),true);
+ const inaccessible={get origin(){throw Error('Cross-origin');}};
+ assert.equal(isExternalEmbed({origin:root.origin,parent:inaccessible,top:inaccessible}),true);
+});

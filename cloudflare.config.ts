@@ -16,6 +16,8 @@ export default defineConfig({
       VERSION: bindings.versionMetadata(),
       DB: bindings.d1({ id: databaseId, name: 'chroma-db' }),
       ASSETS: bindings.assets(),
+      // Pin ownership to the existing account's immutable ID, not its display name.
+      CHROMA_OWNER_ID: bindings.text('23807e00f46b8561e9851da5'),
       AUTH_ENABLED: bindings.text(process.env.CHROMA_STAGING_AUTH === 'true' ? 'true' : 'false')
     }
   }

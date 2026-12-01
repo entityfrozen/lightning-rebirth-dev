@@ -3,6 +3,7 @@ import {accountDefaults,normalizeAccountPreferences,normalizeWorkspace,normalize
 import {createAccountSync} from './account-sync.js';
 import {mountSettings} from './settings.js';
 import {applyTabAppearance} from './tab-appearance.js';
+import {isExternalEmbed} from './embed-context.js';
 import {readPreferences,applyPreferences} from './preferences.js';
 import {mountAdmin} from './admin.js';
 import {mountRoblox} from './roblox.js';
@@ -46,7 +47,7 @@ async function updatePreferences(next,immediate=true){const patch={};for(const [
 async function updatePersonalArtwork(payload){const result=await api('/api/privacy/personal',payload);applyGallery({...privacyGallery,personal:result.personal});return true;}
 function updatePrivacy(mode){const value=typeof mode==='boolean'?(mode?'on':'off'):mode;return updatePreferences({privacyMode:value,privacy:value==='on'});}
 function updateEngine(value){for(const tab of tabs)disposeBrowser(tab);return updatePreferences({engine:value});}
-async function api(path,data){const payload=data===undefined?undefined:JSON.stringify(data);const response=await fetch(path,{credentials:'same-origin',headers:{...(window.top!==window.self?{'X-Chroma-Embed':'1'}:{}),...(payload===undefined?{}:{'Content-Type':'application/json'})},...(payload===undefined?{}:{method:'POST',body:payload,keepalive:path==='/api/account/state'&&new TextEncoder().encode(payload).byteLength<60000})});const result=await response.json();if(!response.ok)throw Error(result.error||'Request failed');return result;}
+async function api(path,data){const payload=data===undefined?undefined:JSON.stringify(data);const response=await fetch(path,{credentials:'same-origin',headers:{...(isExternalEmbed()?{'X-Chroma-Embed':'1'}:{}),...(payload===undefined?{}:{'Content-Type':'application/json'})},...(payload===undefined?{}:{method:'POST',body:payload,keepalive:path==='/api/account/state'&&new TextEncoder().encode(payload).byteLength<60000})});const result=await response.json();if(!response.ok)throw Error(result.error||'Request failed');return result;}
 function status(element,text,error=false){element.textContent=text;element.classList.toggle('error',error);}
 function link(url,label){const a=make('a',label,'chroma-link');a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;}
 

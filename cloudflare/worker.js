@@ -60,6 +60,7 @@ async function route(req,env,url){
  // Keep public authentication disabled until a disposable account passes runtime tests.
  if(env.AUTH_ENABLED!=='true')return fail(503,'Chroma Cloudflare staging: accounts are not enabled yet.');
  const u=sessionUser(req,await current(db,req)),admin=u?.role==='admin';
+ const owner=admin&&typeof env.CHROMA_OWNER_ID==='string'&&env.CHROMA_OWNER_ID===u.id;
  const faviconResponse=await faviconRoute(req,env,url,u,{reply,fail,body,limited});if(faviconResponse)return faviconResponse;
  const personalResponse=await personalArtworkRoute(req,env,url,u,{reply,fail,body,limited});if(personalResponse)return personalResponse;
  const policyResponse=await privacyPolicyRoute(req,env,url,u,{reply,fail,body,limited});if(policyResponse)return policyResponse;
@@ -78,7 +79,7 @@ async function route(req,env,url){
   if(p==='/api/admin/accounts'||p==='/api/admin/accounts/pending'){
    const pending=p.endsWith('/pending');if(!admin&&!(pending&&u.role==='account_manager'))return fail(403,'Not authorized');
    const rows=(await db.prepare(pending?"SELECT record FROM accounts WHERE json_extract(record,'$.approved')=0 AND coalesce(json_extract(record,'$.reviewStatus'),'')!='rejected' AND coalesce(json_extract(record,'$.role'),'user')='user'":"SELECT record FROM accounts ORDER BY username").all()).results.map(parse);
-   return reply(200,pending?{accounts:rows.map(publicUser)}:{accounts:rows.map(accountRecord),roles});
+   return reply(200,pending?{accounts:rows.map(publicUser)}:{accounts:rows.map(accountRecord),roles,canRemoveAdmin:owner});
   }
   return fail(404,'Not found');
  }
@@ -138,11 +139,33 @@ async function route(req,env,url){
   }else return fail(400,'Unknown action');
   return reply(200,await gallery(db,true,u.id));
  }
+ if(p==='/api/admin/owner/remove-admin'){
+  if(!owner)return fail(403,'Owner access required');
+  if(typeof b.id!=='string'||b.id===u.id)return fail(403,'The owner account is protected');
+  if(await limited(db,req,'owner-remove:'+u.id,5))return fail(429,'Try again later');
+  const actor=await db.prepare('SELECT record,revision FROM accounts WHERE id=?').bind(u.id).first();
+  const verified=parse(actor);
+  if(!active(verified)||verified.role!=='admin'||!await verify(verified,b.password))return fail(403,'Owner password confirmation failed');
+  const row=await db.prepare('SELECT record,revision FROM accounts WHERE id=?').bind(b.id).first(),target=parse(row);
+  if(!target||target.role!=='admin')return fail(404,'Administrator not found');
+  if(b.confirm!==target.username)return fail(400,'Confirm the exact username');
+  // The owner must still be the same active administrator at the moment of
+  // deletion. The target's revision and administrator role must also match.
+  const [result]=await db.batch([
+   db.prepare("DELETE FROM accounts WHERE id=? AND id<>? AND revision=? AND json_extract(record,'$.role')='admin' AND EXISTS(SELECT 1 FROM accounts a WHERE a.id=? AND a.revision=? AND json_extract(a.record,'$.role')='admin' AND coalesce(json_extract(a.record,'$.enabled'),1)=1 AND coalesce(json_extract(a.record,'$.approved'),1)=1 AND coalesce(json_extract(a.record,'$.reviewStatus'),'')!='rejected' AND (coalesce(json_extract(a.record,'$.expiresAt'),0)=0 OR json_extract(a.record,'$.expiresAt')>?))").bind(target.id,u.id,row.revision,u.id,actor.revision,Date.now()),
+   db.prepare('DELETE FROM chroma_mentions WHERE user_id=? AND NOT EXISTS(SELECT 1 FROM accounts WHERE id=?)').bind(target.id,target.id),
+   db.prepare('DELETE FROM chroma_inbox_read WHERE user_id=? AND NOT EXISTS(SELECT 1 FROM accounts WHERE id=?)').bind(target.id,target.id)
+  ]);
+  if(!result.meta.changes)return fail(409,'Account changed; refresh and try again');
+  await audit(db,u.username,'owner.admin.remove',target.username+' ('+target.id+')');
+  return reply(200,{ok:true});
+ }
  if(p==='/api/admin/accounts/decision'||p==='/api/admin/accounts/update'){
   const decision=p.endsWith('/decision');if(!admin&&!(decision&&u.role==='account_manager'))return fail(403,'Not authorized');
   if(typeof b.id!=='string')return fail(400,'Invalid account');
   const row=await db.prepare('SELECT record,revision FROM accounts WHERE id=?').bind(b.id).first(),target=parse(row);
   if(!target)return fail(404,'Account not found');
+  if(!decision&&target.role==='admin')return fail(403,'Administrator accounts are protected');
   const next={...target};let revoke=false;
   if(decision){
    if(target.approved!==false||target.reviewStatus==='rejected'||(target.role&&target.role!=='user'))return fail(409,'Not a pending user');
