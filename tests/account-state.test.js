@@ -43,3 +43,17 @@ test('sync keeps failed writes and retries without dropping newer changes',async
  await sync.enqueue('preferences',{privacy:true},true);
  assert.deepEqual(sent,[{slot:'preferences',value:{accent:'mint',privacy:true}}]);
 });
+
+import {resolvePrivacy,resolveArtwork} from '../public/privacy.js';
+test('privacy defaults can be overridden without changing another account',()=>{
+ assert.equal(normalizeAccountPreferences({}).privacyMode,'default');
+ assert.equal(normalizeAccountPreferences({privacy:true}).privacyMode,'on');
+ assert.equal(normalizeAccountPreferences({privacyMode:'off',privacy:true}).privacy,false);
+ assert.equal(resolvePrivacy('default',{enabled:true}),true);
+ assert.equal(resolvePrivacy('off',{enabled:true}),false);
+ assert.equal(resolvePrivacy('on',{enabled:false}),true);
+ const gallery={selected:'a',images:[{id:'a',url:'/a'},{id:'b',url:'/b'}],policy:{shareGallery:false}};
+ assert.equal(resolveArtwork('b',gallery),'/a');
+ assert.equal(resolveArtwork('builtin',gallery),null);
+ assert.equal(resolveArtwork('b',{...gallery,policy:{shareGallery:true}}),'/b');
+});

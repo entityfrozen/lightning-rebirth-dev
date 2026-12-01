@@ -85,7 +85,8 @@ export async function accountStateRoute(req,env,url,user,{reply,fail,body,limite
  if(!value||typeof value!=='object'||Array.isArray(value))return fail(400,'Invalid account data');
  if(slot==='preferences'){
   if(input.initialize===true){const old=await readSlot(db,user.id,slot,null);if(old.revision===null)await writeSlot(db,user.id,slot,normalizeAccountPreferences(value),null);const saved=await readSlot(db,user.id,slot,{});return reply(200,{value:normalizeAccountPreferences(saved.value)});}
-  const next=await mergeSlot(db,user.id,slot,value,normalizeAccountPreferences);
+  const patch={...value};if(!Object.hasOwn(patch,'privacyMode')&&typeof patch.privacy==='boolean')patch.privacyMode=patch.privacy?'on':'off';
+  const next=await mergeSlot(db,user.id,slot,patch,normalizeAccountPreferences);
   return next?reply(200,{value:next}):fail(409,'Settings changed; try again');
  }
  if(slot==='drafts'){const next=await mergeSlot(db,user.id,slot,normalizeDrafts(value),normalizeDrafts);return next?reply(200,{value:next}):fail(409,'Draft changed; try again');}

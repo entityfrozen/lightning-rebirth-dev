@@ -1,5 +1,6 @@
 import {appAsset,embeddedRequest,sessionCookieFor,requestToken,sessionUser} from './embedding.js';
 import {accountStateRoute} from './account-state.js';
+import {privacyPolicy,privacyPolicyRoute} from './privacy-policy.js';
 import {adminRoute,audit} from './admin.js';
 import {browserRuntime,browserSchema,browserTicketHash} from './browser-runtime.js';
 import {APP_ORIGIN,isBrowserOrigin,versionOrigin} from '../public/browser-policy.js';
@@ -48,7 +49,8 @@ async function current(db,req){
 async function gallery(db,admin){
  const results=await db.batch([db.prepare('SELECT image_id FROM privacy_selection WHERE singleton=1'),db.prepare('SELECT id,name FROM artwork ORDER BY rowid')]);
  const selected=results[0].results[0]?.image_id??null;
- return {selected,images:results[1].results.filter(x=>admin||x.id===selected).map(x=>({...x,url:'/api/privacy/image/'+x.id}))};
+ const policy=await privacyPolicy(db);
+ return {selected,policy,images:results[1].results.filter(x=>admin||policy.shareGallery||x.id===selected).map(x=>({...x,url:'/api/privacy/image/'+x.id}))};
 }
 async function route(req,env,url){
  const db=env.DB,p=url.pathname,m=req.method;
@@ -56,6 +58,7 @@ async function route(req,env,url){
  // Keep public authentication disabled until a disposable account passes runtime tests.
  if(env.AUTH_ENABLED!=='true')return fail(503,'Chroma Cloudflare staging: accounts are not enabled yet.');
  const u=sessionUser(req,await current(db,req)),admin=u?.role==='admin';
+ const policyResponse=await privacyPolicyRoute(req,env,url,u,{reply,fail,body,limited});if(policyResponse)return policyResponse;
  const accountState=await accountStateRoute(req,env,url,u,{reply,fail,body,limited});if(accountState)return accountState;
  const management=await adminRoute(req,env,url,u,{reply,fail,body,limited,id});if(management)return management;
  const social=await socialRoute(req,env,url,u,{reply,fail,body,limited,id});if(social)return social;
@@ -64,7 +67,7 @@ async function route(req,env,url){
   if(!u)return fail(401,'Sign in required');
   if(p==='/api/privacy/gallery')return reply(200,await gallery(db,admin));
   if(/^\/api\/privacy\/image\/[a-f0-9]{24}$/.test(p)){
-   const row=await db.prepare('SELECT data FROM artwork WHERE id=? AND (?=1 OR id=(SELECT image_id FROM privacy_selection WHERE singleton=1))').bind(p.split('/').at(-1),admin?1:0).first();
+   const row=await db.prepare('SELECT data FROM artwork WHERE id=? AND (?=1 OR id=(SELECT image_id FROM privacy_selection WHERE singleton=1))').bind(p.split('/').at(-1),admin||(await privacyPolicy(db)).shareGallery?1:0).first();
    if(!row)return fail(404,'Image not found');
    const {type,bytes}=decodeImage(row.data);return new Response(bytes,{headers:{'Content-Type':type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"}});
   }

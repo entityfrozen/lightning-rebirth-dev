@@ -5,20 +5,29 @@ const input=(type='text',value='')=>{const n=el('input',null,'chroma-field');n.t
 const select=(items,value)=>{const n=el('select',null,'chroma-field');for(const [id,label] of items){const o=el('option',label);o.value=id;n.append(o);}n.value=value;return n;};
 const pretty=r=>r.replaceAll('_',' ');
 const stamp=value=>value?new Date(value).toLocaleString():'—';
-export function mountAdmin(stage,api,user,mountGallery){
+export function mountAdmin(stage,api,user,mountGallery,ctx={}){
  const root=el('section',null,'admin-shell'),head=el('header',null,'admin-heading'),nav=el('nav',null,'admin-tabs'),status=el('p',null,'admin-status'),body=el('div',null,'admin-stack');
- head.append(el('h1','Administration'),el('p','Manage Chroma accounts, community safety and integrations.'));
- status.setAttribute('role','status');root.append(head,nav,status,body);stage.append(root);
+ head.append(el('h1','Admin settings'));
+ const aside=el('aside',null,'admin-sidebar'),main=el('main',null,'admin-main'),page=el('header',null,'admin-page-head');aside.append(head,nav);main.append(page,status,body);
+ status.setAttribute('role','status');root.append(aside,main);stage.append(root);
  const admin=user.role==='admin',staff=['admin','moderator','community_manager'].includes(user.role);
- const sections=[...(admin||user.role==='account_manager'?[['requests','Requests']]:[]),...(admin?[['accounts','Accounts'],['providers','API keys'],['embedding','Embedding']]:[]),...(staff?[['moderation','Moderation']]:[]),...(admin?[['artwork','Privacy artwork'],['audit','Audit log']]:[])];
+ const sections=[...(admin?[['overview','Overview']]:[]),...(admin||user.role==='account_manager'?[['requests','Requests']]:[]),...(admin?[['accounts','Accounts'],['providers','API keys'],['embedding','Embedding']]:[]),...(staff?[['moderation','Moderation']]:[]),...(admin?[['artwork','Privacy screen'],['audit','Audit log']]:[])];
  let active='',revision=0;
  function message(text,error=false){status.textContent=text;status.classList.toggle('error',error);}
  function card(title,description){const box=el('section',null,'admin-card');box.append(el('h2',title));if(description)box.append(el('p',description,'admin-muted'));body.append(box);return box;}
  async function mutate(b,path,payload,refresh=true){b.disabled=true;try{await api(path,payload);if(refresh)await load(active);message('Saved.');return true;}catch(e){message(e.message,true);return false;}finally{b.disabled=false;}}
  async function load(section){
-  active=section;const rev=++revision;body.replaceChildren();message('Loading…');for(const b of nav.children)b.classList.toggle('active',b.dataset.section===section);
+  active=section;const rev=++revision;body.replaceChildren();page.replaceChildren(el('h2',sections.find(x=>x[0]===section)?.[1]||'Administration'));main.scrollTop=0;message('Loading…');for(const b of nav.children){b.classList.toggle('active',b.dataset.section===section);b.setAttribute('aria-current',b.dataset.section===section?'page':'false');}
   const live=()=>root.isConnected&&rev===revision;
   try{
+   if(section==='overview'){
+    const [accounts,requests,policy,providers,channels]=await Promise.all([api('/api/admin/accounts'),api('/api/admin/accounts/pending'),api('/api/admin/privacy/policy'),api('/api/admin/providers'),api('/api/chat/channels')]);if(!live())return;
+    const metrics=el('div',null,'admin-metrics');
+    for(const [label,value,target] of [['Accounts',accounts.accounts.length,'accounts'],['Pending requests',requests.accounts.length,'requests'],['Channels',channels.channels.length,'moderation']]){const metric=button('',()=>load(target),'admin-metric');metric.append(el('strong',String(value)),el('span',label));metrics.append(metric);}body.append(metrics);
+    const setup=card('Privacy screen',policy.configured?(policy.enabled?'Enabled by default':'Disabled by default'):'Choose a default for the community.');setup.append(button(policy.configured?'Configure':'Set up privacy screen',()=>load('artwork')));
+    const integrations=card('Integrations');for(const provider of providers.providers){const line=el('div',null,'admin-overview-line');line.append(el('span',provider.name==='nvidia'?'AI':'Web search'),el('span',provider.configured?'Configured':'Not configured','admin-muted'));integrations.append(line);}integrations.append(button('Manage keys',()=>load('providers')));
+    const channelBox=card('Community','Channel creation, appearance and ordering are managed inside Chat.');channelBox.append(button('Open chat',()=>ctx.openScene?.('chat')));
+   }
    if(section==='requests'){
     const {accounts}=await api('/api/admin/accounts/pending');if(!live())return;
     const box=card('Pending requests',accounts.length+' awaiting review');
@@ -54,7 +63,15 @@ export function mountAdmin(stage,api,user,mountGallery){
     const draw=()=>{list.replaceChildren();for(const a of data.members.filter(x=>x.username.toLowerCase().includes(filter.value.toLowerCase()))){const row=el('div',null,'account-row');const duration=select([['15','15 minutes'],['60','1 hour'],['1440','1 day'],['10080','7 days'],['0','Unmute']],'60');const action=button('Apply',()=>mutate(action,'/api/admin/accounts/mute',{id:a.id,minutes:Number(duration.value)}));action.disabled=a.id===user.id||a.role==='admin'||(!admin&&a.role!=='user');row.append(el('span',a.username+(Number(a.mutedUntil)>Date.now()?' · Muted until '+stamp(Number(a.mutedUntil)):'')+' · '+pretty(a.role)),duration,action);list.append(row);}};filter.oninput=draw;draw();
     const messages=card('Recent messages','Latest 100 across all community channels.');for(const m of data.messages){const row=el('div',null,'admin-card');row.append(el('h3',m.username+' · #'+m.channel),el('p',m.text),el('p',stamp(m.createdAt),'admin-muted'));const remove=button('Delete message',()=>{if(confirm('Delete this message?'))mutate(remove,'/api/chat/delete',{id:m.id});},'danger');row.append(remove);messages.append(row);}
    }
-   if(section==='artwork')mountGallery(body);
+   if(section==='artwork'){
+    const policy=await api('/api/admin/privacy/policy');if(!live())return;
+    const box=card('Community default','Set the default for accounts that have not chosen an override.');
+    const form=el('form',null,'chroma-form'),enabled=select([['on','Enabled when unfocused'],['off','Disabled']],policy.enabled?'on':'off'),share=input('checkbox');share.checked=policy.shareGallery;
+    const shareField=field('Allow members to choose from all uploaded artwork',share);shareField.className='admin-check';
+    const save=el('button',policy.configured?'Save defaults':'Set default','chroma-action');save.type='submit';form.append(field('Default behavior',enabled),shareField,el('p','Users can override this setting in their own Settings. Sharing the gallery makes all uploaded images visible to signed-in members.','admin-muted'),save);box.append(form);
+    form.onsubmit=async e=>{e.preventDefault();if(share.checked&&!policy.shareGallery&&!confirm('Share all uploaded artwork with signed-in members?'))return;save.disabled=true;try{await api('/api/admin/privacy/policy',{enabled:enabled.value==='on',shareGallery:share.checked});await ctx.refreshGallery?.();await load('artwork');message('Privacy defaults saved.');}catch(e){message(e.message,true);}finally{save.disabled=false;}};
+    mountGallery(body);
+   }
    if(section==='audit'){const {entries}=await api('/api/admin/audit');if(!live())return;const box=card('Recent moderation activity','Latest 100 actions. API key values are never logged.');const list=el('div',null,'admin-audit');for(const item of entries){const row=el('div');row.append(el('strong',item.actor+' · '+item.action),el('p',item.target),el('time',stamp(item.createdAt)));list.append(row);}if(!entries.length)list.append(el('p','No actions recorded yet.','admin-muted'));box.append(list);}
    if(live())message('');
   }catch(e){if(live())message(e.message,true);}
