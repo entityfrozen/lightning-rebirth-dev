@@ -96,3 +96,43 @@
  .prism-wordmark{font-size:46px}
  .prism-empty .prism-dock{padding-bottom:8px}
 }
+
+/* The approved empty-state reference: one blossom and a quiet glass composer. */
+.chroma-scene:has(>.prism-shell){
+ background:radial-gradient(ellipse at 10% 0%,#a3adc91a,transparent 42%),radial-gradient(ellipse at 98% 100%,#9198b01a,transparent 42%),linear-gradient(155deg,#111217b8,#090a0de8);
+ backdrop-filter:blur(20px);
+}
+.prism-shell{--prism-content:900px}
+.prism-header{border-bottom:1px solid #ffffff15;background:#15161b38}
+.prism-provider{font-size:10px;color:#a5a5b0;padding-left:10px;margin-left:2px;border-left:1px solid #ffffff20;letter-spacing:.02em}
+.prism-empty .prism-thread{padding-top:24px;padding-bottom:clamp(38px,6.5vh,72px)}
+.prism-welcome-logo{display:block;width:clamp(76px,11vw,116px);height:auto;aspect-ratio:1;filter:drop-shadow(0 8px 24px #0004);user-select:none;pointer-events:none}
+.prism-empty .prism-dock{padding-bottom:clamp(32px,8vh,90px)}
+.prism-composer,.prism-empty .prism-composer{
+ background:linear-gradient(145deg,#24252cbd,#18191fc9);
+ border-color:#ffffff32;border-radius:23px;padding:17px 17px 13px;
+ box-shadow:0 20px 48px #0004,inset 0 1px 0 #ffffff0e;
+}
+.prism-composer textarea{font-size:16px;min-height:48px;padding:6px 7px 14px}
+.prism-toolbar .prism-mode-button{border:1px solid #ffffff1f;border-radius:24px;background:#ffffff05;padding:8px 13px}
+.prism-toolbar .prism-web{gap:9px;border:0;background:transparent}
+.prism-toolbar .prism-web[aria-pressed=true]{background:transparent;color:#e3e3e9}
+.prism-toolbar .prism-web[aria-pressed=true]::after{display:none}
+.prism-switch{display:block;width:32px;height:19px;border-radius:20px;background:#484950;position:relative;flex-shrink:0;transition:background .18s ease}
+.prism-switch::before{content:'';position:absolute;top:3px;left:3px;width:13px;height:13px;border-radius:50%;background:#bfc0c8;transition:transform .18s ease,background .18s ease}
+.prism-web[aria-pressed=true] .prism-switch{background:color-mix(in srgb,var(--chroma-accent,#ddd) 65%,#313238)}
+.prism-web[aria-pressed=true] .prism-switch::before{transform:translateX(13px);background:#f9f9fa}
+.prism-send{width:42px;height:42px;border-radius:12px;background:#e3e3e9;color:#18191d}
+.prism-send:disabled{background:#4b4d57;color:#eee;opacity:.85}
+.prism-send svg{width:21px;height:21px}
+.prism-disclaimer{font-size:12px;color:#999aa5;margin-top:15px}
+@media(max-width:760px){
+ .prism-provider{font-size:9px;padding-left:6px}
+ .prism-empty .prism-thread{padding-bottom:28px}
+ .prism-empty .prism-dock{padding-bottom:20px}
+ .prism-composer,.prism-empty .prism-composer{padding:12px 10px 10px;border-radius:18px}
+ .prism-toolbar .prism-mode-button{padding:7px 9px}
+ .prism-toolbar .prism-web{gap:5px;padding:6px}
+ .prism-disclaimer{font-size:11px}
+}
+@media(max-height:440px){.prism-empty .prism-thread{padding-block:8px}.prism-welcome-logo{width:46px}.prism-empty .prism-dock{padding-bottom:6px}}
