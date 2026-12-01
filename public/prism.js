@@ -13,7 +13,7 @@ const suggestions=[['code','Build something','Help me plan and write a small web
 const inflight=new Map();
 export function mountAI(stage,api,user,preferences={},account={}){
  const section=el('section',null,'prism-shell'),head=el('header',null,'prism-header'),identity=el('div',null,'prism-identity'),logo=el('span',null,'prism-mark'),title=brandAI(el('h1')),label=el('div');
- logo.append(mark());label.append(title,el('small','CHROMA INTELLIGENCE'));identity.append(logo,label);
+ logo.append(mark());label.append(title);identity.append(logo,label);
  const reset=button('New chat','prism-button prism-new','plus');head.append(identity,reset);
  const log=el('div',null,'prism-scroll'),thread=el('div',null,'prism-thread');log.append(thread);
  log.setAttribute('aria-label','Prism conversation');log.setAttribute('tabindex','0');
@@ -43,7 +43,7 @@ export function mountAI(stage,api,user,preferences={},account={}){
   if(busy)showMenu(false);resizeInput();
  }
  function renderWelcome(){
-  const hero=el('div',null,'prism-welcome'),brand=el('div',null,'prism-hero-brand'),symbol=el('div',null,'prism-hero-mark');symbol.append(mark());brand.append(symbol,el('span','chroma / intelligence','prism-kicker'));
+  const hero=el('div',null,'prism-welcome'),brand=el('div',null,'prism-hero-brand'),symbol=el('div',null,'prism-hero-mark');symbol.append(mark());brand.append(symbol);
   const word=brandAI(el('h2',null,'prism-wordmark')),intro=el('p','Think, create, explore.','prism-intro'),grid=el('div',null,'prism-suggestions');
   for(const [glyph,name,prompt] of suggestions){const b=button(name,'prism-suggestion',glyph);b.onclick=()=>{input.value=prompt;account.saveDraft?.('ai',prompt);updateControls();input.focus();};grid.append(b);}
   hero.append(brand,word,intro,grid);thread.append(hero);
