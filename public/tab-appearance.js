@@ -1,10 +1,14 @@
 import {allowedHost} from './browser-policy.js';
 export const DEFAULT_TAB_TITLE='Chroma';
 export const DEFAULT_TAB_ICON='/assets/chroma-tab.svg';
+// Locally bundled Simple Icons; no network request is required to choose one.
+export const TAB_PRESETS=Object.freeze([{"title":"Google","domain":"google.com","icon":"/assets/tab-presets/google.svg"},{"title":"Wikipedia","domain":"wikipedia.org","icon":"/assets/tab-presets/wikipedia.svg"},{"title":"GitHub","domain":"github.com","icon":"/assets/tab-presets/github.svg"},{"title":"YouTube","domain":"youtube.com","icon":"/assets/tab-presets/youtube.svg"},{"title":"Reddit","domain":"reddit.com","icon":"/assets/tab-presets/reddit.svg"},{"title":"Spotify","domain":"spotify.com","icon":"/assets/tab-presets/spotify.svg"},{"title":"Discord","domain":"discord.com","icon":"/assets/tab-presets/discord.svg"},{"title":"Notion","domain":"notion.so","icon":"/assets/tab-presets/notion.svg"}]);
+const presetIcons=new Set(TAB_PRESETS.map(p=>p.icon));
 export function normalizeTabTitle(value){
  return typeof value==='string'?value.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,80)||DEFAULT_TAB_TITLE:DEFAULT_TAB_TITLE;
 }
 export function normalizeTabIcon(value){
+ if(presetIcons.has(value))return value;
  if(typeof value!=='string'||value.length>66000)return '';
  const match=/^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
  if(!match)return '';
@@ -30,5 +34,5 @@ export function faviconDomain(value){
 export function applyTabAppearance(p,doc=document){
  doc.title=normalizeTabTitle(p.tabTitle);
  const link=doc.getElementById('chroma-tab-icon');
- if(link){const icon=normalizeTabIcon(p.tabIcon);const href=icon||DEFAULT_TAB_ICON;if(link.getAttribute('href')!==href){link.type=icon?'image/png':'image/svg+xml';link.setAttribute('href',href);}}
+ if(link){const icon=normalizeTabIcon(p.tabIcon);const href=icon||DEFAULT_TAB_ICON;if(link.getAttribute('href')!==href){link.type=icon.startsWith('data:')?'image/png':'image/svg+xml';link.setAttribute('href',href);}}
 }

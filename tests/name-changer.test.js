@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeTabTitle,normalizeTabIcon,faviconDomain} from '../public/tab-appearance.js';
+import {normalizeTabTitle,normalizeTabIcon,faviconDomain,TAB_PRESETS,applyTabAppearance} from '../public/tab-appearance.js';
 import {normalizeAccountPreferences} from '../public/account-state.js';
 import {lookupFavicon,faviconRoute} from '../cloudflare/favicon.js';
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=';
@@ -25,4 +25,15 @@ test('favicon finder requires authenticated same-origin POST',async()=>{
  assert.equal((await faviconRoute(new Request(url),{},url,null,args)).status,401);
  assert.equal((await faviconRoute(new Request(url),{},url,{id:'a'},args)).status,405);
  assert.equal((await faviconRoute(new Request(url,{method:'POST',headers:{origin:'https://other.test'}}),{},url,{id:'a'},args)).status,403);
+});
+
+test('local preset paths are allowlisted and title/icon changes apply synchronously',()=>{
+ const preset=TAB_PRESETS.find(x=>x.title==='GitHub');assert.ok(preset);
+ assert.equal(normalizeTabIcon(preset.icon),preset.icon);
+ assert.equal(normalizeTabIcon('/assets/tab-presets/unknown.svg'),'');
+ assert.equal(normalizeTabIcon('/api/privacy/personal/image/012345678901234567890123'),'');
+ assert.equal(normalizeAccountPreferences({tabTitle:preset.title,tabIcon:preset.icon}).tabIcon,preset.icon);
+ const attrs={href:'/assets/chroma-tab.svg'},link={getAttribute:k=>attrs[k],setAttribute:(k,v)=>{attrs[k]=v;}},doc={title:'Chroma',getElementById:()=>link};
+ applyTabAppearance({tabTitle:preset.title,tabIcon:preset.icon},doc);assert.equal(doc.title,preset.title);assert.equal(attrs.href,preset.icon);assert.equal(link.type,'image/svg+xml');
+ applyTabAppearance({tabTitle:'Custom',tabIcon:png},doc);assert.equal(doc.title,'Custom');assert.equal(attrs.href,png);assert.equal(link.type,'image/png');
 });
