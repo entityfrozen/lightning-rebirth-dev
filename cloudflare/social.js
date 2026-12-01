@@ -48,7 +48,7 @@ export async function socialRoute(req,env,url,u,{reply,fail,body,limited,id}){
   return changeChannel(db,u,input,{reply,fail,audit});
  }
  if(p==='/api/inbox/read'){
-  const ids=Array.isArray(input.ids)?[...new Set(input.ids.filter(id=>typeof id==='string'&&id.length<=64))].slice(0,100):typeof input.id==='string'?[input.id]:[];
+  const ids=Array.isArray(input.ids)?[...new Set(input.ids.filter(id=>typeof id==='string'&&id.length<=64))].slice(0,80):typeof input.id==='string'?[input.id]:[];
   if(input.all!==true&&!ids.length)return fail(400,'Invalid notification');
   const filter=input.all===true?'':' AND c.id IN ('+ids.map(()=>'?').join(',')+')';
   const values=[u.id,u.id,u.id,u.id];if(input.all!==true)values.push(...ids);

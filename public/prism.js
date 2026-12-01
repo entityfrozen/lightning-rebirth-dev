@@ -47,17 +47,20 @@ export function mountAI(stage,api,user,preferences={},account={}){
   logo.src='/assets/prism-blossom.svg';logo.alt='OpenAI blossom';logo.width=112;logo.height=112;
   hero.append(logo);thread.append(hero);
  }
+ let displayedChat=null,displayedKeys=new Set();
  function draw(force=false){
   const near=log.scrollHeight-log.scrollTop-log.clientHeight<100,oldTop=log.scrollTop;
   thread.replaceChildren();section.classList.toggle('prism-empty',history.length===0&&!busy&&loaded);
   if(!history.length&&!busy&&loaded)renderWelcome();
-  for(const item of history){
-   const message=el('article',null,'prism-message '+(item.role==='user'?'user':'assistant'));
+  const nextKeys=new Set();if(displayedChat!==chat){displayedKeys.clear();displayedChat=chat;}
+  for(const [index,item] of history.entries()){
+   const message=el('article',null,'prism-message '+(item.role==='user'?'user':'assistant'));const key=index+':'+item.role+':'+item.content;nextKeys.add(key);if(!displayedKeys.has(key)){message.classList.add('prism-arrival');message.style.setProperty('--enter-delay',Math.min(index,5)*32+'ms');}
    if(item.role==='user'){message.append(el('div',item.content,'prism-user-bubble'));thread.append(message);continue;}
    const avatar=el('span',null,'prism-avatar');avatar.append(mark());const content=el('div',null,'prism-answer'),meta=el('div',null,'prism-meta');meta.append(el('strong','Prism'));if(item.mode)meta.append(el('span',AI_MODES[resolveMode(item.mode)].label,'prism-mode-tag'));const prose=el('div',null,'prism-prose');renderMarkdown(prose,item.content,item.sources||[],{hideCitations:true});content.append(meta,prose);
 
    const actions=el('div',null,'prism-response-actions');actions.append(copyButton(item.content,'Copy response'));content.append(actions);message.append(avatar,content);thread.append(message);
   }
+  displayedKeys=nextKeys;
   if(busy){const waiting=el('div',null,'prism-thinking'),avatar=el('span',null,'prism-avatar');avatar.append(mark());const dots=el('span',null,'prism-dots');for(let i=0;i<3;i++)dots.append(el('i'));waiting.append(avatar,dots,el('span',pendingLabel||'Working on it…'));thread.append(waiting);}
   if(force||near)scrollBottom();else log.scrollTop=oldTop;
   jump.hidden=log.scrollHeight-log.scrollTop-log.clientHeight<100;
