@@ -1,6 +1,7 @@
 import {brandAI} from './ai-brand.js';
 import {defaults} from './preferences.js';
 import {mountNameChanger} from './name-changer.js';
+import {openEmbeddedTab} from './embedded-tab.js';
 
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(text,action,cls='pref-button')=>{const b=el('button',text,cls);b.type='button';b.onclick=action;return b;};
@@ -41,7 +42,7 @@ export function mountSettings(stage,ctx){
    row(visual,'Animated background','Play the original Chroma background video.',toggle('Animated background',p.motion,v=>change('motion',v)));
    row(visual,'Reduce motion','Pause decorative motion and interface transitions.',toggle('Reduce motion',p.reducedMotion,v=>change('reducedMotion',v)));
   }
-  if(id==='name'){const card=group(container,'Tab appearance','Change the title and favicon shown on your Chroma browser tab.');mountNameChanger(card,{api,getPreferences,updatePreferences});}
+  if(id==='name'){const card=group(container,'Tab appearance','Change the title and favicon shown on your Chroma browser tab.');mountNameChanger(card,{api,getPreferences,updatePreferences});const launch=group(container,'Open in new tab');row(launch,'Open in about:blank','Open a full-page embedded view of Chroma. Embedded sessions retain their existing member-only permissions.',button('Open in about:blank',()=>{try{openEmbeddedTab();}catch(e){status.textContent=e.message;status.classList.add('pref-warning');}}));}
   if(id==='browser'){
    const card=group(container,'Browsing','Choose your default engine and search provider.');
    row(card,'Browser engine','Scramjet 2.1 is recommended. Legacy engines remain available.',select('Browser engine',[['scramjet2','Scramjet 2.1'],['scramjet','Scramjet 1.1 (Legacy)'],['ultraviolet','Ultraviolet']],getEngine(),v=>saved(updateEngine(v))));

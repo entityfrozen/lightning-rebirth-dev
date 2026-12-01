@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeTabTitle,normalizeTabIcon,faviconDomain,TAB_PRESETS,applyTabAppearance} from '../public/tab-appearance.js';
+import {normalizeTabTitle,normalizeTabIcon,faviconDomain,TAB_PRESETS,applyTabAppearance,BLANK_TAB_TITLE} from '../public/tab-appearance.js';
 import {normalizeAccountPreferences} from '../public/account-state.js';
 import {lookupFavicon,faviconRoute} from '../cloudflare/favicon.js';
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=';
@@ -36,7 +36,7 @@ test('local preset paths are allowlisted and title/icon changes apply synchronou
  const attrs={href:'/assets/chroma-tab.svg'},link={getAttribute:k=>attrs[k],setAttribute:(k,v)=>{attrs[k]=v;}},doc={title:'Chroma',getElementById:()=>link};
  applyTabAppearance({tabTitle:preset.title,tabIcon:preset.icon},doc);assert.equal(doc.title,preset.title);assert.equal(attrs.href,preset.icon);assert.equal(link.type,'image/svg+xml');
  applyTabAppearance({tabTitle:'Custom',tabIcon:png},doc);assert.equal(doc.title,'Custom');assert.equal(attrs.href,png);assert.equal(link.type,'image/png');
- applyTabAppearance({tabTitle:' ',tabIcon:png},doc);assert.equal(doc.title,'\u00a0');
+ applyTabAppearance({tabTitle:' ',tabIcon:png},doc);assert.equal(doc.title,'\u3164');assert.equal(BLANK_TAB_TITLE,'ㅤ');
 });
 
 import {browseIcons,iconLibraryRoute} from '../cloudflare/icon-library.js';
@@ -53,4 +53,13 @@ test('Iconify picker browses safe icon IDs and returns image-only previews',asyn
  const url=new URL('https://chroma.test/api/account/icon-library'),args={fail:(status,error)=>Response.json({error},{status})};
  assert.equal((await iconLibraryRoute(new Request(url),{},url,null,args)).status,401);
  assert.equal((await iconLibraryRoute(new Request(url,{method:'POST',headers:{origin:'https://other.test'}}),{},url,{id:'a'},args)).status,403);
+});
+
+import {openEmbeddedTab} from '../public/embedded-tab.js';
+test('embedded tab opens only the Chroma origin and handles blocked popups',()=>{
+ assert.throws(()=>openEmbeddedTab({open:()=>null}),/blocked/);
+ const node=()=>({style:{},children:[],append(...children){this.children.push(...children);},replaceChildren(...children){this.children=children;}});
+ const doc={head:node(),body:node(),documentElement:node(),createElement:node},tab={document:doc,opener:{},close(){}};
+ const opened=openEmbeddedTab({open:(url,target)=>{assert.equal(url,'about:blank');assert.equal(target,'_blank');return tab;}});
+ assert.equal(opened,tab);assert.equal(tab.opener,null);assert.equal(doc.title,'Chroma');assert.equal(doc.body.children[0].src,'https://chroma-staging.perissological.workers.dev/');assert.equal(doc.body.children[0].title,'Chroma');
 });

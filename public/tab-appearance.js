@@ -1,5 +1,6 @@
 import {allowedHost} from './browser-policy.js';
 export const DEFAULT_TAB_TITLE='Chroma';
+export const BLANK_TAB_TITLE='\u3164';
 export const DEFAULT_TAB_ICON='/assets/chroma-tab.svg';
 // Locally bundled Simple Icons; no network request is required to choose one.
 export const TAB_PRESETS=Object.freeze([{"title":"Google","domain":"google.com","icon":"/assets/tab-presets/google.svg"},{"title":"Wikipedia","domain":"wikipedia.org","icon":"/assets/tab-presets/wikipedia.svg"},{"title":"GitHub","domain":"github.com","icon":"/assets/tab-presets/github.svg"},{"title":"YouTube","domain":"youtube.com","icon":"/assets/tab-presets/youtube.svg"},{"title":"Reddit","domain":"reddit.com","icon":"/assets/tab-presets/reddit.svg"},{"title":"Spotify","domain":"spotify.com","icon":"/assets/tab-presets/spotify.svg"},{"title":"Discord","domain":"discord.com","icon":"/assets/tab-presets/discord.svg"},{"title":"Notion","domain":"notion.so","icon":"/assets/tab-presets/notion.svg"}]);
@@ -37,7 +38,7 @@ export function faviconDomain(value){
 }
 export function applyTabAppearance(p,doc=document){
  const title=normalizeTabTitle(p.tabTitle);
- doc.title=/^[ \u00a0]+$/.test(title)?'\u00a0':title;
+ doc.title=/^[ \u00a0]+$/.test(title)?BLANK_TAB_TITLE:title;
  const link=doc.getElementById('chroma-tab-icon');
  if(link){const icon=normalizeTabIcon(p.tabIcon);const href=icon||DEFAULT_TAB_ICON;if(link.getAttribute('href')!==href){link.type=icon.startsWith('data:')?'image/png':'image/svg+xml';link.setAttribute('href',href);}}
 }
