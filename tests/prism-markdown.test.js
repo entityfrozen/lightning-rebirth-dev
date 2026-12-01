@@ -13,3 +13,10 @@ test('Prism treats model HTML as text and disallows dangerous link schemes',()=>
  assert.equal(inlineTokens('[link](https://example.com)')[0].type,'link');assert.equal(inlineTokens('[link](javascript:evil)')[0].type,'text');
  assert.equal(inlineTokens('**bold**')[0].type,'strong');
 });
+
+test('Prism parses Markdown tables without trusting HTML',()=>{
+ const blocks=parseBlocks('Compare:\n| Mode | Speed |\n| --- | :---: |\n| Instant | Fast |\n| Smart | <script> |');
+ assert.deepEqual(blocks.map(x=>x.type),['paragraph','table']);
+ assert.deepEqual(blocks[1].headers,['Mode','Speed']);
+ assert.deepEqual(blocks[1].rows,[['Instant','Fast'],['Smart','<script>']]);
+});

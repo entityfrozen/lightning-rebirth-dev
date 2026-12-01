@@ -21,3 +21,78 @@
 @media(max-width:760px){.prism-header{padding:10px 12px}.prism-identity small{font-size:8px}.prism-identity h1{font-size:18px}.prism-mark{width:34px;height:34px}.prism-new{min-height:42px;padding:8px}.prism-thread{padding:20px 12px;gap:23px}.prism-message.assistant{grid-template-columns:28px minmax(0,1fr);gap:9px}.prism-avatar{width:28px;height:28px}.prism-avatar svg{width:19px;height:19px}.prism-message.user{max-width:92%}.prism-user-bubble{padding:11px 13px;font-size:14px}.prism-prose{font-size:14px;line-height:1.65}.prism-dock{padding:5px 10px 10px}.prism-composer{border-radius:17px;padding:11px 9px 8px}.prism-composer textarea{font-size:16px}.prism-toolbar .prism-button,.prism-send{height:42px}.prism-send{width:42px}.prism-hero-mark{width:49px;height:49px;border-radius:16px}.prism-hero-mark svg{width:30px;height:30px}.prism-welcome{gap:10px}.prism-wordmark{font-size:clamp(50px,13vw,75px)}.prism-intro{font-size:14px}.prism-suggestions{margin-top:13px;gap:7px}.prism-suggestion{padding:11px 9px;gap:7px;font-size:12px!important}.prism-suggestion svg{width:15px}.prism-mode-menu{max-width:calc(100vw - 48px)}}
 @media(max-height:520px){.prism-hero-brand{display:none}.prism-suggestions{margin-top:5px}.prism-wordmark{font-size:45px}.prism-welcome{gap:5px}}
 @media(prefers-reduced-motion:reduce){.prism-shell *{animation:none!important;transition:none!important}}
+
+/* A single quiet workspace, not a dashboard of cards. */
+.chroma-scene:has(>.prism-shell){
+ background:linear-gradient(180deg,rgba(9,9,11,.68),rgba(9,9,11,.91));
+ backdrop-filter:blur(18px);
+}
+.prism-shell{--prism-content:800px;--prism-gutter:clamp(18px,4vw,40px)}
+.prism-header{padding:12px clamp(16px,3vw,28px);border-bottom:1px solid #ffffff0a}
+.prism-identity{gap:8px}
+.prism-mark{width:30px;height:30px;background:transparent;border:0;border-radius:0}
+.prism-mark svg{width:24px;height:24px}
+.prism-identity h1{margin:0;font-size:18px;letter-spacing:-.045em;font-weight:600}
+.prism-new{border-color:transparent;background:transparent;color:#bcbcc6;min-height:36px}
+.prism-workspace{display:flex;flex:1;min-height:0;flex-direction:column;isolation:isolate}
+.prism-thread{max-width:var(--prism-content);padding:32px var(--prism-gutter);gap:28px}
+.prism-dock{width:min(var(--prism-content),100%);padding:8px var(--prism-gutter) max(15px,env(safe-area-inset-bottom))}
+.prism-empty .prism-workspace{justify-content:center}
+.prism-empty .prism-scroll{flex:0 1 auto;overflow-y:auto}
+.prism-empty .prism-thread{min-height:0;padding:20px var(--prism-gutter) 22px}
+.prism-empty .prism-dock{padding-top:0;padding-bottom:clamp(20px,7vh,72px)}
+.prism-empty .prism-disclaimer{margin-top:14px}
+.prism-welcome{gap:0;margin:0}
+.prism-wordmark{margin:0;font-size:clamp(64px,9vw,112px);font-weight:600;letter-spacing:-.09em;text-shadow:0 0 35px #ffffff30}
+.prism-wordmark .ai-brand-name{font-size:.32em;letter-spacing:-.04em;margin-left:4px;font-weight:500;opacity:.84}
+.prism-composer{padding:15px 14px 12px;border-radius:22px;background:#18181bba;border-color:#ffffff23;box-shadow:0 12px 40px #0004,inset 0 1px #ffffff0a}
+.prism-empty .prism-composer{background:#18181bc9}
+.prism-composer:focus-within{border-color:#ffffff42}
+.prism-composer textarea{min-height:42px;padding:5px 5px 12px}
+.prism-tools{gap:4px}
+.prism-toolbar .prism-button{border-color:transparent;background:transparent;padding:6px 9px;color:#b4b4c0}
+.prism-toolbar .prism-button:hover{background:#ffffff0c;color:#fff}
+.prism-toolbar .prism-web[aria-pressed=true]{color:var(--chroma-accent,#ddd);border-color:transparent;background:#ffffff09}
+.prism-toolbar .prism-web[aria-pressed=true]::after{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
+.prism-send{border-radius:50%;width:36px;height:36px;background:var(--chroma-accent,#eee)}
+.prism-send:disabled{opacity:.25}
+.prism-user-bubble{background:#ffffff0c;border-color:#ffffff12;border-radius:18px 18px 5px 18px}
+.prism-avatar{background:transparent;border:0;color:var(--chroma-accent,#ddd)}
+.prism-meta{margin-bottom:9px}
+.prism-mode-tag{border:0;padding:0;color:#92929e;font-size:11px}
+.prism-prose{font-size:15px;line-height:1.8}
+.prism-copy{font-size:11px!important}
+.prism-notice:not(:empty){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.prism-sources{display:block;margin-top:16px;border-top:1px solid #ffffff12;padding-top:10px}
+.prism-sources summary{cursor:pointer;color:#b4b4bf;font-size:12px;width:max-content}
+.prism-source-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}
+.prism-source{min-width:0;gap:9px;padding:9px;border-color:#ffffff12;background:#ffffff05}
+.prism-source-index{flex-shrink:0!important;display:grid;place-items:center;background:#ffffff0b;border-radius:6px;width:22px;height:22px;color:#b5b5c2}
+.prism-source-copy{display:flex;flex-direction:column;min-width:0;max-width:none!important;gap:3px}
+.prism-source-copy strong,.prism-source-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400;font-size:11px}
+.prism-source-copy small{color:#82828e;font-size:10px}
+.prism-table-wrap{overflow-x:auto;border:1px solid #ffffff17;border-radius:10px}
+.prism-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+.prism-table th,.prism-table td{padding:10px 12px;border-bottom:1px solid #ffffff10;vertical-align:top}
+.prism-table th{background:#ffffff08;font-weight:600}
+.prism-table tr:last-child td{border-bottom:0}
+.prism-mode-option:focus-visible{outline:1px solid var(--chroma-accent,#ddd);outline-offset:-1px}
+@media(max-width:760px){
+ .prism-shell{--prism-gutter:12px}
+ .prism-header{padding:9px 12px}
+ .prism-new{min-height:42px}
+ .prism-thread{padding-top:22px}
+ .prism-prose{font-size:14px;line-height:1.7}
+ .prism-empty .prism-dock{padding-bottom:24px}
+ .prism-empty .prism-thread{padding-bottom:18px}
+ .prism-composer{padding:12px 10px 9px;border-radius:19px}
+ .prism-toolbar .prism-button,.prism-send{min-height:42px}
+ .prism-send{width:42px}
+ .prism-source-list{grid-template-columns:1fr}
+}
+@media(max-height:440px){
+ .prism-empty .prism-workspace{justify-content:flex-end}
+ .prism-empty .prism-thread{padding-block:8px}
+ .prism-wordmark{font-size:46px}
+ .prism-empty .prism-dock{padding-bottom:8px}
+}
