@@ -128,3 +128,20 @@ body[data-chat-style=timeline] .community-message.own{flex-direction:row}body[da
 
 .community-manager{position:absolute;z-index:40;box-shadow:0 0 0 100vmax #0009,0 22px 90px #000a}
 .community-manager:not([open]){display:none}
+
+/* Reorder channels directly in the manager; arrows also work on touch and keyboard. */
+.community-order-hint{font-size:10px;color:#9494a2;line-height:1.5;padding:5px 4px 2px}
+.community-order-row{display:flex;align-items:center;gap:3px;position:relative;border:1px solid transparent;border-radius:9px;min-width:0}
+.community-order-row .community-manager-row{flex:1;min-width:0;padding:8px 4px}
+.community-order-row .community-manager-row span{white-space:nowrap}
+.community-order-grip{color:#8e8e9c;font-size:18px;line-height:1;cursor:grab;padding:4px;user-select:none}
+.community-order-grip:active{cursor:grabbing}
+.community-order-row.dragging{opacity:.42}
+.community-order-row.drop-before{border-top-color:var(--chroma-accent,#ddd)}
+.community-order-row.drop-after{border-bottom-color:var(--chroma-accent,#ddd)}
+.community-order-buttons{display:flex;gap:2px;flex-shrink:0}
+.community-order-step{width:22px;height:28px;background:transparent;color:#b4b4c0;border:0;border-radius:5px;cursor:pointer}
+.community-order-step:not(:disabled):hover{background:#ffffff12;color:#fff}
+.community-order-step:disabled{opacity:.2;cursor:default}
+.community-manager-content{grid-template-columns:230px minmax(0,1fr)}
+@media(max-width:650px){.community-manager-content{grid-template-columns:1fr}.community-manager-list{max-height:190px}.community-order-step{width:38px;height:36px}.community-order-row .community-manager-row{padding:10px 6px}.community-order-grip{display:none}}

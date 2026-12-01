@@ -35,6 +35,12 @@ test('channel CRUD retains messages, protects defaults, and respects staff and u
   assert.equal((await call(member,'/api/chat/channels',{action:'create',name:'coding'})).status,403);
   const created=await (await call(admin,'/api/chat/channels',{action:'create',name:'coding',description:'Code together',color:'mint',icon:'code',position:15,staffOnly:true,broadcast:true})).json();
   const channel=created.channels.find(x=>x.name==='coding');assert.ok(channel);assert.equal(channel.color,'mint');
+  const ordered=created.channels.filter(r=>!r.archived).map(r=>r.id);assert.equal(ordered.at(-1),channel.id);
+  const reversed=[...ordered].reverse();
+  assert.equal((await call(member,'/api/chat/channels',{action:'reorder',ids:reversed})).status,403);
+  assert.equal((await call(admin,'/api/chat/channels',{action:'reorder',ids:ordered.slice(1)})).status,409);
+  assert.equal((await call(admin,'/api/chat/channels',{action:'reorder',ids:[ordered[0],ordered[0]]})).status,400);
+  const reordered=await (await call(admin,'/api/chat/channels',{action:'reorder',ids:reversed})).json();assert.deepEqual(reordered.channels.filter(r=>!r.archived).map(r=>r.id),reversed);
   assert.equal((await call(member,'/api/chat',{channel:channel.id,text:'No'})).status,403);
   const post=await (await call(admin,'/api/chat',{channel:channel.id,text:'Hello @Member'})).json();assert.ok(post.id);
   assert.equal((await (await call(member,'/api/inbox')).json()).unread,1);
@@ -46,6 +52,7 @@ test('channel CRUD retains messages, protects defaults, and respects staff and u
   assert.equal((await (await call(other,'/api/inbox')).json()).unread,1);
   assert.equal((await call(admin,'/api/chat/channels',{action:'archive',id:'general'})).status,400);
   assert.equal((await call(admin,'/api/chat/channels',{action:'update',id:channel.id,name:'development',color:'ocean'})).status,200);
+  assert.deepEqual((await (await call(member,'/api/chat/channels')).json()).channels.map(r=>r.id),reversed);
   assert.equal((await (await call(member,'/api/chat?channel='+channel.id)).json()).messages[0].text,'Hello @Member');
   assert.equal((await call(admin,'/api/chat/channels',{action:'archive',id:channel.id})).status,200);
   assert.equal((await call(member,'/api/chat?channel='+channel.id)).status,404);

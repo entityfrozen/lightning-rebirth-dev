@@ -30,7 +30,14 @@ export function mayPost(room,role){return !!room&&(!room.staffOnly||['admin','co
 export async function changeChannel(db,actor,input,{reply,fail,audit}){
  if(!canManageChannels(actor.role))return fail(403,'Only administrators and community managers can manage channels.');
  const action=input.action,id=input.id;
- if(action==='archive'||action==='restore'){
+ if(action==='reorder'){
+  const ids=input.ids;
+  if(!Array.isArray(ids)||ids.length<2||ids.length>32||!ids.every(channelId)||new Set(ids).size!==ids.length)return fail(400,'Invalid channel order.');
+  const order=JSON.stringify(ids);
+  const result=await db.prepare("UPDATE chroma_channels SET position=(SELECT (CAST(key AS INTEGER)+1)*10 FROM json_each(?) WHERE value=chroma_channels.id) WHERE archived=0 AND (SELECT count(*) FROM chroma_channels WHERE archived=0)=? AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM chroma_channels c WHERE c.id=j.value AND c.archived=0))").bind(order,ids.length,order).run();
+  if(result.meta.changes!==ids.length)return fail(409,'Channels changed. Reopen the editor and try again.');
+  await audit(db,actor.username,'channel.reorder',order);
+ }else if(action==='archive'||action==='restore'){
   if(!channelId(id)||id==='general'||id==='announcements')return fail(400,'General and announcements cannot be removed.');
   const r=await db.prepare('UPDATE chroma_channels SET archived=? WHERE id=? AND archived<>?').bind(action==='archive'?1:0,id,action==='archive'?1:0).run();
   if(!r.meta.changes)return fail(404,'Channel not found or already changed.');
@@ -43,8 +50,8 @@ export async function changeChannel(db,actor,input,{reply,fail,audit}){
   if(target==='general'){value.staffOnly=false;value.broadcast=false;}
   const args=[value.name,value.description,value.color,value.icon,value.staffOnly?1:0,value.broadcast?1:0,value.position];
   const result=action==='create'
-   ?await db.prepare('INSERT OR IGNORE INTO chroma_channels(id,name,description,color,icon,staff_only,broadcast,position) SELECT ?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM chroma_channels)<32').bind(target,...args).run()
-   :await db.prepare('UPDATE OR IGNORE chroma_channels SET name=?,description=?,color=?,icon=?,staff_only=?,broadcast=?,position=? WHERE id=?').bind(...args,target).run();
+   ?await db.prepare('INSERT OR IGNORE INTO chroma_channels(id,name,description,color,icon,staff_only,broadcast,position) SELECT ?,?,?,?,?,?,?,(SELECT coalesce(max(position),0)+10 FROM chroma_channels) WHERE (SELECT count(*) FROM chroma_channels)<32').bind(target,...args.slice(0,6)).run()
+   :await db.prepare('UPDATE OR IGNORE chroma_channels SET name=?,description=?,color=?,icon=?,staff_only=?,broadcast=?,position=position WHERE id=?').bind(...args.slice(0,6),target).run();
   if(!result.meta.changes)return fail(409,'Channel name is already used, the channel is missing, or the 32-channel limit was reached.');
   await audit(db,actor.username,'channel.'+action,target);
  }else return fail(400,'Unknown channel action.');

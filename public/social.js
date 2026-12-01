@@ -123,23 +123,51 @@ export function mountChat(stage,api,user,preferences={},account={}){
  manage.onclick=async()=>{
   if(!canManage)return;const existing=section.querySelector('.community-manager');if(existing){existing.querySelector('button')?.focus();return;}
   const dialog=el('dialog',null,'community-manager');const header=el('div',null,'community-manager-head'),title=el('h2','Channels'),close=button('Close','community-manager-close');header.append(title,close);const content=el('div',null,'community-manager-content'),list=el('div',null,'community-manager-list'),editor=el('form',null,'community-manager-editor'),feedback=el('p',null,'community-manager-feedback');feedback.setAttribute('role','status');content.append(list,editor);dialog.append(header,content,feedback);section.append(dialog);dialog.addEventListener('close',()=>dialog.remove());close.onclick=()=>dialog.close();
-  let all=[],selected=null,busy=false;
+  let all=[],selected=null,busy=false,loaded=false,dragging=null;
   const field=(name,node)=>{const l=el('label',null,'community-manager-field');l.append(el('span',name),node);editor.append(l);return node;};
   const choice=(values)=>{const s=el('select');for(const [id,label] of values){const o=el('option',label);o.value=id;s.append(o);}return s;};
   const name=field('Name',el('input'));name.required=true;name.maxLength=30;name.pattern='[a-z0-9][a-z0-9-]{0,29}';name.placeholder='new-channel';
   const description=field('Description',el('input'));description.maxLength=160;
   const icon=field('Icon',choice([['hash','Hash'],['chat','Chat'],['announce','Announcement'],['help','Help'],['spark','Spark'],['code','Code'],['game','Game']]));
   const color=field('Accent',choice([['neutral','Neutral'],['violet','Violet'],['ocean','Ocean'],['mint','Mint'],['rose','Rose'],['amber','Amber']]));
-  const position=field('Order',el('input'));position.type='number';position.min=0;position.max=999;position.required=true;
   const staff=field('Staff-only posting',el('input'));staff.type='checkbox';
   const broadcast=field('Notify everyone of new posts',el('input'));broadcast.type='checkbox';
   const actions=el('div',null,'community-manager-actions'),save=el('button','Create channel','chroma-action'),archive=button('Delete channel','chroma-action secondary');save.type='submit';actions.append(save,archive);editor.append(actions);
-  function choose(room){selected=room||null;name.value=room?.name||'';description.value=room?.description||'';icon.value=room?.icon||'hash';color.value=room?.color||'neutral';position.value=room?.position??50;staff.checked=!!room?.staffOnly;broadcast.checked=!!room?.broadcast;staff.disabled=broadcast.disabled=room?.id==='general'||room?.id==='announcements';save.textContent=room?'Save changes':'Create channel';archive.hidden=!room||['general','announcements'].includes(room.id);archive.textContent=room?.archived?'Restore channel':'Delete channel';drawList();}
-  function drawList(){list.replaceChildren();const add=button('+ New channel','community-manager-row');add.classList.toggle('active',!selected);add.onclick=()=>choose(null);list.append(add);for(const room of all){const b=button('','community-manager-row');b.classList.toggle('active',selected?.id===room.id);b.append(chatIcon(room.icon),el('span',room.name+(room.archived?' · deleted':'')));b.onclick=()=>choose(room);list.append(b);}}
-  async function mutate(payload){if(busy)return;busy=true;save.disabled=archive.disabled=true;feedback.textContent='Saving…';try{const result=await api('/api/chat/channels',payload);all=result.channels;renderRooms(all.filter(r=>!r.archived),true);const next=payload.id?all.find(r=>r.id===payload.id):all.find(r=>r.name===payload.name);choose(next);feedback.textContent='Saved';refresh();}catch(e){feedback.textContent=e.message;}finally{busy=false;save.disabled=archive.disabled=false;}}
-  editor.onsubmit=e=>{e.preventDefault();mutate({action:selected?'update':'create',id:selected?.id,name:name.value,description:description.value,icon:icon.value,color:color.value,position:Number(position.value),staffOnly:staff.checked,broadcast:broadcast.checked});};
+  function choose(room){selected=room||null;name.value=room?.name||'';description.value=room?.description||'';icon.value=room?.icon||'hash';color.value=room?.color||'neutral';staff.checked=!!room?.staffOnly;broadcast.checked=!!room?.broadcast;staff.disabled=broadcast.disabled=room?.id==='general'||room?.id==='announcements';save.textContent=room?'Save changes':'Create channel';archive.hidden=!room||['general','announcements'].includes(room.id);archive.textContent=room?.archived?'Restore channel':'Delete channel';drawList();}
+  function drawList(){
+   list.replaceChildren();const add=button('+ New channel','community-manager-row');add.classList.toggle('active',!selected);add.disabled=busy||!loaded;add.onclick=()=>choose(null);list.append(add);
+   const active=all.filter(r=>!r.archived);
+   if(active.length)list.append(el('p','Drag to reorder, or use the arrows.','community-order-hint'));
+   for(const room of all){
+    const row=el('div',null,'community-order-row'),b=button('','community-manager-row');row.dataset.roomId=room.id;b.classList.toggle('active',selected?.id===room.id);b.disabled=busy;b.append(chatIcon(room.icon),el('span',room.name+(room.archived?' · deleted':'')));b.onclick=()=>choose(room);
+    if(!room.archived){
+     const grip=el('span','⠿','community-order-grip');grip.title='Drag to reorder '+room.name;grip.setAttribute('aria-hidden','true');grip.draggable=!busy;
+     grip.ondragstart=e=>{if(busy)return e.preventDefault();dragging=room.id;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',room.id);row.classList.add('dragging');};
+     grip.ondragend=()=>{dragging=null;for(const node of list.children)node.classList.remove('dragging','drop-before','drop-after');};
+     row.ondragover=e=>{if(!dragging||dragging===room.id||busy)return;e.preventDefault();e.dataTransfer.dropEffect='move';const rect=row.getBoundingClientRect(),after=e.clientY>rect.top+rect.height/2;row.classList.toggle('drop-before',!after);row.classList.toggle('drop-after',after);};
+     row.ondragleave=e=>{if(!row.contains(e.relatedTarget)){row.classList.remove('drop-before','drop-after');}};
+     row.ondrop=e=>{if(!dragging||busy)return;e.preventDefault();const from=dragging;dragging=null;const rect=row.getBoundingClientRect(),after=e.clientY>rect.top+rect.height/2;for(const node of list.children)node.classList.remove('dragging','drop-before','drop-after');if(from===room.id)return;const ids=active.map(r=>r.id).filter(id=>id!==from),at=ids.indexOf(room.id);if(at<0)return;ids.splice(at+(after?1:0),0,from);reorder(ids,from);};
+     const at=active.findIndex(r=>r.id===room.id);
+     const controls=el('div',null,'community-order-buttons');
+     for(const [offset,label,symbol] of [[-1,'Move up','↑'],[1,'Move down','↓']]){
+      const move=button(symbol,'community-order-step');move.setAttribute('aria-label',label+' '+room.name);move.title=label;move.disabled=busy||at+offset<0||at+offset>=active.length;move.onclick=()=>{const ids=active.map(r=>r.id);[ids[at],ids[at+offset]]=[ids[at+offset],ids[at]];reorder(ids,room.id,offset);};controls.append(move);
+     }
+     row.append(grip,b,controls);
+    }else row.append(b);
+    list.append(row);
+   }
+  }
+  async function reorder(ids,focusId,offset){
+   if(busy||!loaded||ids.join(',')===all.filter(r=>!r.archived).map(r=>r.id).join(','))return;
+   busy=true;save.disabled=archive.disabled=true;feedback.textContent='Saving channel order…';drawList();
+   try{const result=await api('/api/chat/channels',{action:'reorder',ids});all=result.channels;renderRooms(all.filter(r=>!r.archived),true);if(selected)selected=all.find(r=>r.id===selected.id)||null;feedback.textContent='Channel order saved.';}
+   catch(e){feedback.textContent=e.message;try{const data=await api('/api/chat/channels?all=1');all=data.channels;renderRooms(all.filter(r=>!r.archived),true);if(selected)selected=all.find(r=>r.id===selected.id)||null;}catch{}}
+   finally{busy=false;save.disabled=archive.disabled=false;drawList();if(offset){const row=[...list.children].find(n=>n.dataset.roomId===focusId);const step=row?.querySelectorAll('.community-order-step')[offset<0?0:1];if(step&&!step.disabled)step.focus();else row?.querySelector('.community-manager-row')?.focus();}}
+  }
+  async function mutate(payload){if(busy||!loaded)return;busy=true;save.disabled=archive.disabled=true;drawList();feedback.textContent='Saving…';try{const result=await api('/api/chat/channels',payload);all=result.channels;renderRooms(all.filter(r=>!r.archived),true);const next=payload.id?all.find(r=>r.id===payload.id):all.find(r=>r.name===payload.name);choose(next);feedback.textContent='Saved';refresh();}catch(e){feedback.textContent=e.message;}finally{busy=false;save.disabled=archive.disabled=false;drawList();}}
+  editor.onsubmit=e=>{e.preventDefault();mutate({action:selected?'update':'create',id:selected?.id,name:name.value,description:description.value,icon:icon.value,color:color.value,staffOnly:staff.checked,broadcast:broadcast.checked});};
   archive.onclick=()=>{if(!selected)return;if(selected.archived||confirm('Delete #'+selected.name+' from the channel list? Its messages are retained and it can be restored.'))mutate({action:selected.archived?'restore':'archive',id:selected.id});};
-  choose(null);dialog.show();dialog.addEventListener('keydown',e=>{if(e.key==='Escape')dialog.close();});close.focus();save.disabled=true;try{const data=await api('/api/chat/channels?all=1');if(dialog.isConnected){all=data.channels;drawList();save.disabled=false;}}catch(e){feedback.textContent=e.message;}
+  choose(null);dialog.show();dialog.addEventListener('keydown',e=>{if(e.key==='Escape')dialog.close();});close.focus();save.disabled=true;try{const data=await api('/api/chat/channels?all=1');if(dialog.isConnected){all=data.channels;loaded=true;drawList();save.disabled=false;}}catch(e){feedback.textContent=e.message;}
  };
 
  renderRooms(rooms,false);pick(account.initial==='inbox'?'inbox':channelNames.includes(preferences.chatChannel)?preferences.chatChannel:'general');loadRooms().catch(e=>{if(section.isConnected)notice.textContent=e.message;});refreshInboxCount();
