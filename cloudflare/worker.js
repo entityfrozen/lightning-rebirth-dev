@@ -50,7 +50,7 @@ async function gallery(db,admin){
  const results=await db.batch([db.prepare('SELECT image_id FROM privacy_selection WHERE singleton=1'),db.prepare('SELECT id,name FROM artwork ORDER BY rowid')]);
  const selected=results[0].results[0]?.image_id??null;
  const policy=await privacyPolicy(db);
- return {selected,policy,images:results[1].results.filter(x=>admin||policy.shareGallery||x.id===selected).map(x=>({...x,url:'/api/privacy/image/'+x.id}))};
+ return {selected,policy,images:results[1].results.filter(x=>admin||x.id===selected).map(x=>({...x,url:'/api/privacy/image/'+x.id}))};
 }
 async function route(req,env,url){
  const db=env.DB,p=url.pathname,m=req.method;
@@ -67,7 +67,7 @@ async function route(req,env,url){
   if(!u)return fail(401,'Sign in required');
   if(p==='/api/privacy/gallery')return reply(200,await gallery(db,admin));
   if(/^\/api\/privacy\/image\/[a-f0-9]{24}$/.test(p)){
-   const row=await db.prepare('SELECT data FROM artwork WHERE id=? AND (?=1 OR id=(SELECT image_id FROM privacy_selection WHERE singleton=1))').bind(p.split('/').at(-1),admin||(await privacyPolicy(db)).shareGallery?1:0).first();
+   const row=await db.prepare('SELECT data FROM artwork WHERE id=? AND (?=1 OR id=(SELECT image_id FROM privacy_selection WHERE singleton=1))').bind(p.split('/').at(-1),admin?1:0).first();
    if(!row)return fail(404,'Image not found');
    const {type,bytes}=decodeImage(row.data);return new Response(bytes,{headers:{'Content-Type':type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"}});
   }

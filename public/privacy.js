@@ -2,7 +2,7 @@ export const privacyKey=id=>'chroma.privacy.cover.'+String(id);
 export function readPrivacy(storage,id){try{return storage.getItem(privacyKey(id))==='on';}catch{return false;}}
 export function savePrivacy(storage,id,enabled){try{storage.setItem(privacyKey(id),enabled?'on':'off');return true;}catch{return false;}}
 export function resolvePrivacy(mode,policy){return mode==='on'||mode!=='off'&&policy?.enabled===true;}
-export function resolveArtwork(choice,gallery){if(choice==='builtin')return null;const allowed=gallery?.images||[];const found=choice!=='default'&&(gallery?.policy?.shareGallery||choice===gallery?.selected)?allowed.find(x=>x.id===choice):null;return (found||allowed.find(x=>x.id===gallery?.selected))?.url||null;}
+export function resolveArtwork(gallery){return gallery?.images?.find(x=>x.id===gallery.selected)?.url||null;}
 export function shouldCover({enabled,hidden,focused,frameFocused=false}){
  return Boolean(enabled&&(hidden||(!focused&&!frameFocused)));
 }

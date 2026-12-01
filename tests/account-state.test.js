@@ -53,7 +53,8 @@ test('privacy defaults can be overridden without changing another account',()=>{
  assert.equal(resolvePrivacy('off',{enabled:true}),false);
  assert.equal(resolvePrivacy('on',{enabled:false}),true);
  const gallery={selected:'a',images:[{id:'a',url:'/a'},{id:'b',url:'/b'}],policy:{shareGallery:false}};
- assert.equal(resolveArtwork('b',gallery),'/a');
- assert.equal(resolveArtwork('builtin',gallery),null);
- assert.equal(resolveArtwork('b',{...gallery,policy:{shareGallery:true}}),'/b');
+ assert.equal(resolveArtwork(gallery),'/a');
+ assert.equal(resolveArtwork({...gallery,selected:null}),null);
+ assert.equal(resolveArtwork({...gallery,policy:{shareGallery:true}}),'/a');
+ assert.equal(Object.hasOwn(normalizeAccountPreferences({privacyArtwork:'builtin'}),'privacyArtwork'),false);
 });

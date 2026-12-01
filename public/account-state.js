@@ -1,9 +1,8 @@
 import {defaults,normalizePreferences} from './preferences.js';
-export const accountDefaults=Object.freeze({...defaults,engine:'scramjet2',privacy:false,privacyMode:'default',privacyArtwork:'default'});
+export const accountDefaults=Object.freeze({...defaults,engine:'scramjet2',privacy:false,privacyMode:'default'});
 export function normalizeAccountPreferences(raw){
  const privacyMode=['default','on','off'].includes(raw?.privacyMode)?raw.privacyMode:raw?.privacy===true?'on':'default';
- const privacyArtwork=raw?.privacyArtwork==='builtin'||/^[a-f0-9]{24}$/.test(raw?.privacyArtwork||'')?raw.privacyArtwork:'default';
- return {...normalizePreferences(raw),privacyMode,privacyArtwork,engine:['scramjet2','scramjet','ultraviolet'].includes(raw?.engine)?raw.engine:'scramjet2',privacy:privacyMode==='on'};
+ return {...normalizePreferences(raw),privacyMode,engine:['scramjet2','scramjet','ultraviolet'].includes(raw?.engine)?raw.engine:'scramjet2',privacy:privacyMode==='on'};
 }
 export const channels=['general','announcements','help','off-topic','ai'];
 export const initialWorkspace=()=>({tabs:[{id:'home',scene:'home',label:'Home'}],active:'home'});

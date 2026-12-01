@@ -17,6 +17,6 @@ test('site privacy policy is explicit, admin-only, and account-readable',async()
   assert.equal((await call(admin,'/api/admin/privacy/policy',{enabled:true,shareGallery:false})).status,200);
   assert.deepEqual(await (await call(member,'/api/privacy/policy')).json(),{configured:true,enabled:true,shareGallery:false});
   assert.equal((await call(member,'/api/privacy/policy',{enabled:false,shareGallery:true})).status,405);
-  assert.deepEqual(await (await call(admin,'/api/admin/privacy/policy',{enabled:false,shareGallery:true})).json(),{configured:true,enabled:false,shareGallery:true});
+  assert.deepEqual(await (await call(admin,'/api/admin/privacy/policy',{enabled:false,shareGallery:true})).json(),{configured:true,enabled:false,shareGallery:false});
  }finally{sqlite.close();}
 });
