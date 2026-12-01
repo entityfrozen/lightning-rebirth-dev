@@ -15,7 +15,7 @@ export function createPrivacyCover(root){
  const description=document.createElement('p');description.textContent='Your session is still open. Return to Chroma to continue.';
  const artwork=document.createElement('img');artwork.className='privacy-artwork';artwork.alt='';artwork.hidden=true;
  const inner=document.createElement('div');inner.className='privacy-cover-inner';inner.append(symbol,mark,heading,description);cover.append(artwork,inner);document.body.append(cover);
- let enabled=false,previousInert=false,covered=false,timer,imageVersion=0;
+ let enabled=false,previousInert=false,covered=false,timer,imageVersion=0,currentArtwork=undefined;
  function showArtwork(ready){artwork.hidden=!ready;inner.hidden=ready;}
  const update=()=>{
   const next=shouldCover({enabled,hidden:document.hidden,focused:document.hasFocus(),frameFocused:document.activeElement?.tagName==='IFRAME'&&!document.hidden});
@@ -26,5 +26,5 @@ export function createPrivacyCover(root){
  const onBlur=()=>{clearTimeout(timer);timer=setTimeout(update,60);};
  const onFocus=()=>{clearTimeout(timer);update();};
  window.addEventListener('blur',onBlur);window.addEventListener('focus',onFocus);document.addEventListener('visibilitychange',onFocus);
- return {setEnabled(value){enabled=Boolean(value);update();},setImage(url){const version=++imageVersion;showArtwork(false);artwork.onload=null;artwork.onerror=null;artwork.removeAttribute('src');if(typeof url==='string'&&/^\/api\/privacy\/image\/[a-f0-9]{24}$/.test(url)){artwork.onload=()=>{if(version===imageVersion)showArtwork(true);};artwork.onerror=()=>{if(version===imageVersion)showArtwork(false);};artwork.src=url;}}};
+ return {setEnabled(value){enabled=Boolean(value);update();},setImage(url){if(url===currentArtwork)return;currentArtwork=url;const version=++imageVersion;showArtwork(false);artwork.onload=null;artwork.onerror=null;artwork.removeAttribute('src');if(typeof url==='string'&&/^\/api\/privacy\/image\/[a-f0-9]{24}$/.test(url)){artwork.onload=()=>{if(version===imageVersion)showArtwork(true);};artwork.onerror=()=>{if(version===imageVersion){currentArtwork=undefined;showArtwork(false);}};artwork.src=url;}}};
 }

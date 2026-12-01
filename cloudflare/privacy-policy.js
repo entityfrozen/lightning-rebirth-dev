@@ -18,6 +18,6 @@ export async function privacyPolicyRoute(req,env,url,user,{reply,fail,body,limit
  if(await limited(env.DB,req,'privacy-policy:'+user.id,30))return fail(429,'Try again later');
  await privacyPolicy(env.DB);
  await env.DB.prepare('INSERT INTO chroma_privacy_policy(singleton,enabled,shared) VALUES(1,?,?) ON CONFLICT(singleton) DO UPDATE SET enabled=excluded.enabled,shared=excluded.shared').bind(input.enabled?1:0,input.shareGallery?1:0).run();
- await audit(env.DB,user.username,'privacy.default',input.enabled?'on':'off');
+ await audit(env.DB,user.username,'privacy.default',(input.enabled?'on':'off')+'; gallery '+(input.shareGallery?'shared':'private'));
  return reply(200,await privacyPolicy(env.DB));
 }
