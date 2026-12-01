@@ -1,4 +1,4 @@
-import {appAsset,embeddedRequest,sessionCookieFor,requestToken,sessionUser} from './embedding.js';
+import {appAsset,embeddedRequest,sessionCookieFor,requestToken,sessionUser,embeddedSession} from './embedding.js';
 import {accountStateRoute} from './account-state.js';
 import {privacyPolicy,privacyPolicyRoute} from './privacy-policy.js';
 import {personalArtwork,personalArtworkRoute} from './personal-artwork.js';
@@ -60,7 +60,8 @@ async function route(req,env,url){
  // Keep public authentication disabled until a disposable account passes runtime tests.
  if(env.AUTH_ENABLED!=='true')return fail(503,'Chroma Cloudflare staging: accounts are not enabled yet.');
  const u=sessionUser(req,await current(db,req)),admin=u?.role==='admin';
- const owner=admin&&typeof env.CHROMA_OWNER_ID==='string'&&env.CHROMA_OWNER_ID===u.id;
+ // Keep irreversible owner-only account removal outside external frames.
+ const owner=admin&&typeof env.CHROMA_OWNER_ID==='string'&&env.CHROMA_OWNER_ID===u.id&&!embeddedRequest(req)&&!embeddedSession(req);
  const faviconResponse=await faviconRoute(req,env,url,u,{reply,fail,body,limited});if(faviconResponse)return faviconResponse;
  const personalResponse=await personalArtworkRoute(req,env,url,u,{reply,fail,body,limited});if(personalResponse)return personalResponse;
  const policyResponse=await privacyPolicyRoute(req,env,url,u,{reply,fail,body,limited});if(policyResponse)return policyResponse;

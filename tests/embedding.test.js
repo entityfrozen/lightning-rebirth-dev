@@ -21,12 +21,16 @@ test('ordinary Chroma documents omit frame restrictions without changing other C
  const res=await appAsset(new Request('https://example.com/'),{ASSETS});
  assert.equal(res.headers.get('X-Frame-Options'),null);assert.equal(res.headers.get('Content-Security-Policy'),"default-src 'self'");
 });
-test('embedded sessions cannot exercise administrator privileges',()=>{
- const user={id:'a',role:'admin'};
+test('embedded sessions retain verified roles without elevating members',()=>{
  const cookie='__Host-chroma_embed='+'b'.repeat(43);
- assert.equal(sessionUser(new Request('https://example.com',{headers:{cookie}}),user).role,'user');
- assert.equal(sessionUser(new Request('https://example.com',{headers:{cookie:'other=1; '+cookie}}),user).role,'user');
- assert.equal(sessionUser(new Request('https://example.com',{headers:{cookie:'lightning_session='+'a'.repeat(43)}}),user).role,'admin');
+ const embedded=new Request('https://example.com',{headers:{cookie,'X-Chroma-Embed':'1'}});
+ const native=new Request('https://example.com',{headers:{cookie}});
+ for(const role of ['admin','account_manager','community_manager','moderator','support_agent','user']){
+  const user={id:'a',role};
+  assert.equal(sessionUser(embedded,user).role,role);
+  assert.equal(sessionUser(native,user).role,role);
+ }
+ assert.equal(sessionUser(embedded,null),null);
 });
 test('embed administration requires administrator role',async()=>{
  const url=new URL('https://example.com/api/admin/embedding'),fail=(status,error)=>Response.json({error},{status});

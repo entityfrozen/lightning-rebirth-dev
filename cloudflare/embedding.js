@@ -61,11 +61,13 @@ export function requestToken(req){
  return embeddedRequest(req)?embedded:standard||embedded;
 }
 
-// Native image requests may lack the custom header. Never grant staff rights
-// to a partitioned iframe session, even if that header is omitted.
+// Native image requests may lack the custom header. Identify partitioned
+// sessions independently of the header for sensitive owner-only operations.
 export function embeddedSession(req){
  const selected=requestToken(req),cookies=req.headers.get('cookie')||'';
  const embedded=/(?:^|;\s*)__Host-chroma_embed=([A-Za-z0-9_-]{43})(?:;|$)/.exec(cookies)?.[1];
  return !!selected&&selected===embedded;
 }
-export function sessionUser(req,user){return user&&(embeddedRequest(req)||embeddedSession(req))?{...user,role:'user'}:user;}
+// Embedding changes cookie selection, not account authorization. The user
+// must come from a verified session and the current database account record.
+export function sessionUser(_req,user){return user;}

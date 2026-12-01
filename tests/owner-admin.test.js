@@ -10,14 +10,28 @@ test('owner administrator removal requires password, exact confirmation, and an 
  const add=(id,role,token)=>{sqlite.prepare('INSERT INTO accounts(id,username,record) VALUES(?,?,?)').run(id,id,JSON.stringify({id,username:id,role,enabled:true,approved:true,salt,hash}));sqlite.prepare('INSERT INTO sessions(hash,user_id,expires) VALUES(?,?,?)').run(createHash('sha256').update(token).digest('hex'),id,Date.now()+600000);};
  const ownerToken='a'.repeat(43),adminToken='b'.repeat(43),memberToken='c'.repeat(43);
  add('owner','admin',ownerToken);add('secondary','admin',adminToken);add('member','user',memberToken);
+ const staffToken='d'.repeat(43);add('reviewer','account_manager',staffToken);
+ sqlite.prepare('INSERT INTO accounts(id,username,record) VALUES(?,?,?)').run('pending','pending',JSON.stringify({id:'pending',username:'pending',role:'user',enabled:true,approved:false,reviewStatus:'pending'}));
  const db={prepare(sql){const make=(args=[])=>({bind:(...values)=>make(values),run:async()=>({meta:{changes:Number(sqlite.prepare(sql).run(...args).changes)}}),first:async()=>sqlite.prepare(sql).get(...args)||null,all:async()=>({results:sqlite.prepare(sql).all(...args)})});return make();},async batch(queries){sqlite.exec('BEGIN');try{const results=[];for(const q of queries)results.push(await q.run());sqlite.exec('COMMIT');return results;}catch(e){sqlite.exec('ROLLBACK');throw e;}}};
  const env={DB:db,AUTH_ENABLED:'true',CHROMA_OWNER_ID:'owner'};
  const call=(token,path,payload,embedded=false)=>worker.fetch(new Request('https://chroma.test'+path,{method:'POST',headers:{'Content-Type':'application/json',origin:'https://chroma.test',cookie:(embedded?'__Host-chroma_embed':'lightning_session')+'='+token,...(embedded?{'X-Chroma-Embed':'1'}:{})},body:JSON.stringify(payload)}),env);
+ const get=(token,path,header=true)=>worker.fetch(new Request('https://chroma.test'+path,{headers:{cookie:'__Host-chroma_embed='+token,...(header?{'X-Chroma-Embed':'1'}:{})}}),env);
  const path='/api/admin/owner/remove-admin',payload={id:'secondary',confirm:'secondary',password};
  try{
   assert.equal((await call(adminToken,path,payload)).status,403);
   assert.equal((await call(memberToken,path,payload)).status,403);
   assert.equal((await call(ownerToken,path,payload,true)).status,403);
+  assert.equal((await (await get(ownerToken,'/api/me')).json()).user.role,'admin');
+  assert.equal((await (await get(ownerToken,'/api/me',false)).json()).user.role,'admin');
+  assert.equal((await (await get(memberToken,'/api/me')).json()).user.role,'user');
+  assert.equal((await (await get('z'.repeat(43),'/api/me')).json()).user,null);
+  const embeddedAccounts=await (await get(ownerToken,'/api/admin/accounts')).json();assert.equal(embeddedAccounts.canRemoveAdmin,false);assert.ok(embeddedAccounts.accounts.length);
+  assert.equal((await get(memberToken,'/api/admin/accounts/pending')).status,403);
+  assert.equal((await get(staffToken,'/api/admin/accounts')).status,403);
+  assert.equal((await get(staffToken,'/api/admin/accounts/pending')).status,200);
+  assert.equal((await call(memberToken,'/api/admin/accounts/decision',{id:'pending',action:'approve'},true)).status,403);
+  assert.equal((await call(staffToken,'/api/admin/accounts/decision',{id:'pending',action:'approve'},true)).status,200);
+  assert.equal(JSON.parse(sqlite.prepare("SELECT record FROM accounts WHERE id='pending'").get().record).approved,true);
   assert.equal((await call(adminToken,'/api/admin/accounts/update',{id:'owner',password:'unwanted-change'})).status,403);
   assert.equal((await call(ownerToken,path,{id:'owner',confirm:'owner',password})).status,403);
   assert.equal((await call(ownerToken,path,{...payload,password:'wrong'})).status,403);

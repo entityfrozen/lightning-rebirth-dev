@@ -1,5 +1,5 @@
-// A same-origin wrapper can use the normal session. Never trust an inaccessible
-// ancestor: third-party embeddings continue to use member-only cookies.
+// Same-origin wrappers use the normal session; external wrappers use separate
+// partitioned sessions. Both receive the authenticated account's real role.
 export function isExternalEmbed(win=window){
  try{
   let frame=win;
