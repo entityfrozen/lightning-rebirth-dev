@@ -41,13 +41,13 @@ function saveDraft(name,value){accountDrafts[name]=value;if(ready)sync.enqueue('
 function applyAccount(next){preferences=normalizeAccountPreferences(next);applyPreferences(preferences);applyTabAppearance(preferences);privacyEnabled=resolvePrivacy(preferences.privacyMode,privacyPolicyState);privacyCover.setEnabled(privacyEnabled);privacyCover.setImage(resolveArtwork(privacyGallery),resolveDefaultArtwork(privacyGallery));updateMotion();}
 
 function applyGallery(gallery){privacyGallery=gallery;privacyPolicyState=gallery.policy||privacyPolicyState;if(!ready)return;privacyEnabled=resolvePrivacy(preferences.privacyMode,privacyPolicyState);privacyCover.setEnabled(privacyEnabled);privacyCover.setImage(resolveArtwork(gallery),resolveDefaultArtwork(gallery));}
-async function refreshGallery(){try{applyGallery(await api('/api/privacy/gallery'));}catch{/* Retain the last known privacy policy and artwork when offline. */}}
+async function refreshGallery(){try{applyGallery(await api('/api/privacy/gallery',undefined,8000));}catch{/* Retain the last known privacy policy and artwork when offline. */}}
 const scenes={roblox:'Roblox',ai:'Prism',chat:'Chat',inbox:'Inbox',settings:'Settings',account:'Account',admin:'Admin'};
 async function updatePreferences(next,immediate=true){const patch={};for(const [key,value] of Object.entries(next))if(value!==preferences[key])patch[key]=value;applyAccount({...preferences,...patch});if(!Object.keys(patch).length)return true;try{return await sync.enqueue('preferences',patch,immediate);}catch{return false;}}
 async function updatePersonalArtwork(payload){const result=await api('/api/privacy/personal',payload);applyGallery({...privacyGallery,personal:result.personal});return true;}
 function updatePrivacy(mode){const value=typeof mode==='boolean'?(mode?'on':'off'):mode;return updatePreferences({privacyMode:value,privacy:value==='on'});}
 function updateEngine(value){for(const tab of tabs)disposeBrowser(tab);return updatePreferences({engine:value});}
-async function api(path,data){const payload=data===undefined?undefined:JSON.stringify(data);const response=await fetch(path,{credentials:'same-origin',headers:{...(isExternalEmbed()?{'X-Chroma-Embed':'1'}:{}),...(payload===undefined?{}:{'Content-Type':'application/json'})},...(payload===undefined?{}:{method:'POST',body:payload,keepalive:path==='/api/account/state'&&new TextEncoder().encode(payload).byteLength<60000})});const result=await response.json();if(!response.ok)throw Error(result.error||'Request failed');return result;}
+async function api(path,data,timeout){const payload=data===undefined?undefined:JSON.stringify(data);const response=await fetch(path,{credentials:'same-origin',...(timeout?{signal:AbortSignal.timeout(timeout)}:{}),headers:{...(isExternalEmbed()?{'X-Chroma-Embed':'1'}:{}),...(payload===undefined?{}:{'Content-Type':'application/json'})},...(payload===undefined?{}:{method:'POST',body:payload,keepalive:path==='/api/account/state'&&new TextEncoder().encode(payload).byteLength<60000})});const result=await response.json();if(!response.ok){const error=Error(result.error||'Request failed');error.status=response.status;throw error;}return result;}
 function status(element,text,error=false){element.textContent=text;element.classList.toggle('error',error);}
 function link(url,label){const a=make('a',label,'chroma-link');a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;}
 
@@ -116,6 +116,7 @@ function renderAccount(){
 }
 function updateMotion(){const video=$('#bg-video');if(!preferences.motion||preferences.reducedMotion||matchMedia('(prefers-reduced-motion: reduce)').matches||document.hidden)video.pause();else video.play().catch(()=>{});}
 function authScreen(){
+ ready=false;user=null;privacyCover.setEnabled(false);privacyCover.setLocked(true);syncNotice.hidden=true;if($('.auth-cover'))return;
  const cover=make('div',null,'auth-cover chroma-auth');
  const card=make('section',null,'auth-panel');
  const mark=make('div','Chroma','auth-brand');
@@ -176,25 +177,28 @@ function authScreen(){
  };
  form.append(field('Username',name),field('Password',pass),msg,submit);
  card.append(mark,title,form,footer);cover.append(card);document.body.append(cover);
- $('#root').inert=true;
+ privacyCover.setLocked(true);
 }
 async function start(account){
- user=account;$('#root').inert=true;
+ user=account;ready=false;privacyCover.setLocked(true);syncNotice.hidden=false;syncNotice.replaceChildren(make('span','Loading your account…'));
  try{
-  let saved=await api('/api/account/state');
+  let saved=await api('/api/account/state',undefined,12000);
   if(saved.preferences===null){
-   const migrated={...readPreferences(localStorage,user.id),engine:browserEngine(user.id),privacyMode:readPrivacy(localStorage,user.id)?'on':'default'};
-   const result=await api('/api/account/state',{slot:'preferences',value:migrated,initialize:true});
+   let migrated={...accountDefaults};
+   try{migrated={...readPreferences(window.localStorage,user.id),engine:browserEngine(user.id),privacyMode:readPrivacy(window.localStorage,user.id)?'on':'default'};}catch{/* Storage access can be blocked in a third-party iframe. */}
+   const result=await api('/api/account/state',{slot:'preferences',value:migrated,initialize:true},12000);
    saved.preferences=result.value;
   }
   const workspace=normalizeWorkspace(saved.workspace);
   tabs.splice(0,tabs.length,...workspace.tabs);for(const tab of tabs)if(tab.scene==='ai')tab.label='Prism';current=tabs.find(t=>t.id===workspace.active)||tabs[0];history=[current.id];historyIndex=0;
   accountDrafts=normalizeDrafts(saved.drafts);sync=createAccountSync(api,syncStatus);
   $('#admin-nav').hidden=!['admin','moderator','community_manager','account_manager'].includes(user.role);
-  await refreshGallery();$('#root').inert=false;applyAccount(saved.preferences);$('.cloud-sync-name').textContent=user.username;ready=true;paintTabs();render();startInbox();
+  applyAccount(saved.preferences);$('.cloud-sync-name').textContent=user.username;ready=true;paintTabs();
+  try{render();}catch{current=tabs[0];history=[current.id];historyIndex=0;paintTabs();render();}
+  syncNotice.hidden=true;privacyCover.setLocked(false);startInbox();refreshGallery();
  }catch(error){
-  ready=false;$('#root').inert=true;syncNotice.hidden=false;syncNotice.replaceChildren(make('span','Could not load account settings: '+error.message));
-  const retry=make('button','Retry','chroma-action secondary');retry.onclick=()=>{syncNotice.hidden=true;start(account);};syncNotice.append(retry);
+  ready=false;privacyCover.setLocked(true);if(error.status===401){authScreen();return;}syncNotice.hidden=false;syncNotice.replaceChildren(make('span','Could not load account settings: '+error.message));
+  const retry=make('button','Retry','chroma-action secondary');retry.onclick=()=>start(account);const signIn=make('button','Sign in again','chroma-action secondary');signIn.onclick=async()=>{try{await api('/api/logout',{},8000);}catch{}authScreen();};syncNotice.append(retry,signIn);
  }
 }
 window.addEventListener('online',()=>sync?.flush().catch(()=>{}));
@@ -220,4 +224,4 @@ setDrawer(false);
 $('#sidebar-nav-collapse-btn').onclick=()=>{const collapsed=$('#sidebar-nav-section').classList.toggle('collapsed');$('#sidebar-nav-collapse-label').textContent=collapsed?'Expand':'Collapse';$('#sidebar-nav-collapse-btn').setAttribute('aria-expanded',String(!collapsed));};
 $('#focus-btn').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{}};
 document.addEventListener('keydown',e=>{if(!user||!ready)return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='t'){e.preventDefault();newTab();}});document.addEventListener('visibilitychange',updateMotion);matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',updateMotion);
-$('#root').inert=true;applyPreferences(preferences);updateMotion();api('/api/me').then(data=>data.user?start(data.user):authScreen()).catch(()=>authScreen());
+privacyCover.setLocked(true);applyPreferences(preferences);updateMotion();api('/api/me',undefined,12000).then(data=>data.user?start(data.user):authScreen()).catch(()=>authScreen());

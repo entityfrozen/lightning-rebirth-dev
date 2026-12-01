@@ -59,3 +59,17 @@ test('privacy defaults can be overridden without changing another account',()=>{
  assert.equal(resolveArtwork({...gallery,policy:{shareGallery:true}}),'/a');
  assert.equal(Object.hasOwn(normalizeAccountPreferences({privacyArtwork:'builtin'}),'privacyArtwork'),false);
 });
+
+import {createPrivacyCover} from '../public/privacy.js';
+test('privacy cover never restores a stale startup lock and supports visible user recovery',()=>{
+ const node=()=>({hidden:false,inert:false,children:[],listeners:{},append(...nodes){this.children.push(...nodes);},setAttribute(){},addEventListener(name,fn){this.listeners[name]=fn;}});
+ const root=node(),doc={hidden:false,focused:false,hasFocus(){return this.focused;},createElement:node,body:node(),addEventListener(){}},win={addEventListener(){}};
+ const privacy=createPrivacyCover(root,doc,win),cover=doc.body.children[0];
+ privacy.setEnabled(true);assert.equal(root.inert,true);assert.equal(cover.hidden,true);
+ privacy.setLocked(false);assert.equal(cover.hidden,false);assert.equal(root.inert,true);
+ cover.listeners.click({isTrusted:true});assert.equal(root.inert,false);assert.equal(cover.hidden,true);
+ privacy.setLocked(true);cover.listeners.click({isTrusted:true});assert.equal(root.inert,true);
+ doc.focused=true;privacy.setLocked(false);assert.equal(root.inert,false);
+ doc.hidden=true;privacy.setEnabled(true);cover.listeners.click({isTrusted:true});assert.equal(root.inert,true);
+ doc.hidden=false;privacy.setEnabled(false);assert.equal(root.inert,false);
+});

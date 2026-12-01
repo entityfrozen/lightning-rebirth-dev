@@ -28,3 +28,5 @@ body{color:#fff;font-family:Inter,Roboto,system-ui,sans-serif}
 
 /* AI wordmark — compact raised Prism label, no added line height. */
 .ai-brand{white-space:nowrap}.ai-brand .ai-brand-name{font-size:.6em;font-weight:600;vertical-align:super;line-height:0;letter-spacing:.015em;margin-left:2px;color:inherit;opacity:.8;text-transform:none}.sidebar-tab-label.ai-brand{overflow:visible}
+
+.privacy-resume{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);z-index:2;padding:10px 16px;border-radius:10px;border:1px solid #ffffff30;background:#111d;color:#eee;font-size:13px;cursor:pointer}.privacy-resume:focus-visible{outline:2px solid white;outline-offset:3px}.account-sync-notice[hidden]{display:none!important}.account-sync-notice{flex-wrap:wrap}
