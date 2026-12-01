@@ -8,10 +8,13 @@ import {normalizeDrafts,normalizeWorkspace} from '../public/account-state.js';
 function database(){
  const sqlite=new DatabaseSync(':memory:');
  sqlite.exec("PRAGMA foreign_keys=ON;CREATE TABLE accounts(id TEXT PRIMARY KEY,username TEXT,record TEXT);INSERT INTO accounts VALUES('a','Admin','{\"role\":\"admin\"}'),('b','Member','{\"role\":\"user\"}'),('c','Other','{\"role\":\"user\"}');");
- const db={prepare(sql){const q=sqlite.prepare(sql);const make=(args=[])=>({bind:(...next)=>make(next),run:async()=>({meta:{changes:Number(q.run(...args).changes)}}),first:async()=>q.get(...args)||null,all:async()=>({results:q.all(...args)})});return make();},batch:async queries=>Promise.all(queries.map(q=>q.all()))};
- // D1 batch returns row results and change metadata. Dispatch reads vs writes.
- db.prepare=function(sql){const q=sqlite.prepare(sql);const make=(args=[])=>({bind:(...next)=>make(next),run:async()=>({meta:{changes:Number(q.run(...args).changes)}}),first:async()=>q.get(...args)||null,all:async()=>({results:q.all(...args)}),execute:async()=>/^\s*SELECT\b/i.test(sql)?{results:q.all(...args)}:{meta:{changes:Number(q.run(...args).changes)}}});return make();};
- db.batch=async queries=>{const out=[];sqlite.exec('BEGIN');try{for(const q of queries)out.push(await q.execute());sqlite.exec('COMMIT');return out;}catch(e){sqlite.exec('ROLLBACK');throw e;}};
+ const db={
+  prepare(sql){
+   const make=(args=[])=>({bind:(...next)=>make(next),run:async()=>({meta:{changes:Number(sqlite.prepare(sql).run(...args).changes)}}),first:async()=>sqlite.prepare(sql).get(...args)||null,all:async()=>({results:sqlite.prepare(sql).all(...args)}),execute:async()=>/^\s*SELECT\b/i.test(sql)?{results:sqlite.prepare(sql).all(...args)}:{meta:{changes:Number(sqlite.prepare(sql).run(...args).changes)}}});
+   return make();
+  },
+  async batch(queries){const out=[];sqlite.exec('BEGIN');try{for(const q of queries)out.push(await q.execute());sqlite.exec('COMMIT');return out;}catch(e){sqlite.exec('ROLLBACK');throw e;}}
+ };
  return {sqlite,db};
 }
 const admin={id:'a',username:'Admin',role:'admin'},member={id:'b',username:'Member',role:'user'},other={id:'c',username:'Other',role:'user'};
