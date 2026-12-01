@@ -1,5 +1,3 @@
-import {brandAI} from './ai-brand.js';
-import {AI_MODES,resolveMode} from './ai-modes.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(text,cls='chroma-action')=>{const b=el('button',text,cls);b.type='button';return b;};
 const roleName=r=>({user:'Member',admin:'Admin',moderator:'Moderator',community_manager:'Community manager',account_manager:'Account manager',support_agent:'Support'})[r]||'Member';
@@ -12,37 +10,6 @@ function composer(placeholder,sendMode='enter'){
  input.placeholder=placeholder;input.setAttribute('aria-label',placeholder);input.rows=2;input.required=true;send.type='submit';
  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&sendMode==='enter'&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();form.requestSubmit();}});
  form.append(input,send);return {form,input,send};
-}
-function sourceLink(source){
- const link=el('a',source.title||source.url,'social-source');link.href=source.url;link.target='_blank';link.rel='noopener noreferrer';return link;
-}
-export function mountAI(stage,api,user,preferences={},account={}){
- const {section,head,body}=shell(stage,'Prism','Your AI assistant, built into Chroma.');brandAI(head.querySelector('h1'));
- const tools=el('div',null,'social-tools'),toggle=el('input'),label=el('label',' Search the web'),reset=button('New conversation','chroma-action secondary');
- const mode=el('select',null,'ai-mode-select');mode.setAttribute('aria-label','Reasoning mode');for(const [id,config] of Object.entries(AI_MODES)){const opt=el('option',config.label);opt.value=id;mode.append(opt);}mode.value=resolveMode(preferences.aiMode);
- toggle.type='checkbox';toggle.checked=preferences.aiSearch!==false;label.prepend(toggle);tools.append(mode,label,reset);head.append(tools);
- const log=el('div',null,'social-log'),notice=el('p','Loading your conversation…','social-notice'),{form,input,send}=composer('Ask Prism anything…');input.maxLength=4000;input.value=account.drafts?.ai||'';
- body.append(log,notice,form);let history=[],revision=null,busy=false,available=false,loaded=false;
- const controls=()=>{send.disabled=busy||!loaded||!available;reset.disabled=busy||!loaded;mode.disabled=busy;};
- function draw(){
-  log.replaceChildren();
-  if(!history.length){const welcome=el('div',null,'social-empty');welcome.append(el('h2','What are you working on?'),el('p','Ask Prism a question or enable web search for current information.'));log.append(welcome);}
-  for(const item of history){const msg=el('article',null,'social-message '+item.role);msg.append(el('strong',item.role==='user'?'You':'Prism'+(item.mode?' · '+AI_MODES[resolveMode(item.mode)].label:'')),el('p',item.content));if(item.sources?.length){const refs=el('div',null,'social-sources');for(const s of item.sources)refs.append(sourceLink(s));msg.append(refs);}log.append(msg);}
-  log.scrollTop=log.scrollHeight;
- }
- async function load(){const data=await api('/api/account/ai');history=data.messages;revision=data.revision;loaded=true;if(section.isConnected)draw();}
- controls();
- Promise.all([load(),api('/api/ai/status')]).then(([,x])=>{if(!section.isConnected)return;available=x.ai;toggle.disabled=!x.search;if(!x.search)toggle.checked=false;label.title=x.search?'':'Web search is not configured';notice.textContent=available?'':'Prism is not configured yet. Contact an administrator.';controls();}).catch(e=>{notice.textContent=e.message;controls();});
- mode.onchange=()=>account.updatePreferences?.({aiMode:resolveMode(mode.value)});
- toggle.onchange=()=>account.updatePreferences?.({aiSearch:toggle.checked});
- input.oninput=()=>account.saveDraft?.('ai',input.value);
- reset.onclick=async()=>{if(busy||!loaded||!confirm('Start over? This clears your saved Prism conversation across devices.'))return;busy=true;controls();try{const result=await api('/api/account/ai',{action:'reset',revision});history=result.messages;revision=result.revision;notice.textContent='';draw();}catch(e){notice.textContent=e.message;}finally{busy=false;controls();}};
- form.onsubmit=async e=>{e.preventDefault();const content=input.value.trim();if(!content||busy||!available||!loaded)return;
-  busy=true;controls();history.push({role:'user',content});input.value='';draw();const selectedMode=resolveMode(mode.value);notice.textContent=selectedMode==='instant'?'Responding…':selectedMode==='smart'?'Thinking…':'Reasoning deeply…';
-  try{const result=await api('/api/ai',{content,revision,search:toggle.checked,mode:selectedMode});history=result.messages;revision=result.revision;if((account.drafts?.ai||'').trim()===content)account.saveDraft?.('ai','');notice.textContent=result.truncated?'Response reached its token limit. Ask Prism to continue.':'';}
-  catch(err){history.pop();if(!input.value)input.value=content;if(section.isConnected||!(account.drafts?.ai||'').trim())account.saveDraft?.('ai',input.value);notice.textContent=err.message;try{await load();}catch{}}
-  finally{busy=false;controls();if(section.isConnected){draw();input.focus();}}
- };
 }
 const channelNames=['announcements','general','help','off-topic'];
 const staffRoles=new Set(['moderator','community_manager','admin']);
