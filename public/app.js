@@ -8,7 +8,7 @@ import {mountRoblox} from './roblox.js';
 import {mountBrowser,parseAddress,pushAddress,stepAddress,browserEngine} from './browser.js';
 import {mountChat} from './social.js';
 import {mountAI} from './prism.js';
-import {createPrivacyCover,readPrivacy,resolvePrivacy,resolveArtwork} from './privacy.js';
+import {createPrivacyCover,readPrivacy,resolvePrivacy,resolveArtwork,resolveDefaultArtwork} from './privacy.js';
 const socialStyle=document.createElement('link');socialStyle.rel='stylesheet';socialStyle.href='/assets/social.css';document.head.insertBefore(socialStyle,document.querySelector('link[href="/assets/community.css"]'));
 const $=(selector,root=document)=>root.querySelector(selector);
 const $$=(selector,root=document)=>[...root.querySelectorAll(selector)];
@@ -31,17 +31,18 @@ function showBrowser(tab){stage.hidden=true;browserLayer.hidden=false;for(const 
 function browserStep(delta){if(stepAddress(current,delta)){browserLabel(current);disposeBrowser(current);paintTabs();render();saveWorkspace();}}
 homeSearch.onsubmit=e=>{e.preventDefault();openAddress($('input',homeSearch).value);};address.onsubmit=e=>{e.preventDefault();openAddress(addressInput.value);addressInput.blur();};
 const privacyCover=createPrivacyCover($('#root'));
-let privacyEnabled=false,privacyPolicyState={configured:false,enabled:false,shareGallery:false},privacyGallery={selected:null,images:[]},preferences={...accountDefaults},accountDrafts={},sync=null,ready=false;
+let privacyEnabled=false,privacyPolicyState={configured:false,enabled:true,shareGallery:false},privacyGallery={selected:null,images:[]},preferences={...accountDefaults},accountDrafts={},sync=null,ready=false;
 const syncNotice=make('div',null,'account-sync-notice');syncNotice.hidden=true;syncNotice.setAttribute('role','status');document.body.append(syncNotice);
 function syncStatus(state,error){syncNotice.hidden=state!=='error';if(state==='error'){syncNotice.replaceChildren(make('span','Account sync failed: '+error.message));const retry=make('button','Retry','chroma-action secondary');retry.onclick=()=>sync?.flush().catch(()=>{});syncNotice.append(retry);}}
 function saveWorkspace(){if(ready)sync.enqueue('workspace',normalizeWorkspace({tabs,active:current.id}));}
 function saveDraft(name,value){accountDrafts[name]=value;if(ready)sync.enqueue('drafts',{[name]:value});}
-function applyAccount(next){preferences=normalizeAccountPreferences(next);applyPreferences(preferences);privacyEnabled=resolvePrivacy(preferences.privacyMode,privacyPolicyState);privacyCover.setEnabled(privacyEnabled);privacyCover.setImage(resolveArtwork(privacyGallery));updateMotion();}
+function applyAccount(next){preferences=normalizeAccountPreferences(next);applyPreferences(preferences);privacyEnabled=resolvePrivacy(preferences.privacyMode,privacyPolicyState);privacyCover.setEnabled(privacyEnabled);privacyCover.setImage(resolveArtwork(privacyGallery),resolveDefaultArtwork(privacyGallery));updateMotion();}
 
-function applyGallery(gallery){privacyGallery=gallery;privacyPolicyState=gallery.policy||privacyPolicyState;if(!ready)return;privacyEnabled=resolvePrivacy(preferences.privacyMode,privacyPolicyState);privacyCover.setEnabled(privacyEnabled);privacyCover.setImage(resolveArtwork(gallery));}
+function applyGallery(gallery){privacyGallery=gallery;privacyPolicyState=gallery.policy||privacyPolicyState;if(!ready)return;privacyEnabled=resolvePrivacy(preferences.privacyMode,privacyPolicyState);privacyCover.setEnabled(privacyEnabled);privacyCover.setImage(resolveArtwork(gallery),resolveDefaultArtwork(gallery));}
 async function refreshGallery(){try{applyGallery(await api('/api/privacy/gallery'));}catch{/* Retain the last known privacy policy and artwork when offline. */}}
 const scenes={roblox:'Roblox',ai:'Prism',chat:'Chat',inbox:'Inbox',settings:'Settings',account:'Account',admin:'Admin'};
 async function updatePreferences(next){const patch={};for(const [key,value] of Object.entries(next))if(value!==preferences[key])patch[key]=value;applyAccount({...preferences,...patch});if(!Object.keys(patch).length)return true;try{return await sync.enqueue('preferences',patch,true);}catch{return false;}}
+async function updatePersonalArtwork(payload){const result=await api('/api/privacy/personal',payload);applyGallery({...privacyGallery,personal:result.personal});return true;}
 function updatePrivacy(mode){const value=typeof mode==='boolean'?(mode?'on':'off'):mode;return updatePreferences({privacyMode:value,privacy:value==='on'});}
 function updateEngine(value){for(const tab of tabs)disposeBrowser(tab);return updatePreferences({engine:value});}
 async function api(path,data){const payload=data===undefined?undefined:JSON.stringify(data);const response=await fetch(path,{credentials:'same-origin',headers:{...(window.top!==window.self?{'X-Chroma-Embed':'1'}:{}),...(payload===undefined?{}:{'Content-Type':'application/json'})},...(payload===undefined?{}:{method:'POST',body:payload,keepalive:path==='/api/account/state'&&new TextEncoder().encode(payload).byteLength<60000})});const result=await response.json();if(!response.ok)throw Error(result.error||'Request failed');return result;}
@@ -66,7 +67,7 @@ function empty(title,description){const box=make('section',null,'empty-scene');b
 function render(){const home=current.scene==='home';center.classList.toggle('hidden',!home);overlay.classList.toggle('open',!home);stage.replaceChildren();stage.hidden=false;browserLayer.hidden=true;setBrowserAddress();
  if(current.scene==='browser')return showBrowser(current);
  if(home)return;
- if(current.scene==='settings')return mountSettings(stage,{user,api,getPreferences:()=>preferences,updatePreferences,getPrivacy:()=>privacyEnabled,getPrivacyPolicy:()=>privacyPolicyState,getGallery:()=>privacyGallery,refreshGallery,updatePrivacy,getEngine:()=>preferences.engine,updateEngine,openScene});
+ if(current.scene==='settings')return mountSettings(stage,{user,api,getPreferences:()=>preferences,updatePreferences,getPrivacy:()=>privacyEnabled,getPrivacyPolicy:()=>privacyPolicyState,getGallery:()=>privacyGallery,refreshGallery,updatePersonalArtwork,updatePrivacy,getEngine:()=>preferences.engine,updateEngine,openScene});
  if(current.scene==='admin')return mountAdmin(stage,api,user,mountGallery,{refreshGallery,openScene});
  if(current.scene==='roblox')return mountRoblox(stage);
  if(current.scene==='account')return renderAccount();

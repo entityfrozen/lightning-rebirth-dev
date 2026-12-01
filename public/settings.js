@@ -17,7 +17,7 @@ const glyphs={sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2
 function icon(name){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.7');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');svg.innerHTML=glyphs[name]||glyphs.info;return svg;}
 let lastSection='appearance';
 export function mountSettings(stage,ctx){
- const {user,api,getPreferences,updatePreferences,getPrivacy,getPrivacyPolicy,getGallery,refreshGallery,updatePrivacy,getEngine,updateEngine,openScene}=ctx;
+ const {user,api,getPreferences,updatePreferences,getPrivacy,getPrivacyPolicy,getGallery,refreshGallery,updatePersonalArtwork,updatePrivacy,getEngine,updateEngine,openScene}=ctx;
  const root=el('section',null,'pref-shell'),aside=el('aside',null,'pref-sidebar'),main=el('div',null,'pref-main'),nav=el('nav',null,'pref-nav'),panel=el('div',null,'pref-panel'),status=el('p',null,'pref-status');
  const head=el('header',null,'pref-side-head');head.append(el('h1','Settings'));aside.append(head);
  const searchWrap=el('label',null,'pref-search'),search=el('input');search.type='search';search.placeholder='Find a setting';search.setAttribute('aria-label','Find a setting');searchWrap.append(icon('search'),search);aside.append(searchWrap,nav);
@@ -50,13 +50,28 @@ export function mountSettings(stage,ctx){
    const card=group(container,'Screen privacy','The cover appears when Chroma loses focus. It is not an operating-system screen lock.');
    const policy=getPrivacyPolicy(),gallery=getGallery();
    row(card,'Privacy screen','Use the administrator default, or choose your own behavior.',select('Privacy screen',[['default','Use site default'],['on','Always on'],['off','Off']],p.privacyMode,v=>{saved(updatePrivacy(v));render();}));
-   row(card,'Site default',policy.configured?'Set by an administrator.':'An administrator has not configured a default yet.',el('span',policy.enabled?'On':'Off','pref-pill'));
-   const art=group(container,'Screen artwork','The same administrator-selected cover is used for everyone.');
+   row(card,'Site default',policy.configured?'Set by an administrator.':'Enabled automatically unless the administrator changes it.',el('span',policy.enabled?'On':'Off','pref-pill'));
+   const art=group(container,'Screen artwork','Use the site artwork or upload a private PNG saved to your account.');
    const preview=el('div',null,'pref-privacy-preview');
-   const selected=gallery.images.find(x=>x.id===gallery.selected);
+   const selected=gallery.personal||gallery.images.find(x=>x.id===gallery.selected);
    if(selected){const img=el('img');img.src=selected.url;img.alt=selected.name;preview.append(img);}
    else preview.append(el('span','Chroma','pref-preview-wordmark'));
    art.append(preview);
+   const upload=el('input',null,'pref-png-input');upload.type='file';upload.accept='image/png,.png';upload.setAttribute('aria-label','Upload personal PNG');
+   const pick=button(gallery.personal?'Replace PNG':'Upload PNG',()=>upload.click());const useDefault=button('Use site artwork',async()=>{if(!confirm('Remove your personal PNG and use the site artwork?'))return;useDefault.disabled=pick.disabled=true;try{await updatePersonalArtwork({action:'default'});render();status.textContent='Using site artwork.';}catch(e){status.textContent=e.message;status.classList.add('pref-warning');}finally{useDefault.disabled=pick.disabled=false;}});
+   const controls=el('div',null,'pref-artwork-actions');controls.append(upload,pick);if(gallery.personal)controls.append(useDefault);
+   row(art,gallery.personal?'Personal PNG':'Site artwork',gallery.personal?gallery.personal.name+' · Only visible to your account':'PNG only · Up to 1 MiB and 4096 × 4096 pixels.',controls);
+   upload.onchange=async()=>{
+    const file=upload.files?.[0];if(!file)return;
+    pick.disabled=useDefault.disabled=true;status.classList.remove('pref-warning');status.textContent='Checking PNG…';
+    try{
+     if(file.size>1024*1024||!(/\.png$/i.test(file.name)||file.type==='image/png'))throw Error('Choose a PNG up to 1 MiB.');
+     const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve('data:image/png;base64,'+String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('Could not read PNG.'));reader.readAsDataURL(file);});
+     const check=new Image();check.src=data;await check.decode();if(check.naturalWidth>4096||check.naturalHeight>4096)throw Error('Maximum image dimensions are 4096 × 4096.');
+     status.textContent='Uploading PNG…';await updatePersonalArtwork({action:'upload',name:file.name,data});render();status.textContent='Personal artwork saved to your account.';
+    }catch(e){status.textContent=e.message||'Could not upload PNG.';status.classList.add('pref-warning');}
+    finally{pick.disabled=useDefault.disabled=false;upload.value='';}
+   };
    if(user.role==='admin')row(art,'Global privacy defaults','Choose the default behavior and artwork for all accounts.',button('Admin settings',()=>openScene('admin')));
   }
   if(id==='chat'){const card=group(container,'Messaging','Set the community layout and how you send messages.');row(card,'Message density','Choose more spacing or a tighter message list.',select('Message density',[['comfortable','Comfortable'],['compact','Compact']],p.chatDensity,v=>change('chatDensity',v)));row(card,'Send behavior','On desktop, Enter can send or insert a newline. Touch devices use the send button.',select('Send behavior',[['enter','Enter to send'],['button','Send button only']],p.chatSend,v=>change('chatSend',v)));row(card,'Message style','Choose chat bubbles or a clean conversation timeline.',select('Message style',[['bubbles','Bubbles'],['timeline','Timeline']],p.chatStyle,v=>change('chatStyle',v)));row(card,'Chat & AI motion','Choose expressive, subtle or disabled animations.',select('Chat & AI motion',[['vivid','Vivid'],['subtle','Subtle'],['off','Off']],p.chatMotion,v=>change('chatMotion',v)));row(card,'Inbox notifications','Show in-app alerts for new mentions and announcements.',toggle('Inbox notifications',p.chatNotifications,v=>change('chatNotifications',v)));row(card,'Default channel','Open this channel when you enter Chat.',select('Default channel',[['general','# general'],['announcements','# announcements'],['help','# help'],['off-topic','# off-topic']],p.chatChannel,v=>change('chatChannel',v)));}

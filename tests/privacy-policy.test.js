@@ -10,7 +10,7 @@ test('site privacy policy is explicit, admin-only, and account-readable',async()
  const call=(u,path,input,origin='https://chroma.test')=>{const url=new URL('https://chroma.test'+path);return privacyPolicyRoute(new Request(url,input?{method:'POST',headers:{origin},body:JSON.stringify(input)}:{}),{DB:db},url,u,args);};
  try{
   assert.equal((await call(null,'/api/privacy/policy')).status,401);
-  assert.deepEqual(await (await call(member,'/api/privacy/policy')).json(),{configured:false,enabled:false,shareGallery:false});
+  assert.deepEqual(await (await call(member,'/api/privacy/policy')).json(),{configured:false,enabled:true,shareGallery:false});
   assert.equal((await call(member,'/api/admin/privacy/policy',{enabled:true,shareGallery:false})).status,403);
   assert.equal((await call(admin,'/api/admin/privacy/policy',{enabled:true,shareGallery:false},'https://other.test')).status,403);
   assert.equal((await call(admin,'/api/admin/privacy/policy',{enabled:'on',shareGallery:false})).status,400);

@@ -1,6 +1,7 @@
 import {appAsset,embeddedRequest,sessionCookieFor,requestToken,sessionUser} from './embedding.js';
 import {accountStateRoute} from './account-state.js';
 import {privacyPolicy,privacyPolicyRoute} from './privacy-policy.js';
+import {personalArtwork,personalArtworkRoute} from './personal-artwork.js';
 import {adminRoute,audit} from './admin.js';
 import {browserRuntime,browserSchema,browserTicketHash} from './browser-runtime.js';
 import {APP_ORIGIN,isBrowserOrigin,versionOrigin} from '../public/browser-policy.js';
@@ -46,11 +47,11 @@ async function current(db,req){
  const row=await db.prepare('SELECT a.record FROM sessions s JOIN accounts a ON a.id=s.user_id WHERE s.hash=? AND s.expires>?').bind(hash(t),Date.now()).first();
  const u=parse(row);return active(u)?u:null;
 }
-async function gallery(db,admin){
+async function gallery(db,admin,userId){
  const results=await db.batch([db.prepare('SELECT image_id FROM privacy_selection WHERE singleton=1'),db.prepare('SELECT id,name FROM artwork ORDER BY rowid')]);
  const selected=results[0].results[0]?.image_id??null;
  const policy=await privacyPolicy(db);
- return {selected,policy,images:results[1].results.filter(x=>admin||x.id===selected).map(x=>({...x,url:'/api/privacy/image/'+x.id}))};
+ return {selected,policy,personal:await personalArtwork(db,userId),images:results[1].results.filter(x=>admin||x.id===selected).map(x=>({...x,url:'/api/privacy/image/'+x.id}))};
 }
 async function route(req,env,url){
  const db=env.DB,p=url.pathname,m=req.method;
@@ -58,6 +59,7 @@ async function route(req,env,url){
  // Keep public authentication disabled until a disposable account passes runtime tests.
  if(env.AUTH_ENABLED!=='true')return fail(503,'Chroma Cloudflare staging: accounts are not enabled yet.');
  const u=sessionUser(req,await current(db,req)),admin=u?.role==='admin';
+ const personalResponse=await personalArtworkRoute(req,env,url,u,{reply,fail,body,limited});if(personalResponse)return personalResponse;
  const policyResponse=await privacyPolicyRoute(req,env,url,u,{reply,fail,body,limited});if(policyResponse)return policyResponse;
  const accountState=await accountStateRoute(req,env,url,u,{reply,fail,body,limited});if(accountState)return accountState;
  const management=await adminRoute(req,env,url,u,{reply,fail,body,limited,id});if(management)return management;
@@ -65,7 +67,7 @@ async function route(req,env,url){
  if(m==='GET'){
   if(p==='/api/me')return reply(200,{user:publicUser(u)});
   if(!u)return fail(401,'Sign in required');
-  if(p==='/api/privacy/gallery')return reply(200,await gallery(db,admin));
+  if(p==='/api/privacy/gallery')return reply(200,await gallery(db,admin,u.id));
   if(/^\/api\/privacy\/image\/[a-f0-9]{24}$/.test(p)){
    const row=await db.prepare('SELECT data FROM artwork WHERE id=? AND (?=1 OR id=(SELECT image_id FROM privacy_selection WHERE singleton=1))').bind(p.split('/').at(-1),admin?1:0).first();
    if(!row)return fail(404,'Image not found');
@@ -132,7 +134,7 @@ async function route(req,env,url){
    if(typeof b.id!=='string')return fail(400,'Invalid image');
    await db.prepare('DELETE FROM artwork WHERE id=?').bind(b.id).run();
   }else return fail(400,'Unknown action');
-  return reply(200,await gallery(db,true));
+  return reply(200,await gallery(db,true,u.id));
  }
  if(p==='/api/admin/accounts/decision'||p==='/api/admin/accounts/update'){
   const decision=p.endsWith('/decision');if(!admin&&!(decision&&u.role==='account_manager'))return fail(403,'Not authorized');

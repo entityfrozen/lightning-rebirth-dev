@@ -62,7 +62,7 @@ export function mountAdmin(stage,api,user,mountGallery,ctx={}){
     const policy=await api('/api/admin/privacy/policy');if(!live())return;
     const box=card('Community default','Set the default for accounts that have not chosen an override.');
     const form=el('form',null,'chroma-form'),enabled=select([['on','Enabled when unfocused'],['off','Disabled']],policy.enabled?'on':'off');
-    const save=el('button',policy.configured?'Save defaults':'Set default','chroma-action');save.type='submit';form.append(field('Default behavior',enabled),el('p','Users can override whether the screen activates. Everyone uses the artwork selected below.','admin-muted'),save);box.append(form);
+    const save=el('button',policy.configured?'Save defaults':'Set default','chroma-action');save.type='submit';form.append(field('Default behavior',enabled),el('p','Privacy is on by default. Users may change activation or upload their own PNG. The artwork selected below is the shared default.','admin-muted'),save);box.append(form);
     form.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{await api('/api/admin/privacy/policy',{enabled:enabled.value==='on'});await ctx.refreshGallery?.();await load('artwork');message('Privacy defaults saved.');}catch(e){message(e.message,true);}finally{save.disabled=false;}};
     mountGallery(body);
    }
