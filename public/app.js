@@ -9,7 +9,7 @@ import {mountBrowser,parseAddress,pushAddress,stepAddress,browserEngine} from '.
 import {mountChat} from './social.js';
 import {mountAI} from './prism.js';
 import {createPrivacyCover,readPrivacy} from './privacy.js';
-const socialStyle=document.createElement('link');socialStyle.rel='stylesheet';socialStyle.href='/assets/social.css';document.head.append(socialStyle);
+const socialStyle=document.createElement('link');socialStyle.rel='stylesheet';socialStyle.href='/assets/social.css';document.head.insertBefore(socialStyle,document.querySelector('link[href="/assets/community.css"]'));
 const $=(selector,root=document)=>root.querySelector(selector);
 const $$=(selector,root=document)=>[...root.querySelectorAll(selector)];
 const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node;};
