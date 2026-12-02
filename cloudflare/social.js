@@ -2,13 +2,14 @@ import {ensureState,readChat,chatList,writeSlot} from './account-state.js';
 import {AI_MODEL,AI_MODES,resolveMode,aiOptions} from '../public/ai-modes.js';
 import {providerKeys,isMuted,audit} from './admin.js';
 import {ensureChannels,listChannels,getChannel,mayPost,canManageChannels,changeChannel} from './channels.js';
+import {ensureChatQol,decorateMessages,parsePoll,chatAction} from './chat-qol.js';
 const chatModerators=new Set(['moderator','community_manager','admin']);
 
 const chatSelect="SELECT c.id,c.user_id AS userId,c.channel,c.text,c.created_at AS createdAt,coalesce(a.username,'Former member') AS username,coalesce(json_extract(a.record,'$.role'),'user') AS role";
 const inboxWhere=" FROM chroma_chat c JOIN chroma_channels ch ON ch.id=c.channel AND ch.archived=0 LEFT JOIN accounts a ON a.id=c.user_id LEFT JOIN chroma_inbox_read r ON r.message_id=c.id AND r.user_id=? WHERE c.user_id<>? AND (ch.broadcast=1 OR EXISTS(SELECT 1 FROM chroma_mentions mn WHERE mn.message_id=c.id AND mn.user_id=?))";
 export function mentionedUsers(text){return [...new Set([...text.matchAll(/(?:^|[^a-zA-Z0-9_@])@([a-zA-Z0-9_]{3,20})(?![a-zA-Z0-9_])/g)].map(x=>x[1].toLowerCase()))].slice(0,10);}
 
-const socialPaths=new Set(['/api/chat','/api/chat/delete','/api/chat/members','/api/chat/channels','/api/inbox','/api/inbox/read','/api/ai','/api/ai/status','/api/search']);
+const socialPaths=new Set(['/api/chat','/api/chat/delete','/api/chat/action','/api/chat/members','/api/chat/channels','/api/inbox','/api/inbox/read','/api/ai','/api/ai/status','/api/search']);
 export async function socialRoute(req,env,url,u,{reply,fail,body,limited,id}){
  const p=url.pathname,m=req.method,db=env.DB;
  if(!socialPaths.has(p))return null;
@@ -19,6 +20,7 @@ export async function socialRoute(req,env,url,u,{reply,fail,body,limited,id}){
   await ensureChannels(db);
   await db.prepare('CREATE TABLE IF NOT EXISTS chroma_chat (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,channel TEXT NOT NULL,text TEXT NOT NULL,created_at TEXT NOT NULL)').run();
   await db.prepare('CREATE INDEX IF NOT EXISTS chroma_chat_channel ON chroma_chat(channel,created_at)').run();
+  await ensureChatQol(db);
   await db.batch([db.prepare("CREATE TABLE IF NOT EXISTS chroma_mentions (message_id TEXT NOT NULL REFERENCES chroma_chat(id) ON DELETE CASCADE,user_id TEXT NOT NULL,PRIMARY KEY(message_id,user_id))"),db.prepare("CREATE INDEX IF NOT EXISTS chroma_mentions_user ON chroma_mentions(user_id,message_id)"),db.prepare("CREATE TABLE IF NOT EXISTS chroma_inbox_read (user_id TEXT NOT NULL,message_id TEXT NOT NULL REFERENCES chroma_chat(id) ON DELETE CASCADE,PRIMARY KEY(user_id,message_id))")]);
  }
  if(p==='/api/chat/channels'&&m==='GET')return reply(200,{channels:await listChannels(db,canManageChannels(u.role)&&url.searchParams.get('all')==='1'),canManage:canManageChannels(u.role)});
@@ -37,11 +39,13 @@ export async function socialRoute(req,env,url,u,{reply,fail,body,limited,id}){
  }
  if(p==='/api/chat'&&m==='GET'){
   const channel=url.searchParams.get('channel')||'general',room=await getChannel(db,channel);if(!room)return fail(404,'Channel not found');
-  const {results}=await db.prepare("SELECT c.id,c.user_id AS userId,c.text,c.created_at AS createdAt,coalesce(a.username,'Former member') AS username,coalesce(json_extract(a.record,'$.role'),'user') AS role, CASE WHEN c.user_id<>? AND ( ?=1 OR EXISTS(SELECT 1 FROM chroma_mentions mn WHERE mn.message_id=c.id AND mn.user_id=?)) AND NOT EXISTS(SELECT 1 FROM chroma_inbox_read rd WHERE rd.message_id=c.id AND rd.user_id=?) THEN 1 ELSE 0 END AS notificationUnread FROM chroma_chat c LEFT JOIN accounts a ON a.id=c.user_id WHERE c.channel=? ORDER BY c.created_at DESC,c.id DESC LIMIT 100") .bind(u.id,room.broadcast?1:0,u.id,u.id,channel).all();
-  return reply(200,{messages:results.reverse(),channels:await listChannels(db),canManage:canManageChannels(u.role),canModerate:chatModerators.has(u.role),canPost:!isMuted(u)&&mayPost(room,u.role),mutedUntil:isMuted(u)?u.mutedUntil:0});
+  const query=(url.searchParams.get('q')||'').trim().slice(0,100),pins=url.searchParams.get('pins')==='1';
+  const {results}=await db.prepare("SELECT c.id,c.user_id AS userId,c.text,c.created_at AS createdAt,coalesce(a.username,'Former member') AS username,coalesce(json_extract(a.record,'$.role'),'user') AS role, CASE WHEN c.user_id<>? AND ( ?=1 OR EXISTS(SELECT 1 FROM chroma_mentions mn WHERE mn.message_id=c.id AND mn.user_id=?)) AND NOT EXISTS(SELECT 1 FROM chroma_inbox_read rd WHERE rd.message_id=c.id AND rd.user_id=?) THEN 1 ELSE 0 END AS notificationUnread FROM chroma_chat c LEFT JOIN accounts a ON a.id=c.user_id WHERE c.channel=?"+(pins?' AND EXISTS(SELECT 1 FROM chat_details d WHERE d.message_id=c.id AND d.pinned_at IS NOT NULL)':'')+(query?' AND instr(lower(c.text),lower(?))>0':'')+" ORDER BY c.created_at DESC,c.id DESC LIMIT 100").bind(u.id,room.broadcast?1:0,u.id,u.id,channel,...(query?[query]:[])).all();
+  return reply(200,{messages:await decorateMessages(db,results.reverse(),u.id),channels:await listChannels(db),canManage:canManageChannels(u.role),canModerate:chatModerators.has(u.role),canPost:!isMuted(u)&&mayPost(room,u.role),mutedUntil:isMuted(u)?u.mutedUntil:0});
  }
  if(m!=='POST')return fail(405,'Method not allowed');
  let input;try{input=await body(req);}catch(e){return fail(400,e.message);}
+ if(p==='/api/chat/action')return chatAction(db,req,u,input,{reply,fail,limited});
  if(p==='/api/chat/channels'){
   if(!canManageChannels(u.role))return fail(403,'Channel management requires staff permissions.');
   if(await limited(db,req,'channels:'+u.id,60))return fail(429,'Too many channel changes.');
@@ -62,8 +66,12 @@ export async function socialRoute(req,env,url,u,{reply,fail,body,limited,id}){
   if(isMuted(u))return fail(403,'You are temporarily muted.');
   if(!mayPost(room,u.role))return fail(403,'Only community staff can post in this channel.');
   if(await limited(db,req,'chat:'+u.id,100))return fail(429,'Slow down a little.');
+  const poll=input.poll===undefined?null:parsePoll(input.poll);if(input.poll!==undefined&&(!poll||text.length>300))return fail(400,'Polls need a question up to 300 characters and 2–10 unique options.');
+  const replyTo=typeof input.replyTo==='string'?input.replyTo:null;
+  if(replyTo&&!(await db.prepare('SELECT id FROM chroma_chat WHERE id=? AND channel=?').bind(replyTo,channel).first()))return fail(400,'Reply target no longer exists in this channel.');
   const messageId=id(),names=mentionedUsers(text);
   const statements=[db.prepare('INSERT INTO chroma_chat(id,user_id,channel,text,created_at) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM chroma_channels WHERE id=? AND archived=0 AND (staff_only=0 OR ?=1))').bind(messageId,u.id,channel,text,new Date().toISOString(),channel,chatModerators.has(u.role)?1:0)];
+  if(poll||replyTo)statements.push(db.prepare('INSERT INTO chat_details(message_id,reply_to,poll_options,poll_end) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM chroma_chat WHERE id=?)').bind(messageId,replyTo,poll?JSON.stringify(poll.options):null,poll?Date.now()+poll.hours*3600000:null,messageId));
   for(const name of names)statements.push(db.prepare("INSERT OR IGNORE INTO chroma_mentions(message_id,user_id) SELECT ?,id FROM accounts WHERE EXISTS(SELECT 1 FROM chroma_chat WHERE id=?) AND username=? COLLATE NOCASE AND id<>? AND coalesce(json_extract(record,'$.enabled'),1)=1 AND coalesce(json_extract(record,'$.approved'),1)=1 AND coalesce(json_extract(record,'$.reviewStatus'),'')!='rejected' AND (json_extract(record,'$.expiresAt') IS NULL OR json_extract(record,'$.expiresAt')>?)").bind(messageId,messageId,name,u.id,Date.now()));
   const written=await db.batch(statements);if(!written[0].meta.changes)return fail(409,'Channel permissions changed. Try again.');
   return reply(201,{id:messageId});
