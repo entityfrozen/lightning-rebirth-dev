@@ -1,4 +1,4 @@
-import {APP_ORIGIN,isBrowserOrigin,allowedAddress} from '/browser-policy.js';
+import {APP_ORIGIN,isBrowserOrigin,allowedAddress,routeWebsitePopups} from '/browser-policy.js';
 import LibcurlClient from '/assets/scramjet2/index.mjs';
 
 const root='/browser-v2/',vendor='/assets/scramjet2/';
@@ -23,15 +23,17 @@ async function activeWorker(registration){
  }),'Service worker');
  return worker;
 }
-function actual(){
+function decode(href){
  try{
-  const current=new URL(frame.contentWindow.location.href);
+  const current=new URL(href);
   const prefix=new URL(view.prefix,location.origin);
   if(current.origin!==prefix.origin||!current.pathname.startsWith(prefix.pathname))return null;
   const url=controller.config.codec.decode(current.pathname.slice(prefix.pathname.length)+current.search)+current.hash;
   return allowedAddress(url)?url:null;
  }catch{return null;}
 }
+function actual(){try{return decode(frame.contentWindow.location.href);}catch{return null;}}
+function routePopups(win,base=()=>actual()||lastUrl){routeWebsitePopups(win,{decode,base,onOpen:url=>tell('chroma-browser-popup',{url}),runtimeOrigin:location.origin});}
 function sync(){
  const url=actual();
  if(url&&url!==lastUrl){lastUrl=url;tell('chroma-browser-url',{url});}
@@ -43,7 +45,7 @@ frame.addEventListener('load',()=>{
   if(/^Internal Service Worker Error|^Not found$|^Message:/.test(body)){report(body.slice(0,350),true);return;}
  }catch{}
  if(!actual()){report('Could not verify the loaded page.',true);return;}
- status.hidden=true;frame.hidden=false;sync();tell('chroma-browser-state',{message:'Loaded · Scramjet 2.1',error:false});
+ routePopups(frame.contentWindow);status.hidden=true;frame.hidden=false;sync();tell('chroma-browser-state',{message:'Loaded · Scramjet 2.1',error:false});
 });
 setInterval(()=>{if(!frame.hidden)sync();},750);
 async function start(ticket,url){
@@ -56,7 +58,16 @@ async function start(ticket,url){
   prefix:root+'view/',scramjetPath:vendor+'scramjet.js',injectPath:vendor+'controller.inject.js',wasmPath:vendor+'scramjet.wasm'
  }});
  await deadline(controller.wait(),'Scramjet controller');
- view=controller.createFrame(frame);
+ const {ManagedPlugin}=globalThis.$scramjetController;
+ // The post-init hook catches popups before site scripts run. Older builds
+ // without this plugin API still receive the document-load fallback.
+ if(typeof ManagedPlugin==='function'){
+  class PopupPlugin extends ManagedPlugin{
+   constructor(){super('chroma-popup-routing',[]);}
+   install(target){super.install(target);if(target.hooks?.init?.post)this.tap(target.hooks.init.post,context=>routePopups(context.window,()=>String(context.client.url)));}
+  }
+  view=controller.createFrame(frame,{plugins:[new PopupPlugin()]});
+ }else view=controller.createFrame(frame);
  lastUrl=url;report('Opening '+new URL(url).hostname+'…');view.go(url);
 }
 window.addEventListener('message',event=>{

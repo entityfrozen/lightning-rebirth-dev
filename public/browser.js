@@ -9,18 +9,19 @@ export function getSession(api){
  if(!sessionPromise||Date.now()>=sessionExpiry||sessionMounts>=4){sessionExpiry=Date.now()+8*60*1000;sessionMounts=0;const request=api('/api/browser/session',{});sessionPromise=request;request.catch(()=>{if(sessionPromise===request)sessionPromise=null;});}
  sessionMounts++;return sessionPromise;
 }
-export function mountBrowser(stage,tab,{api,account,engine:preferredEngine,onNavigate}){
+export function mountBrowser(stage,tab,{api,account,engine:preferredEngine,onNavigate,onPopup}){
  const shell=document.createElement('section');shell.className='browser-surface';
  const status=document.createElement('div');status.className='browser-status';status.setAttribute('role','status');status.textContent='Opening…';
- const external=document.createElement('a');external.href=tab.url;external.target='_blank';external.rel='noopener noreferrer';external.textContent='Open in browser';
+ const external=document.createElement('a');external.href=tab.url;external.target='_blank';external.rel='noopener noreferrer';external.textContent='Open in new Chroma tab';
  const row=document.createElement('div');row.className='browser-status-row';row.append(status,external);shell.append(row);stage.append(shell);
  if(!allowedAddress(tab.url)){status.textContent='This address is not a supported public website. Use a public HTTP or HTTPS domain.';return ()=>{};}
  const iframe=document.createElement('iframe');iframe.title='Browser tab';iframe.className='browser-view';iframe.referrerPolicy='no-referrer';iframe.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation');shell.append(iframe);
  const engine=normalizeEngine(preferredEngine??browserEngine(account));
- let disposed=false,origin='',timer,started=false,session=null;
+ let disposed=false,origin='',timer,started=false,session=null,lastPopup=0;
  function onMessage(event){if(disposed||event.source!==iframe.contentWindow||event.origin!==origin)return;const d=event.data;
   if(d?.type==='chroma-browser-ready'&&!started){started=true;if(session&&!disposed)iframe.contentWindow.postMessage({type:'chroma-browser-open',ticket:session.ticket,url:tab.url,engine},origin);}
   if(d?.type==='chroma-browser-state'){clearTimeout(timer);status.textContent=String(d.message||'');}
+  if(d?.type==='chroma-browser-popup'&&typeof d.url==='string'&&d.url.length<=4000&&allowedAddress(d.url)&&Date.now()-lastPopup>=500){lastPopup=Date.now();onPopup?.(d.url);}
   if(d?.type==='chroma-browser-url'&&allowedAddress(d.url)){external.href=d.url;onNavigate(d.url);}
  }
  window.addEventListener('message',onMessage);

@@ -1,5 +1,5 @@
 import {initializeEngine} from './startup.js';
-import {APP_ORIGIN,isBrowserOrigin,allowedAddress} from '/browser-policy.js';
+import {APP_ORIGIN,isBrowserOrigin,allowedAddress,routeWebsitePopups} from '/browser-policy.js';
 const status=document.querySelector('#status'),frame=document.querySelector('#view');
 let controller,engine='scramjet',started=false,lastUrl='';
 const tell=(type,extra={})=>parent.postMessage({type,...extra},APP_ORIGIN);
@@ -28,12 +28,14 @@ function open(url){
  lastUrl=url;report('Opening '+new URL(url).hostname+'…');
  frame.src=engine==='ultraviolet'?'/uv/'+self.__uv$config.encodeUrl(url):controller.encodeUrl(url);
 }
-function actual(){
- try{const href=frame.contentWindow.location.href;if(href.startsWith(location.origin+'/uv/scramjet/'))return controller.decodeUrl(href);
+function decode(href){
+ try{if(href.startsWith(location.origin+'/uv/scramjet/'))return controller.decodeUrl(href);
   if(href.startsWith(location.origin+'/uv/'))return self.__uv$config.decodeUrl(href.slice((location.origin+'/uv/').length));
  }catch{}return null;
 }
-frame.addEventListener('load',()=>{const url=actual();if(!url)return;try{const text=frame.contentDocument?.body?.textContent?.trim()||'';if(/^Internal Service Worker Error|^Not found$/.test(text)){report('The website could not load.',true);return;}}catch{}status.hidden=true;frame.hidden=false;if(allowedAddress(url)){lastUrl=url;tell('chroma-browser-url',{url});}tell('chroma-browser-state',{message:'Loaded',error:false});});
+function actual(){try{return decode(frame.contentWindow.location.href);}catch{return null;}}
+function routePopups(){routeWebsitePopups(frame.contentWindow,{decode,base:()=>actual()||lastUrl,onOpen:url=>tell('chroma-browser-popup',{url}),runtimeOrigin:location.origin});}
+frame.addEventListener('load',()=>{const url=actual();if(!url)return;routePopups();try{const text=frame.contentDocument?.body?.textContent?.trim()||'';if(/^Internal Service Worker Error|^Not found$/.test(text)){report('The website could not load.',true);return;}}catch{}status.hidden=true;frame.hidden=false;if(allowedAddress(url)){lastUrl=url;tell('chroma-browser-url',{url});}tell('chroma-browser-state',{message:'Loaded',error:false});});
 setInterval(()=>{if(frame.hidden)return;const url=actual();if(url&&url!==lastUrl&&allowedAddress(url)){lastUrl=url;tell('chroma-browser-url',{url});}},750);
 window.addEventListener('message',async event=>{
  if(event.origin!==APP_ORIGIN||event.source!==parent)return;

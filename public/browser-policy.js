@@ -30,3 +30,52 @@ export function parseAddress(value,engine='google'){
 export function allowedAddress(value){try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)&&!u.port&&!u.username&&!u.password&&allowedHost(u.hostname);}catch{return false;}}
 export function pushAddress(tab,url){if(tab.entries[tab.index]===url)return;tab.entries.splice(tab.index+1);tab.entries.push(url);if(tab.entries.length>100)tab.entries.shift();tab.index=tab.entries.length-1;tab.url=url;}
 export function stepAddress(tab,delta){const index=tab.index+delta;if(index<0||index>=tab.entries.length)return false;tab.index=index;tab.url=tab.entries[index];return true;}
+
+/** Resolve either an original website URL or an engine-rewritten URL. */
+export function popupAddress(value,base,decode=()=>null,runtimeOrigin=''){
+ if(typeof value!=='string'||!value.trim()||value.length>4000)return null;
+ try{
+  const raw=value.trim();
+  const candidate=new URL(raw,base);
+  const rewritten=runtimeOrigin?new URL(raw,runtimeOrigin):null;
+  const decoded=decode(candidate.href)||(rewritten?.origin===runtimeOrigin?decode(rewritten.href):null);
+  const url=decoded?new URL(decoded):candidate;
+  if(url.origin===runtimeOrigin||!allowedAddress(url.href)||url.href.length>4000)return null;
+  return url.href;
+ }catch{return null;}
+}
+export function opensNewTab(target,event){
+ const name=String(target||'').toLowerCase();
+ return Boolean((name!==''&&!['_self','_parent','_top'].includes(name))||event?.button===1||event?.ctrlKey||event?.metaKey||event?.shiftKey);
+}
+const routedDocuments=new WeakSet();
+export function routeWebsitePopups(win,{decode,base,onOpen,runtimeOrigin}){
+ try{
+  const doc=win.document;
+  if(routedDocuments.has(doc))return;
+  routedDocuments.add(doc);
+  const resolve=value=>popupAddress(value,base(),decode,runtimeOrigin);
+  const nativeOpen=win.open;
+  win.open=function(url='',target='_blank',features=''){
+   if(!opensNewTab(target||'_blank'))return Reflect.apply(nativeOpen,win,[url,target,features]);
+   // No native window is created, and no opener or app credentials are exposed.
+   if(win.navigator.userActivation&&!win.navigator.userActivation.isActive)return null;
+   const destination=resolve(String(url??''));
+   if(destination)onOpen(destination);
+   return null;
+  };
+  const link=e=>{
+   if(e.defaultPrevented||(e.type==='auxclick'?e.button!==1:e.button!==0))return;
+   const a=e.composedPath().find(node=>node?.matches?.('a[href],area[href]'));
+   if(!a||a.hasAttribute('download')||!opensNewTab(a.getAttribute('target')||doc.querySelector('base[target]')?.getAttribute('target'),e))return;
+   const destination=resolve(a.href?.baseVal??a.href??a.getAttribute('href'));
+   if(!destination)return;
+   e.preventDefault();onOpen(destination);
+  };
+  doc.addEventListener('click',link);
+  doc.addEventListener('auxclick',link);
+  const attach=frame=>{try{const child=frame.contentWindow;const childBase=()=>decode(child.location.href)||base();routeWebsitePopups(child,{decode,base:childBase,onOpen,runtimeOrigin});}catch{}};
+  doc.addEventListener('load',e=>{if(e.target?.matches?.('iframe,frame'))attach(e.target);},true);
+  doc.querySelectorAll('iframe,frame').forEach(attach);
+ }catch{/* Cross-origin or non-configurable frames retain their native sandbox restrictions. */}
+}

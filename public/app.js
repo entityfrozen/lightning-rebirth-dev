@@ -8,6 +8,7 @@ import {readPreferences,applyPreferences} from './preferences.js';
 import {mountAdmin} from './admin.js';
 import {mountRoblox} from './roblox.js';
 import {mountBrowser,parseAddress,pushAddress,stepAddress,browserEngine} from './browser.js';
+import {allowedAddress,opensNewTab} from './browser-policy.js';
 import {mountChat} from './social.js';
 import {mountAI} from './prism.js';
 import {createPrivacyCover,readPrivacy,resolvePrivacy,resolveArtwork,resolveDefaultArtwork} from './privacy.js';
@@ -29,7 +30,20 @@ function browserButtons(){const b=current.scene==='browser';$('#nav-back-btn').d
 function setBrowserAddress(){address.hidden=current.scene!=='browser';if(!address.hidden&&document.activeElement!==addressInput)addressInput.value=current.url;browserButtons();}
 function browserLabel(tab){try{tab.label=new URL(tab.url).hostname.replace(/^www\\./,'');}catch{tab.label='Browser';}}
 function openAddress(value){if(!user)return;const url=parseAddress(value,preferences.search);if(!url)return;let tab=current;if(tab.id==='home'||!['home','browser'].includes(tab.scene)){tab={id:crypto.randomUUID(),scene:'home',label:'New tab'};tabs.push(tab);}if(tab.scene!=='browser'){tab.scene='browser';tab.entries=[];tab.index=-1;}pushAddress(tab,url);browserLabel(tab);disposeBrowser(tab);navigate(tab);addressInput.value=tab.url;homeSearch.reset();}
-function showBrowser(tab){stage.hidden=true;browserLayer.hidden=false;for(const view of browserViews.values())view.node.hidden=true;let view=browserViews.get(tab.id);if(!view){const node=make('div',null,'browser-surface');browserLayer.append(node);const dispose=mountBrowser(node,tab,{api,account:user.id,engine:preferences.engine,onNavigate:url=>{pushAddress(tab,url);browserLabel(tab);paintTabs();saveWorkspace();if(current===tab)setBrowserAddress();}});view={node,dispose};browserViews.set(tab.id,view);}view.node.hidden=false;}
+function openPopup(url){
+ if(!ready||!user||!allowedAddress(url)||url.length>4000||tabs.length>=20)return;
+ const tab={id:crypto.randomUUID(),scene:'browser',label:'Browser',entries:[],index:-1};
+ pushAddress(tab,url);browserLabel(tab);tabs.push(tab);navigate(tab);
+}
+function routeAppLink(e){
+ if(e.defaultPrevented||(e.type==='auxclick'?e.button!==1:e.button!==0))return;
+ const a=e.composedPath().find(node=>node?.matches?.('a[href]'));
+ if(!a||a.hasAttribute('download')||!opensNewTab(a.target,e)||!allowedAddress(a.href))return;
+ e.preventDefault();openPopup(a.href);
+}
+document.addEventListener('click',routeAppLink);
+document.addEventListener('auxclick',routeAppLink);
+function showBrowser(tab){stage.hidden=true;browserLayer.hidden=false;for(const view of browserViews.values())view.node.hidden=true;let view=browserViews.get(tab.id);if(!view){const node=make('div',null,'browser-surface');browserLayer.append(node);const dispose=mountBrowser(node,tab,{api,account:user.id,engine:preferences.engine,onPopup:openPopup,onNavigate:url=>{pushAddress(tab,url);browserLabel(tab);paintTabs();saveWorkspace();if(current===tab)setBrowserAddress();}});view={node,dispose};browserViews.set(tab.id,view);}view.node.hidden=false;}
 function browserStep(delta){if(stepAddress(current,delta)){browserLabel(current);disposeBrowser(current);paintTabs();render();saveWorkspace();}}
 homeSearch.onsubmit=e=>{e.preventDefault();openAddress($('input',homeSearch).value);};address.onsubmit=e=>{e.preventDefault();openAddress(addressInput.value);addressInput.blur();};
 const privacyCover=createPrivacyCover($('#root'));

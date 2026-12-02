@@ -15,7 +15,7 @@ export function createPrivacyCover(root,doc=document,win=window){
  const heading=doc.createElement('h1');heading.textContent='Privacy screen';
  const description=doc.createElement('p');description.textContent='Your session is still open. Click or tap to return to Chroma.';
  const artwork=doc.createElement('img');artwork.className='privacy-artwork';artwork.alt='';artwork.hidden=true;
- const inner=doc.createElement('div');inner.className='privacy-cover-inner';inner.append(symbol,mark,heading,description);const resume=doc.createElement('button');resume.type='button';resume.className='privacy-resume';resume.textContent='Return to Chroma';cover.append(artwork,inner,resume);doc.body.append(cover);
+ const inner=doc.createElement('div');inner.className='privacy-cover-inner';inner.append(symbol,mark,heading,description);cover.append(artwork,inner);doc.body.append(cover);
  let enabled=false,locked=true,covered=false,timer,imageVersion=0,currentArtwork=undefined,currentFallback=null;
  root.inert=true;
  function paint(next){covered=next;cover.hidden=!next;root.inert=locked||covered;}
