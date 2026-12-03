@@ -41,19 +41,24 @@ export async function publicDns(host,resolver=dns,signal){
  if(!allowedHost(host))return false;
  const resolve=async(method,name)=>{
   try{return await resolver[method](name);}
-  catch(error){if(error?.code==='ENODATA')return [];throw error;}
+  catch(error){
+   // Workerd's validateAnswer also reports ENOTFOUND when just the
+   // requested record type is absent. Positive public address evidence
+   // is still mandatory, including at the final canonical hostname.
+   if(['ENODATA','ENOTFOUND'].includes(error?.code))return [];
+   throw error;
+  }
  };
  async function check(){
-  const [v4,v6]=await Promise.all([resolve('resolve4',host),resolve('resolve6',host)]);
-  const addresses=[...v4,...v6];
-  if(!addresses.length||!addresses.every(publicIp))return false;
-  // Preserve the canonical-name restriction, including chained aliases.
+  // Validate both address families at every alias, not just the input name.
   let name=host;
   const seen=new Set();
   for(let i=0;i<8;i++){
    if(seen.has(name)||!allowedHost(name))return false;
    seen.add(name);
-   const aliases=await resolve('resolveCname',name);
+   const [v4,v6,aliases]=await Promise.all([resolve('resolve4',name),resolve('resolve6',name),resolve('resolveCname',name)]);
+   const addresses=[...v4,...v6];
+   if(!addresses.length||!addresses.every(publicIp))return false;
    if(!aliases.length)return true;
    if(aliases.length!==1)return false;
    name=aliases[0].toLowerCase().replace(/\.$/,'');

@@ -65,3 +65,11 @@ test('native DNS permits absent IPv6 records but refuses private addresses and a
  assert.equal(await publicDns('example.com',{...resolver,resolveCname:async()=>['example.com']}),false);
  await assert.rejects(publicDns('example.com',{...resolver,resolve6:async()=>{throw Object.assign(Error('DNS failure'),{code:'ESERVFAIL'});}}),/DNS failure/);
 });
+
+test('Workerd ENOTFOUND for absent CNAME or address family is not a total DNS failure',async()=>{
+ const missing=async()=>{throw Object.assign(Error('No answer of requested type'),{code:'ENOTFOUND'});};
+ assert.equal(await publicDns('example.com',{...resolver,resolve6:missing,resolveCname:missing}),true);
+ assert.equal(await publicDns('example.com',{resolve4:missing,resolve6:missing,resolveCname:missing}),false);
+ assert.equal(await publicDns('example.com',{...resolver,resolve4:async()=>['127.0.0.1'],resolve6:missing,resolveCname:missing}),false);
+ assert.equal(await publicDns('example.com',{...resolver,resolve4:async name=>name==='example.com'?['93.184.216.34']:['192.168.0.1'],resolveCname:async name=>name==='example.com'?['other.example.com']:[]}),false);
+});
