@@ -35,7 +35,7 @@ No account data, cookies, database credentials or app APIs are served by Netlify
   arbitrary nested embedding in this staging configuration.
 
 ## Limits and rollback
-IPv4 public DNS only; private/reserved addresses and all ports except 80/443
+Netlify uses the official MercuryWorkshop Wisp v1/v2 library (pinned to 0.5.4), behind Chroma's existing ticket verification and DNS policy. The Worker fallback retains its own transport. IPv4 public DNS only; private/reserved addresses and all ports except 80/443
 are rejected. Existing Wisp session limits remain in place, plus a 20-WebSocket
 instance cap. Netlify Server Early Access imposes connection and idle limits.
 This is an unverified migration candidate, not a live cutover. To revert the

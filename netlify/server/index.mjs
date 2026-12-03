@@ -1,8 +1,7 @@
 import {createServer} from 'node:http';
 import {WebSocketServer} from 'ws';
-import {createWispSession} from '../../cloudflare/interstellar-wisp.js';
-import {APP_ORIGIN,NETLIFY_BROWSER_ORIGIN,allowedHost} from '../../public/browser-policy.js';
-import {connectPublic} from './public-socket.mjs';
+import {attachWisp} from './wisp.mjs';
+import {APP_ORIGIN,NETLIFY_BROWSER_ORIGIN} from '../../public/browser-policy.js';
 
 const secret=process.env.CHROMA_BROWSER_BRIDGE_SECRET;
 const configured=/^[A-Za-z0-9_-]{43,128}$/.test(secret||'');
@@ -15,7 +14,7 @@ const server=createServer((req,res)=>{
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('Content-Type','application/json');
  if(req.method==='GET'&&req.url==='/api/health'){
-  res.end(JSON.stringify({ok:true,mode:'browser-staging',bridgeConfigured:configured}));
+  res.end(JSON.stringify({ok:true,mode:'browser-staging',bridgeConfigured:configured,transport:'wisp-js@0.5.4'}));
  }else{
   res.writeHead(404);
   res.end(JSON.stringify({error:'Not found'}));
@@ -45,8 +44,7 @@ server.on('upgrade',async(req,socket,head)=>{
   if(!await validateTicket(ticket))return deny(socket,401,'Unauthorized');
   if(socket.destroyed)return;
   sockets.handleUpgrade(req,socket,head,ws=>{
-   ws.binaryType='arraybuffer';
-   createWispSession(ws,{connect:connectPublic,isBlockedHost:host=>!allowedHost(host)});
+   attachWisp(ws);
   });
  }catch{
   deny(socket,503,'Service Unavailable');
