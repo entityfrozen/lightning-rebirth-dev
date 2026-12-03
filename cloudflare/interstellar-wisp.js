@@ -50,7 +50,7 @@ export function createWispSession(server, { connect, isBlockedHost }) {
 
   async function handleMessage(ws, data) {
     if (typeof data === "string") return;
-    const packetData = data instanceof ArrayBuffer ? data : await data.arrayBuffer();
+    const packetData = data instanceof ArrayBuffer ? data : ArrayBuffer.isView(data) ? data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) : await data.arrayBuffer();
     if (packetData.byteLength > 1024 * 1024) { server.close(1009, 'Packet too large'); return; }
     if (!budget(packetData.byteLength)) return;
     const p = wispParse(packetData);
@@ -99,7 +99,7 @@ export function createWispSession(server, { connect, isBlockedHost }) {
       return;
     }
 
-    const stream = { socket, writer: socket.writable.getWriter(), closed: false, writeChain: Promise.resolve() };
+    const stream = { socket, writer: socket.writable.getWriter(), closed: false, pending: 0, writeChain: Promise.resolve() };
     streams.set(p.streamId, stream);
     socket.closed?.catch(() => {});
 
@@ -113,7 +113,7 @@ export function createWispSession(server, { connect, isBlockedHost }) {
       return;
     }
     if (stream.closed || streams.get(p.streamId) !== stream) return;
-    if (ws.readyState === WebSocket.OPEN) ws.send(wispContinue(p.streamId, WISP_BUFFER_SIZE));
+    if (ws.readyState === WebSocket.OPEN) ws.send(wispContinue(p.streamId, WISP_BUFFER_SIZE - stream.pending));
 
     readFromSocket(ws, p.streamId, stream).catch(error => {
       console.error(`Wisp read failed for ${hostname}:${port}:`, error);
@@ -128,10 +128,17 @@ export function createWispSession(server, { connect, isBlockedHost }) {
       return;
     }
 
+    // CONTINUE advertises available buffer slots, not an incremental credit.
+    if (stream.pending >= WISP_BUFFER_SIZE) {
+      destroyStream(ws, p.streamId, WISP_CLOSE_INVALID);
+      return;
+    }
+    stream.pending++;
     stream.writeChain = stream.writeChain
-      .then(() => stream.writer.write(p.payload))
+      .then(() => stream.closed ? undefined : stream.writer.write(p.payload))
       .then(() => {
-        if (!stream.closed && ws.readyState === WebSocket.OPEN) ws.send(wispContinue(p.streamId, 1));
+        stream.pending--;
+        if (!stream.closed && ws.readyState === WebSocket.OPEN) ws.send(wispContinue(p.streamId, WISP_BUFFER_SIZE - stream.pending));
       })
       .catch(error => {
         console.error("Wisp TCP write failed:", error);
