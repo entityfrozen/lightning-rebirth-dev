@@ -37,8 +37,9 @@ async function readBounded(body,limit){
 }
 // Workers supplies its own DNS-over-HTTPS implementation through node:dns.
 // A missing record family is normal; resolver errors and private answers are not.
-export async function publicDns(host,resolver=dns,signal){
- if(!allowedHost(host))return false;
+export async function publicDns(host,resolver=dns,signal,onDenied=()=>{}){
+ const reject=reason=>{onDenied(reason);return false;};
+ if(!allowedHost(host))return reject('invalid-host');
  const resolve=async(method,name)=>{
   try{return await resolver[method](name);}
   catch(error){
@@ -54,16 +55,25 @@ export async function publicDns(host,resolver=dns,signal){
   let name=host;
   const seen=new Set();
   for(let i=0;i<8;i++){
-   if(seen.has(name)||!allowedHost(name))return false;
+   if(seen.has(name))return reject('alias-loop');
+   if(!allowedHost(name))return reject('invalid-alias');
    seen.add(name);
    const [v4,v6,aliases]=await Promise.all([resolve('resolve4',name),resolve('resolve6',name),resolve('resolveCname',name)]);
-   const addresses=[...v4,...v6];
-   if(!addresses.length||!addresses.every(publicIp))return false;
-   if(!aliases.length)return true;
-   if(aliases.length!==1)return false;
-   name=aliases[0].toLowerCase().replace(/\.$/,'');
+   const normalize=value=>typeof value==='string'?value.toLowerCase().replace(/\.$/,''):'';
+   if(aliases.length>1)return reject('ambiguous-alias');
+   const alias=aliases.length?normalize(aliases[0]):null;
+   if(aliases.length&&!allowedHost(alias))return reject('invalid-alias');
+   const records=[...v4,...v6];
+   const addresses=records.filter(value=>typeof value==='string'&&isIP(value));
+   // Some Workerd releases expose a CNAME in address results. Accept only
+   // the exact alias independently returned by resolveCname, never an
+   // unverified name or a private address. Validate the terminal host too.
+   if(records.some(value=>!(typeof value==='string'&&isIP(value))&&(!alias||normalize(value)!==alias)))return reject('unexpected-record');
+   if(addresses.some(value=>!publicIp(value)))return reject('non-public-address');
+   if(!alias)return addresses.length>0||reject('no-address');
+   name=alias;
   }
-  return false;
+  return reject('alias-limit');
  }
  if(!signal)return check();
  signal.throwIfAborted();
@@ -75,7 +85,7 @@ export async function publicDns(host,resolver=dns,signal){
 }
 
 export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns}){
- if(req.method!=='POST'||req.headers.get('origin')!==BACKEND_BROWSER_ORIGIN)return deny(403,'Invalid HTTP request');
+ if(req.method!=='POST'||req.headers.get('origin')!==BACKEND_BROWSER_ORIGIN)return deny(403,'Invalid HTTP request','invalid-origin');
  const ticket=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.get('authorization')||'')?.[1];
  if(!ticket)return deny(401,'Browser session required');
  let input;
@@ -95,7 +105,11 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns})
  const signal=AbortSignal.timeout(15000);
  let stage='dns';
  try{
-  if(!await publicDns(url.hostname,resolver,signal))return deny(403,'Destination is not public');
+  let denial='destination-denied';
+  if(!await publicDns(url.hostname,resolver,signal,reason=>{denial=reason;})){
+   console.info('Native HTTP denied',{reason:denial});
+   return deny(403,'Destination could not be verified as public',denial);
+  }
   stage='upstream';
   // Never follow redirects or forward Chroma credentials. No cache is shared
   // between accounts; origin cookies stay in the transport metadata.
@@ -128,7 +142,12 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns})
 export async function probePublicHttp(send=fetch,resolver=dns){
  const signal=AbortSignal.timeout(8000);
  let dns=false,https=false,status=null,dnsReason=null;
- try{dns=await publicDns('example.com',resolver,signal);if(!dns)dnsReason='non-public-or-empty';}catch(error){dnsReason=['ENODATA','ENOTFOUND','ETIMEOUT','ESERVFAIL','EREFUSED','EAI_AGAIN'].includes(error?.code)?error.code:'resolver-error';}
+ try{dns=await publicDns('example.com',resolver,signal,reason=>{dnsReason=reason;});}catch(error){dnsReason=['ENODATA','ENOTFOUND','ETIMEOUT','ESERVFAIL','EREFUSED','EAI_AGAIN'].includes(error?.code)?error.code:'resolver-error';}
  try{const r=await send('https://example.com/',{redirect:'manual',signal});status=r.status;await readBounded(r.body,65536);https=r.ok;}catch{}
- return {dns,https,status,dnsReason,resolver:'workers-node-dns'};
+ const publicChecks=await Promise.all(['www.google.com','www.gstatic.com'].map(async host=>{
+  let reason=null;
+  try{const ok=await publicDns(host,resolver,AbortSignal.timeout(5000),value=>{reason=value;});return {host,dns:ok,reason};}
+  catch{return {host,dns:false,reason:'resolver-error'};}
+ }));
+ return {dns,https,status,dnsReason,resolver:'workers-node-dns',publicChecks};
 }

@@ -73,3 +73,15 @@ test('Workerd ENOTFOUND for absent CNAME or address family is not a total DNS fa
  assert.equal(await publicDns('example.com',{...resolver,resolve4:async()=>['127.0.0.1'],resolve6:missing,resolveCname:missing}),false);
  assert.equal(await publicDns('example.com',{...resolver,resolve4:async name=>name==='example.com'?['93.184.216.34']:['192.168.0.1'],resolveCname:async name=>name==='example.com'?['other.example.com']:[]}),false);
 });
+
+test('corroborated CNAME records in address answers still require a public terminal address',async()=>{
+ const aliasResolver={...resolver,resolve4:async host=>host==='example.com'?['edge.example.com.','93.184.216.34']:['93.184.216.34'],resolveCname:async host=>host==='example.com'?['edge.example.com']:[]};
+ assert.equal(await publicDns('example.com',aliasResolver),true);
+ let denial;
+ assert.equal(await publicDns('example.com',{...aliasResolver,resolve4:async()=>['edge.example.com.','10.0.0.1']},undefined,r=>denial=r),false);
+ assert.equal(denial,'non-public-address');
+ assert.equal(await publicDns('example.com',{...aliasResolver,resolve4:async()=>['unconfirmed.example.com.']},undefined,r=>denial=r),false);
+ assert.equal(denial,'unexpected-record');
+ assert.equal(await publicDns('example.com',{...aliasResolver,resolve4:async host=>host==='example.com'?['edge.example.com.']:[]},undefined,r=>denial=r),false);
+ assert.equal(denial,'no-address');
+});
