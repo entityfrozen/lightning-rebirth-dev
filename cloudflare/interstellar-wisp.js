@@ -44,14 +44,20 @@ function wispParse(data) {
 
 export function createWispSession(server, { connect, isBlockedHost }) {
   const streams = new Map();
-  let connections = 0, bytes = 0;
-  const expiry = setTimeout(() => server.close(1000, 'Browser session expired'), 10 * 60 * 1000);
-  function budget(size) { bytes += size; if (bytes > 32 * 1024 * 1024) { server.close(1008, 'Session bandwidth limit'); return false; } return true; }
+  let connections = 0, bytes = 0, ended = false;
+  function end(code, reason) {
+    if (ended) return;
+    console.info('Wisp session ending', { code, reason, connections, bytes });
+    closeAllStreams();
+    try { server.close(code, reason); } catch {}
+  }
+  const expiry = setTimeout(() => end(1000, 'Browser session expired'), 10 * 60 * 1000);
+  function budget(size) { bytes += size; if (bytes > 32 * 1024 * 1024) { end(1008, 'Session bandwidth limit'); return false; } return true; }
 
   async function handleMessage(ws, data) {
-    if (typeof data === "string") return;
+    if (ended || typeof data === "string") return;
     const packetData = data instanceof ArrayBuffer ? data : ArrayBuffer.isView(data) ? data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) : await data.arrayBuffer();
-    if (packetData.byteLength > 1024 * 1024) { server.close(1009, 'Packet too large'); return; }
+    if (packetData.byteLength > 1024 * 1024) { end(1009, 'Packet too large'); return; }
     if (!budget(packetData.byteLength)) return;
     const p = wispParse(packetData);
 
@@ -187,6 +193,8 @@ export function createWispSession(server, { connect, isBlockedHost }) {
   }
 
   function closeAllStreams() {
+    if (ended) return;
+    ended = true;
     clearTimeout(expiry);
     for (const [streamId, stream] of streams) {
       stream.closed = true;
@@ -203,13 +211,14 @@ export function createWispSession(server, { connect, isBlockedHost }) {
   server.addEventListener("message", event => {
     handleMessage(server, event.data).catch(error => {
       console.error("Wisp message error:", error);
-      try {
-        server.close(1011, "Wisp server error");
-      } catch {}
+      end(1011, 'Wisp server error');
     });
   });
-  server.addEventListener("close", closeAllStreams);
-  server.addEventListener("error", closeAllStreams);
+  server.addEventListener('close', event => {
+    if (!ended) console.info('Wisp peer closed', { code: Number(event?.code || 0), clean: Boolean(event?.wasClean), connections, bytes });
+    closeAllStreams();
+  });
+  server.addEventListener('error', () => end(1011, 'Wisp websocket error'));
 
   server.send(wispContinue(0, WISP_BUFFER_SIZE));
 }

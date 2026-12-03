@@ -29,3 +29,15 @@ test('Wisp replenishes available slots rather than a single incremental credit',
   assert.equal(credit(sent.at(-1)),128);
  }finally{server.close();}
 });
+
+test('oversized Wisp packets close the session without creating a socket',async()=>{
+ const events=new Map(),closed=[];
+ const server={readyState:WebSocket.OPEN,send(){},addEventListener:(name,fn)=>events.set(name,fn),close:(code,reason)=>closed.push({code,reason})};
+ createWispSession(server,{connect:()=>assert.fail('unexpected connection'),isBlockedHost:()=>false});
+ events.get('message')({data:new ArrayBuffer(1024*1024+1)});
+ await new Promise(resolve=>setTimeout(resolve,0));
+ assert.deepEqual(closed,[{code:1009,reason:'Packet too large'}]);
+ events.get('message')({data:packet(1,7,[1,187,1,...new TextEncoder().encode('www.example.com')])});
+ await new Promise(resolve=>setTimeout(resolve,0));
+ assert.equal(closed.length,1);
+});
