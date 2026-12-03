@@ -11,17 +11,22 @@ export async function consumeBrowserTicket(db,ticket,now=Date.now()){
 }
 const deny=(status,text)=>new Response(text,{status,headers:{'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8','X-Content-Type-Options':'nosniff'}});
 const shellPolicy="default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' wss:; frame-src 'self'; worker-src 'self' blob:; img-src 'self' data:; frame-ancestors "+APP_ORIGIN+"; base-uri 'none'; form-action 'none'";
-export async function browserRuntime(req,env){
+export async function browserRuntime(req,env,{authorize=ticket=>consumeBrowserTicket(env.DB,ticket)}={}){
  const url=new URL(req.url);
  if(!isBrowserOrigin(url.origin)||env.AUTH_ENABLED!=='true')return deny(404,'Not found');
  const ticket=/^\/wisp\/([A-Za-z0-9_-]{43})\/$/.exec(url.pathname)?.[1];
  if(ticket){
   if(req.headers.get('origin')!==url.origin||req.headers.get('upgrade')?.toLowerCase()!=='websocket')return deny(403,'Invalid browser connection');
-  const valid=await consumeBrowserTicket(env.DB,ticket);
+  const valid=await authorize(ticket);
   if(!valid)return deny(401,'Browser session expired');
   const {connect}=await import('cloudflare:sockets');
   return handleWispUpgrade(req,{connect,isBlockedHost:host=>!allowedHost(host)});
  }
+ return serveBrowserAsset(req,env);
+}
+export async function serveBrowserAsset(req,env){
+ const url=new URL(req.url);
+ if(!isBrowserOrigin(url.origin)||env.AUTH_ENABLED!=='true')return deny(404,'Not found');
  if(req.method!=='GET'&&req.method!=='HEAD')return deny(405,'Method not allowed');
  if(!/^\/(?:browser-runtime\/(?:index\.html|runtime\.js|startup\.js|runtime\.css|sw\.js|NOTICE\.txt)?|browser-v2\/(?:index\.html|runtime\.js|sw\.js)?|browser-policy\.js|assets\/(?:scramjet2|scramjet|ultraviolet)\/[a-zA-Z0-9._-]+|baremux\/[a-zA-Z0-9._-]+|libcurl\/[a-zA-Z0-9._-]+|epoxy\/[a-zA-Z0-9._-]+)$/.test(url.pathname))return deny(404,'Not found');
  const res=await env.ASSETS.fetch(req);

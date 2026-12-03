@@ -5,7 +5,7 @@ import {personalArtwork,personalArtworkRoute} from './personal-artwork.js';
 import {faviconRoute} from './favicon.js';
 import {adminRoute,audit} from './admin.js';
 import {browserRuntime,browserSchema,browserTicketHash,consumeBrowserTicket} from './browser-runtime.js';
-import {APP_ORIGIN,NETLIFY_BROWSER_ORIGIN,isBrowserOrigin,versionOrigin} from '../public/browser-policy.js';
+import {APP_ORIGIN,NETLIFY_BROWSER_ORIGIN,BACKEND_BROWSER_ORIGIN,isBrowserOrigin,versionOrigin} from '../public/browser-policy.js';
 import {socialRoute} from './social.js';
 import {gamesRoute} from './games.js';
 import {randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto';
@@ -57,6 +57,7 @@ async function gallery(db,admin,userId){
 }
 // Netlify is an explicit cutover, not a best-effort preference.
 function browserHost(env){
+ if(env.CHROMA_BROWSER_BACKEND==='true')return 'backend';
  if(env.CHROMA_BROWSER_NETLIFY!=='true')return 'cloudflare';
  return /^[A-Za-z0-9_-]{43,128}$/.test(env.CHROMA_BROWSER_BRIDGE_SECRET||'')?'netlify':'unavailable';
 }
@@ -108,7 +109,7 @@ async function route(req,env,url){
   if(!u)return fail(401,'Sign in required');
   const host=browserHost(env);
   if(host==='unavailable')return fail(503,'Netlify browser unavailable: the server bridge secret is missing or invalid. Contact the administrator.');
-  const origin=host==='netlify'?NETLIFY_BROWSER_ORIGIN:versionOrigin(env.VERSION?.id);if(!origin)return fail(503,'Browser runtime not available');
+  const origin=host==='backend'?BACKEND_BROWSER_ORIGIN:host==='netlify'?NETLIFY_BROWSER_ORIGIN:versionOrigin(env.VERSION?.id);if(!origin)return fail(503,'Browser runtime not available');
   if(await limited(db,req,'browser:'+u.id,8))return fail(429,'Too many browser sessions');
   const ticket=randomBytes(32).toString('base64url'),now=Date.now();
   await db.prepare(browserSchema).run();
@@ -212,6 +213,7 @@ async function route(req,env,url){
 }
 export default {async fetch(req,env){
  const url=new URL(req.url);
+ if(url.origin===BACKEND_BROWSER_ORIGIN)return fail(404,'Not found');
  if(isBrowserOrigin(url.origin)){try{return await browserRuntime(req,env);}catch{return fail(503,'Browser runtime unavailable');}}
  if(/^\/(?:browser-runtime\/|browser-v2\/|uv\/|wisp\/|baremux\/|libcurl\/|epoxy\/|assets\/(?:scramjet2|scramjet|ultraviolet)\/)/.test(url.pathname))return fail(404,'Not found');
  if(url.hostname.endsWith('.perissological.workers.dev')&&url.origin!==APP_ORIGIN)return new Response('Not found',{status:404});

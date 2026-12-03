@@ -1,10 +1,11 @@
 export const APP_ORIGIN='https://chroma-staging.perissological.workers.dev';
+export const BACKEND_BROWSER_ORIGIN='https://chroma-backend.perissological.workers.dev';
 export const NETLIFY_BROWSER_ORIGIN='https://chroma-browser-staging.netlify.app';
 export function versionOrigin(id){
  if(!/^[a-f0-9]{8}-[a-f0-9-]{27}$/i.test(id||''))return null;
  return 'https://'+id.slice(0,8).toLowerCase()+'-chroma-staging.perissological.workers.dev';
 }
-export function isBrowserOrigin(origin){return origin===NETLIFY_BROWSER_ORIGIN||/^https:\/\/[a-f0-9]{8}-chroma-staging\.perissological\.workers\.dev$/.test(origin);}
+export function isBrowserOrigin(origin){return origin===BACKEND_BROWSER_ORIGIN||origin===NETLIFY_BROWSER_ORIGIN||/^https:\/\/[a-f0-9]{8}-chroma-staging\.perissological\.workers\.dev$/.test(origin);}
 // Public DNS names only. Cloudflare's socket layer also rejects resolved
 // private, loopback, and Cloudflare-owned IP ranges.
 export function allowedHost(value){

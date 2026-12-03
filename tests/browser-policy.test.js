@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseAddress,allowedAddress,allowedHost,versionOrigin,isBrowserOrigin,pushAddress,stepAddress} from '../public/browser-policy.js';
+import {parseAddress,allowedAddress,allowedHost,versionOrigin,isBrowserOrigin,pushAddress,stepAddress,BACKEND_BROWSER_ORIGIN} from '../public/browser-policy.js';
 test('address and search parsing',()=>{assert.equal(parseAddress('example.com'),'https://example.com/');assert.equal(parseAddress('hello world'),'https://www.google.com/search?q=hello%20world');for(const s of ['javascript:alert(1)','file:///etc/passwd','https://user:pass@example.com','https://example.com:444'])assert.equal(parseAddress(s),null);});
 test('public destinations and isolated origins',()=>{assert.equal(allowedAddress('https://www.google.com/search'),true);for(const s of ['https://localhost','https://127.0.0.1','https://example.com.evil.test','https://10.0.0.1','https://169.254.169.254','https://[::1]','https://foo.internal','https://chroma-staging.perissological.workers.dev','https://example.com:444','https://user@example.com'])assert.equal(allowedAddress(s),false);assert.equal(allowedHost('example.com.'),true);assert.equal(allowedAddress('https://www.reddit.com/'),true);assert.equal(allowedAddress('https://www.youtube.com/'),true);assert.equal(isBrowserOrigin(versionOrigin('12345678-abcd-1234-abcd-123456789abc')),true);assert.equal(isBrowserOrigin('https://chroma-staging.perissological.workers.dev'),false);});
 test('tab-local history truncates forward entries',()=>{const tab={entries:[],index:-1};pushAddress(tab,'a');pushAddress(tab,'b');assert.ok(stepAddress(tab,-1));pushAddress(tab,'c');assert.deepEqual(tab.entries,['a','c']);assert.equal(stepAddress(tab,1),false);});
@@ -81,4 +81,20 @@ test('nested browser shells permit embedding while non-shell assets retain ances
  const env={AUTH_ENABLED:'true',ASSETS:{fetch:async()=>new Response('asset',{headers:{'X-Frame-Options':'DENY'}})}};
  for(const path of ['/browser-v2/','/browser-runtime/']){const r=await browserRuntime(new Request(origin+path),env);assert.equal(r.headers.get('X-Frame-Options'),null);assert.doesNotMatch(r.headers.get('Content-Security-Policy'),/frame-ancestors/);}
  const asset=await browserRuntime(new Request(origin+'/browser-v2/runtime.js'),env);assert.match(asset.headers.get('Content-Security-Policy'),/frame-ancestors https:\/\/chroma-staging/);
+});
+
+test('dedicated backend is an exact isolated origin and not a browsing destination',()=>{
+ assert.equal(isBrowserOrigin(BACKEND_BROWSER_ORIGIN),true);
+ assert.equal(allowedAddress(BACKEND_BROWSER_ORIGIN),false);
+ assert.equal(isBrowserOrigin(BACKEND_BROWSER_ORIGIN+'.evil.test'),false);
+});
+test('backend ticket verification stays delegated and denied tickets cannot connect',async()=>{
+ let calls=0;
+ const {default:backend}=await import('../cloudflare/backend-entry.js');
+ const env={CHROMA_AUTH:{consumeTicket:async()=>{calls++;return false;},fetch:()=>assert.fail('must not fetch assets for Wisp')}};
+ const req=new Request(BACKEND_BROWSER_ORIGIN+'/wisp/'+'x'.repeat(43)+'/',{headers:{origin:BACKEND_BROWSER_ORIGIN,upgrade:'websocket'}});
+ assert.equal((await backend.fetch(req,env)).status,401);
+ assert.equal(calls,1);
+ assert.equal((await backend.fetch(new Request(BACKEND_BROWSER_ORIGIN+'/api/me'),env)).status,404);
+ assert.equal((await backend.fetch(new Request('https://wrong.example.com/'),env)).status,404);
 });

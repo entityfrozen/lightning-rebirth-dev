@@ -30,3 +30,9 @@ test('explicit Netlify cutover fails closed when the bridge is not configured',a
  assert.equal((await (await worker.fetch(request,{...env,CHROMA_BROWSER_BRIDGE_SECRET:'short'})).json()).browserHost,'unavailable');
  assert.equal((await (await worker.fetch(request,{...env,CHROMA_BROWSER_NETLIFY:'false'})).json()).browserHost,'cloudflare');
 });
+
+test('dedicated backend selection does not depend on a Netlify secret',async()=>{
+ const env={DB:{prepare(){return {first:async()=>null};}},AUTH_ENABLED:'true',CHROMA_BROWSER_NETLIFY:'true',CHROMA_BROWSER_BACKEND:'true'};
+ const result=await worker.fetch(new Request('https://chroma.test/api/health'),env);
+ assert.equal((await result.json()).browserHost,'backend');
+});
