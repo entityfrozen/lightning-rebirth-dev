@@ -6,7 +6,7 @@ test('health checks D1 and reports disabled authentication', async () => {
  const env={DB:{prepare(sql){assert.match(sql,/SELECT id FROM accounts/);return {first:async()=>null};}},AUTH_ENABLED:'false'};
  const response=await worker.fetch(new Request('https://chroma.test/api/health'),env);
  assert.equal(response.status,200);
- assert.deepEqual(await response.json(),{ok:true,mode:'staging',authEnabled:false});
+ assert.deepEqual(await response.json(),{ok:true,mode:'staging',authEnabled:false,browserHost:'cloudflare'});
 });
 test('authentication remains disabled by default', async () => {
  const response=await worker.fetch(new Request('https://chroma.test/api/me'),{});
@@ -20,4 +20,11 @@ test('static frontend uses only its own assets binding', async () => {
 test('login shortcut redirects to the same site', async () => {
  const response=await worker.fetch(new Request('https://chroma.test/login'),{});
  assert.equal(response.headers.get('location'),'https://chroma.test/');
+});
+
+test('health reports Netlify only when the browser bridge is configured',async()=>{
+ const env={DB:{prepare(){return {first:async()=>null};}},AUTH_ENABLED:'true',CHROMA_BROWSER_NETLIFY:'true'};
+ const request=new Request('https://chroma.test/api/health');
+ assert.equal((await (await worker.fetch(request,env)).json()).browserHost,'cloudflare');
+ assert.equal((await (await worker.fetch(request,{...env,CHROMA_BROWSER_BRIDGE_SECRET:'x'.repeat(43)})).json()).browserHost,'netlify');
 });
