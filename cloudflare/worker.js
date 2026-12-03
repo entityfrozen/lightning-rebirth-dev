@@ -55,9 +55,14 @@ async function gallery(db,admin,userId){
  const policy=await privacyPolicy(db);
  return {selected,policy,personal:await personalArtwork(db,userId),images:results[1].results.filter(x=>admin||x.id===selected).map(x=>({...x,url:'/api/privacy/image/'+x.id}))};
 }
+// Netlify is an explicit cutover, not a best-effort preference.
+function browserHost(env){
+ if(env.CHROMA_BROWSER_NETLIFY!=='true')return 'cloudflare';
+ return /^[A-Za-z0-9_-]{43,128}$/.test(env.CHROMA_BROWSER_BRIDGE_SECRET||'')?'netlify':'unavailable';
+}
 async function route(req,env,url){
  const db=env.DB,p=url.pathname,m=req.method;
- if(p==='/api/health'&&m==='GET'){await db.prepare('SELECT id FROM accounts LIMIT 1').first();return reply(200,{ok:true,mode:'staging',authEnabled:env.AUTH_ENABLED==='true',browserHost:env.CHROMA_BROWSER_NETLIFY==='true'&&/^[A-Za-z0-9_-]{43,128}$/.test(env.CHROMA_BROWSER_BRIDGE_SECRET||'')?'netlify':'cloudflare'});}
+ if(p==='/api/health'&&m==='GET'){await db.prepare('SELECT id FROM accounts LIMIT 1').first();return reply(200,{ok:true,mode:'staging',authEnabled:env.AUTH_ENABLED==='true',browserHost:browserHost(env)});}
  // Keep public authentication disabled until a disposable account passes runtime tests.
  if(env.AUTH_ENABLED!=='true')return fail(503,'Chroma Cloudflare staging: accounts are not enabled yet.');
  // The browser host receives only the ticket verdict, never account records.
@@ -101,8 +106,9 @@ async function route(req,env,url){
  let b;try{b=await body(req,p==='/api/admin/privacy/gallery'?710000:16000);}catch(e){return fail(400,e.message);}
  if(p==='/api/browser/session'){
   if(!u)return fail(401,'Sign in required');
-  const useNetlify=env.CHROMA_BROWSER_NETLIFY==='true'&&/^[A-Za-z0-9_-]{43,128}$/.test(env.CHROMA_BROWSER_BRIDGE_SECRET||'');
-  const origin=useNetlify?NETLIFY_BROWSER_ORIGIN:versionOrigin(env.VERSION?.id);if(!origin)return fail(503,'Browser runtime not available');
+  const host=browserHost(env);
+  if(host==='unavailable')return fail(503,'Netlify browser unavailable: the server bridge secret is missing or invalid. Contact the administrator.');
+  const origin=host==='netlify'?NETLIFY_BROWSER_ORIGIN:versionOrigin(env.VERSION?.id);if(!origin)return fail(503,'Browser runtime not available');
   if(await limited(db,req,'browser:'+u.id,8))return fail(429,'Too many browser sessions');
   const ticket=randomBytes(32).toString('base64url'),now=Date.now();
   await db.prepare(browserSchema).run();

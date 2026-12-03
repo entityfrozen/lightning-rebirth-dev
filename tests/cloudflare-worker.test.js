@@ -22,9 +22,11 @@ test('login shortcut redirects to the same site', async () => {
  assert.equal(response.headers.get('location'),'https://chroma.test/');
 });
 
-test('health reports Netlify only when the browser bridge is configured',async()=>{
+test('explicit Netlify cutover fails closed when the bridge is not configured',async()=>{
  const env={DB:{prepare(){return {first:async()=>null};}},AUTH_ENABLED:'true',CHROMA_BROWSER_NETLIFY:'true'};
  const request=new Request('https://chroma.test/api/health');
- assert.equal((await (await worker.fetch(request,env)).json()).browserHost,'cloudflare');
+ assert.equal((await (await worker.fetch(request,env)).json()).browserHost,'unavailable');
  assert.equal((await (await worker.fetch(request,{...env,CHROMA_BROWSER_BRIDGE_SECRET:'x'.repeat(43)})).json()).browserHost,'netlify');
+ assert.equal((await (await worker.fetch(request,{...env,CHROMA_BROWSER_BRIDGE_SECRET:'short'})).json()).browserHost,'unavailable');
+ assert.equal((await (await worker.fetch(request,{...env,CHROMA_BROWSER_NETLIFY:'false'})).json()).browserHost,'cloudflare');
 });

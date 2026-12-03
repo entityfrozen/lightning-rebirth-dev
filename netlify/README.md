@@ -51,3 +51,9 @@ createFrame() and the official URL watcher. Core and controller are pinned to
 retry uses Libcurl instead. Legacy engines stay separate. Build-time assets
 are local and pinned. Chroma's authentication and network policy remain in force.
 Reference: https://github.com/MercuryWorkshop/scramjet/tree/v2.1.0
+
+When the Netlify flag is true, a missing or malformed bridge secret now blocks
+browser session allocation with an explicit error instead of falling back to
+the Worker. `/api/health` reports `browserHost: unavailable` in that case.
+A valid-looking secret alone does not prove the two platforms share a value;
+use the Netlify `/api/diagnostics` bridge verdict to verify that separately.
