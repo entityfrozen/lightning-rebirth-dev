@@ -1,0 +1,43 @@
+# Chroma browser staging on Netlify
+
+This branch separates the isolated browser runtime from the existing Chroma app.
+No account data, cookies, database credentials or app APIs are served by Netlify.
+
+## Deploy the browser
+1. Link the existing Netlify project `chroma-browser-staging` to
+   `entityfrozen/lightning-rebirth-dev`, using production branch `chroma-netlify`.
+   Leave the base directory at the repository root. The committed Netlify config
+   selects Node 24, the build command, publish directory, and small single instance.
+2. Enable Netlify Server Early Access if required. Use an ordinary Git deploy;
+   the static-only Functions configuration is not sufficient.
+3. Verify `/api/health` and both browser shell paths. The transport intentionally
+   rejects connections until the shared secret is set and the Cloudflare bridge
+   is enabled. Keep the staging project's existing visitor restrictions during testing.
+
+## Connect to Chroma (only after staging verification)
+- Make a fresh cryptographically random 32-byte base64url secret locally.
+  Set `CHROMA_BROWSER_BRIDGE_SECRET` in both platforms' secret managers
+  (Netlify production runtime/Functions scope, Cloudflare Worker secret).
+  Never put the secret in Git, frontend JS, build output, or a chat message.
+- Deploy the matching Cloudflare changes from this branch to a **staging**
+  Worker first, with its existing D1 bindings. The current code uses the known
+  Chroma staging application origin, not a new origin. Do not point production
+  traffic at it until verified.
+- Set `CHROMA_BROWSER_NETLIFY=true` in the Worker runtime only when ready;
+  without this flag the existing Worker browser origin remains the default.
+- Redeploy after changing runtime configuration. Netlify consumes the same
+  database-backed, expiring, session-bound ticket through the authenticated
+  bridge. It never receives a database token or account record.
+- Check authenticated browsing, rejected/expired tickets, inactive accounts,
+  private-network blocking, service-worker scope, and TLS against a permitted
+  test site. Verify browser behavior from an actual signed-in session.
+  The isolated runtime uses exact parent-origin checks and does not support
+  arbitrary nested embedding in this staging configuration.
+
+## Limits and rollback
+IPv4 public DNS only; private/reserved addresses and all ports except 80/443
+are rejected. Existing Wisp session limits remain in place, plus a 20-WebSocket
+instance cap. Netlify Server Early Access imposes connection and idle limits.
+This is an unverified migration candidate, not a live cutover. To revert the
+browser selection, unset `CHROMA_BROWSER_NETLIFY` and redeploy the Worker.
+The original `chroma-cloudflare` branch is unchanged.

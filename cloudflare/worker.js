@@ -4,8 +4,8 @@ import {privacyPolicy,privacyPolicyRoute} from './privacy-policy.js';
 import {personalArtwork,personalArtworkRoute} from './personal-artwork.js';
 import {faviconRoute} from './favicon.js';
 import {adminRoute,audit} from './admin.js';
-import {browserRuntime,browserSchema,browserTicketHash} from './browser-runtime.js';
-import {APP_ORIGIN,isBrowserOrigin,versionOrigin} from '../public/browser-policy.js';
+import {browserRuntime,browserSchema,browserTicketHash,consumeBrowserTicket} from './browser-runtime.js';
+import {APP_ORIGIN,NETLIFY_BROWSER_ORIGIN,isBrowserOrigin,versionOrigin} from '../public/browser-policy.js';
 import {socialRoute} from './social.js';
 import {gamesRoute} from './games.js';
 import {randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto';
@@ -60,6 +60,16 @@ async function route(req,env,url){
  if(p==='/api/health'&&m==='GET'){await db.prepare('SELECT id FROM accounts LIMIT 1').first();return reply(200,{ok:true,mode:'staging',authEnabled:env.AUTH_ENABLED==='true'});}
  // Keep public authentication disabled until a disposable account passes runtime tests.
  if(env.AUTH_ENABLED!=='true')return fail(503,'Chroma Cloudflare staging: accounts are not enabled yet.');
+ // The browser host receives only the ticket verdict, never account records.
+ if(p==='/api/browser/consume'){
+  if(m!=='POST'||url.origin!==APP_ORIGIN||env.CHROMA_BROWSER_NETLIFY!=='true')return fail(404,'Not found');
+  const secret=env.CHROMA_BROWSER_BRIDGE_SECRET;
+  if(!/^[A-Za-z0-9_-]{43,128}$/.test(secret||''))return fail(503,'Browser bridge unavailable');
+  const auth=req.headers.get('authorization')||'';
+  if(!timingSafeEqual(Buffer.from(hash(auth),'hex'),Buffer.from(hash('Bearer '+secret),'hex')))return fail(403,'Not authorized');
+  let input;try{input=await body(req,512);}catch{return fail(400,'Invalid ticket');}
+  return await consumeBrowserTicket(db,input.ticket)?reply(200,{ok:true}):fail(401,'Browser session expired');
+ }
  const u=sessionUser(req,await current(db,req)),admin=u?.role==='admin';
  // Keep irreversible owner-only account removal outside external frames.
  const owner=admin&&typeof env.CHROMA_OWNER_ID==='string'&&env.CHROMA_OWNER_ID===u.id&&!embeddedRequest(req)&&!embeddedSession(req);
@@ -91,7 +101,8 @@ async function route(req,env,url){
  let b;try{b=await body(req,p==='/api/admin/privacy/gallery'?710000:16000);}catch(e){return fail(400,e.message);}
  if(p==='/api/browser/session'){
   if(!u)return fail(401,'Sign in required');
-  const origin=versionOrigin(env.VERSION?.id);if(!origin)return fail(503,'Browser runtime not available');
+  const useNetlify=env.CHROMA_BROWSER_NETLIFY==='true'&&/^[A-Za-z0-9_-]{43,128}$/.test(env.CHROMA_BROWSER_BRIDGE_SECRET||'');
+  const origin=useNetlify?NETLIFY_BROWSER_ORIGIN:versionOrigin(env.VERSION?.id);if(!origin)return fail(503,'Browser runtime not available');
   if(await limited(db,req,'browser:'+u.id,8))return fail(429,'Too many browser sessions');
   const ticket=randomBytes(32).toString('base64url'),now=Date.now();
   await db.prepare(browserSchema).run();

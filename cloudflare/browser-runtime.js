@@ -5,6 +5,10 @@ import {handleWispUpgrade} from './interstellar-wisp.js';
 const hash=value=>createHash('sha256').update(value).digest('hex');
 export const browserSchema='CREATE TABLE IF NOT EXISTS browser_tickets (hash TEXT PRIMARY KEY, session_hash TEXT NOT NULL, expires INTEGER NOT NULL, uses INTEGER NOT NULL DEFAULT 0)';
 export const browserTicketHash=hash;
+export async function consumeBrowserTicket(db,ticket,now=Date.now()){
+ if(!/^[A-Za-z0-9_-]{43}$/.test(ticket||''))return false;
+ return Boolean(await db.prepare("UPDATE browser_tickets SET uses=uses+1 WHERE hash=? AND expires>? AND uses<8 AND EXISTS (SELECT 1 FROM sessions s JOIN accounts a ON a.id=s.user_id WHERE s.hash=browser_tickets.session_hash AND s.expires>? AND coalesce(json_extract(a.record,'$.enabled'),1)=1 AND coalesce(json_extract(a.record,'$.approved'),1)=1 AND coalesce(json_extract(a.record,'$.reviewStatus'),'')!='rejected' AND (json_extract(a.record,'$.expiresAt') IS NULL OR json_extract(a.record,'$.expiresAt')>?)) RETURNING hash").bind(hash(ticket),now,now,now).first());
+}
 const deny=(status,text)=>new Response(text,{status,headers:{'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8','X-Content-Type-Options':'nosniff'}});
 const shellPolicy="default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' wss:; frame-src 'self'; worker-src 'self' blob:; img-src 'self' data:; frame-ancestors "+APP_ORIGIN+"; base-uri 'none'; form-action 'none'";
 export async function browserRuntime(req,env){
@@ -13,8 +17,7 @@ export async function browserRuntime(req,env){
  const ticket=/^\/wisp\/([A-Za-z0-9_-]{43})\/$/.exec(url.pathname)?.[1];
  if(ticket){
   if(req.headers.get('origin')!==url.origin||req.headers.get('upgrade')?.toLowerCase()!=='websocket')return deny(403,'Invalid browser connection');
-  const now=Date.now();
-  const valid=await env.DB.prepare("UPDATE browser_tickets SET uses=uses+1 WHERE hash=? AND expires>? AND uses<8 AND EXISTS (SELECT 1 FROM sessions s JOIN accounts a ON a.id=s.user_id WHERE s.hash=browser_tickets.session_hash AND s.expires>? AND coalesce(json_extract(a.record,'$.enabled'),1)=1 AND coalesce(json_extract(a.record,'$.approved'),1)=1 AND coalesce(json_extract(a.record,'$.reviewStatus'),'')!='rejected' AND (json_extract(a.record,'$.expiresAt') IS NULL OR json_extract(a.record,'$.expiresAt')>?)) RETURNING hash").bind(hash(ticket),now,now,now).first();
+  const valid=await consumeBrowserTicket(env.DB,ticket);
   if(!valid)return deny(401,'Browser session expired');
   const {connect}=await import('cloudflare:sockets');
   return handleWispUpgrade(req,{connect,isBlockedHost:host=>!allowedHost(host)});

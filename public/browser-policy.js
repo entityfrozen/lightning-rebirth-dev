@@ -1,9 +1,10 @@
 export const APP_ORIGIN='https://chroma-staging.perissological.workers.dev';
+export const NETLIFY_BROWSER_ORIGIN='https://chroma-browser-staging.netlify.app';
 export function versionOrigin(id){
  if(!/^[a-f0-9]{8}-[a-f0-9-]{27}$/i.test(id||''))return null;
  return 'https://'+id.slice(0,8).toLowerCase()+'-chroma-staging.perissological.workers.dev';
 }
-export function isBrowserOrigin(origin){return /^https:\/\/[a-f0-9]{8}-chroma-staging\.perissological\.workers\.dev$/.test(origin);}
+export function isBrowserOrigin(origin){return origin===NETLIFY_BROWSER_ORIGIN||/^https:\/\/[a-f0-9]{8}-chroma-staging\.perissological\.workers\.dev$/.test(origin);}
 // Public DNS names only. Cloudflare's socket layer also rejects resolved
 // private, loopback, and Cloudflare-owned IP ranges.
 export function allowedHost(value){
@@ -12,6 +13,7 @@ export function allowedHost(value){
  // Reject IP literals (including abbreviated/numeric URL host forms) and
  // reserved local-use DNS suffixes. Outbound sockets remain on ports 80/443.
  if(!/[a-z]/.test(host.split('.').at(-1))||/(?:^|\.)(?:localhost|local|internal|lan|home|invalid|onion|test|example|arpa)$/.test(host))return false;
+ if(host==='chroma-browser-staging.netlify.app'||host.endsWith('--chroma-browser-staging.netlify.app'))return false;
  if(host==='perissological.workers.dev'||host.endsWith('.perissological.workers.dev'))return false;
  return true;
 }

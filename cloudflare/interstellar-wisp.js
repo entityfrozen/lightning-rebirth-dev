@@ -42,7 +42,7 @@ function wispParse(data) {
   return { type: bytes[0], streamId: view.getUint32(1, true), payload: bytes.slice(5) };
 }
 
-function createWispSession(server, { connect, isBlockedHost }) {
+export function createWispSession(server, { connect, isBlockedHost }) {
   const streams = new Map();
   let connections = 0, bytes = 0;
   const expiry = setTimeout(() => server.close(1000, 'Browser session expired'), 10 * 60 * 1000);
