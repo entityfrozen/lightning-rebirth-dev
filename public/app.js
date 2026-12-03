@@ -6,7 +6,7 @@ import {applyTabAppearance} from './tab-appearance.js';
 import {isExternalEmbed} from './embed-context.js';
 import {readPreferences,applyPreferences} from './preferences.js';
 import {mountAdmin} from './admin.js';
-import {mountRoblox} from './roblox.js';
+import {mountApps} from './apps.js';
 import {mountBrowser,parseAddress,pushAddress,stepAddress,browserEngine} from './browser.js';
 import {allowedAddress,opensNewTab} from './browser-policy.js';
 import {mountChat} from './social.js';
@@ -56,7 +56,7 @@ function applyAccount(next){preferences=normalizeAccountPreferences(next);applyP
 
 function applyGallery(gallery){privacyGallery=gallery;privacyPolicyState=gallery.policy||privacyPolicyState;if(!ready)return;privacyEnabled=resolvePrivacy(preferences.privacyMode,privacyPolicyState);privacyCover.setEnabled(privacyEnabled);privacyCover.setImage(resolveArtwork(gallery),resolveDefaultArtwork(gallery));}
 async function refreshGallery(){try{applyGallery(await api('/api/privacy/gallery',undefined,8000));}catch{/* Retain the last known privacy policy and artwork when offline. */}}
-const scenes={roblox:'Roblox',ai:'Prism',chat:'Chat',inbox:'Inbox',settings:'Settings',account:'Account',admin:'Admin'};
+const scenes={apps:'Apps',ai:'Prism',chat:'Chat',inbox:'Inbox',settings:'Settings',account:'Account',admin:'Admin'};
 async function updatePreferences(next,immediate=true){const patch={};for(const [key,value] of Object.entries(next))if(value!==preferences[key])patch[key]=value;applyAccount({...preferences,...patch});if(!Object.keys(patch).length)return true;try{return await sync.enqueue('preferences',patch,immediate);}catch{return false;}}
 async function updatePersonalArtwork(payload){const result=await api('/api/privacy/personal',payload);applyGallery({...privacyGallery,personal:result.personal});return true;}
 function updatePrivacy(mode){const value=typeof mode==='boolean'?(mode?'on':'off'):mode;return updatePreferences({privacyMode:value,privacy:value==='on'});}
@@ -85,7 +85,7 @@ function render(){const home=current.scene==='home';center.classList.toggle('hid
  if(home)return;
  if(current.scene==='settings')return mountSettings(stage,{user,api,getPreferences:()=>preferences,updatePreferences,getPrivacy:()=>privacyEnabled,getPrivacyPolicy:()=>privacyPolicyState,getGallery:()=>privacyGallery,refreshGallery,updatePersonalArtwork,updatePrivacy,getEngine:()=>preferences.engine,updateEngine,openScene});
  if(current.scene==='admin')return mountAdmin(stage,api,user,mountGallery,{refreshGallery,openScene});
- if(current.scene==='roblox')return mountRoblox(stage);
+ if(current.scene==='apps')return mountApps(stage,{api,user});
  if(current.scene==='account')return renderAccount();
  if(current.scene==='ai')return mountAI(stage,api,user,preferences,{drafts:accountDrafts,saveDraft,updatePreferences});
  if(current.scene==='chat'||current.scene==='inbox')return mountChat(stage,api,user,preferences,{drafts:accountDrafts,saveDraft,initial:current.scene==='inbox'?'inbox':null,onUnread:paintInbox});

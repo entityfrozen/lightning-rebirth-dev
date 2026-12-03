@@ -10,14 +10,17 @@
     "start": "node server.js",
     "prestart": "node scripts/assemble-media.js",
     "test": "node --test",
-    "build": "node scripts/assemble-media.js && node --check server.js && node --check public/app.js && npm test",
+    "build": "node scripts/assemble-media.js && node scripts/assemble-games.js && node --check server.js && node --check public/app.js && npm test",
     "postinstall": "npm run build",
-    "build:cloudflare": "node scripts/assemble-media.js && node scripts/assemble-browser.js && node --check cloudflare/worker.js && npm test && cf build",
+    "build:cloudflare": "node scripts/assemble-media.js && node scripts/assemble-games.js && node scripts/assemble-browser.js && node --check cloudflare/worker.js && npm test && cf build",
     "deploy:cloudflare": "cf deploy --prebuilt --mode production --no-provision"
   },
   "devDependencies": {
     "cf": "1.0.0-rc.1",
     "@cloudflare/vite-plugin": "2.0.0-rc.0",
     "vite": "^8.0.0"
+  },
+  "dependencies": {
+    "chess.js": "1.4.0"
   }
 }

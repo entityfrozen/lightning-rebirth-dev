@@ -7,14 +7,15 @@ export function normalizeAccountPreferences(raw){
 }
 export const channels=['general','announcements','help','off-topic','ai'];
 export const initialWorkspace=()=>({tabs:[{id:'home',scene:'home',label:'Home'}],active:'home'});
-const scenes=new Set(['home','browser','roblox','ai','chat','inbox','settings','account','admin']);
+const scenes=new Set(['home','browser','apps','ai','chat','inbox','settings','account','admin']);
 function safeURL(value){
  if(typeof value!=='string'||value.length>4000)return null;
  try{const url=new URL(value);return ['https:','http:'].includes(url.protocol)&&!url.username&&!url.password&&!url.port?url.href:null;}catch{return null;}
 }
 export function normalizeWorkspace(raw){
  const result=initialWorkspace(),seen=new Set(['home']);
- for(const item of (Array.isArray(raw?.tabs)?raw.tabs:[]).slice(0,20)){
+ for(let item of (Array.isArray(raw?.tabs)?raw.tabs:[]).slice(0,20)){
+  if(item?.scene==='roblox')item={...item,scene:'apps',label:'Apps'};
   if(!item||typeof item.id!=='string'||!/^[a-zA-Z0-9-]{1,64}$/.test(item.id)||seen.has(item.id)||!scenes.has(item.scene))continue;
   // Privileged views are reopened explicitly, not restored on login.
   if(item.scene==='admin'||item.scene==='account')continue;
