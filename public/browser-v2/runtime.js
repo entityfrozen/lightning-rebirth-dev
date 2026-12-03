@@ -1,8 +1,9 @@
-import {APP_ORIGIN,isBrowserOrigin,allowedAddress,routeWebsitePopups} from '/browser-policy.js';
+import {APP_ORIGIN,BACKEND_BROWSER_ORIGIN,isBrowserOrigin,allowedAddress,routeWebsitePopups} from '/browser-policy.js';
+import {NativeHttpTransport} from './native-transport.js';
 
 const root='/browser-v2/',vendor='/assets/scramjet2/';
 const loading=document.querySelector('#loading'),status=document.querySelector('#status'),frame=document.querySelector('#view'),retry=document.querySelector('#retry');
-let started=false,view,controller,lastUrl='',transportName='epoxy',wisp='';
+let started=false,view,controller,lastUrl='',transportName='epoxy',wisp='',browserTicket='';
 const tell=(type,extra={})=>parent.postMessage({type,...extra},APP_ORIGIN);
 function report(message,error=false){
  if(error&&/MuxTaskEnded|Multiplexor task ended/.test(message))message='Browser connection ended. Use Reconnect in Chroma to start a new session. '+message.slice(0,350);
@@ -47,7 +48,7 @@ frame.addEventListener('load',()=>{
   if(/^Internal Service Worker Error|^Not found$|^Message:/.test(body)){report(body.slice(0,350),true);return;}
  }catch{}
  if(!actual()){report('Could not verify the loaded page.',true);return;}
- routePopups(frame.contentWindow);loading.hidden=true;retry.hidden=true;frame.hidden=false;sync();tell('chroma-browser-state',{message:'Loaded · Scramjet 2.1 / '+(transportName==='epoxy'?'Epoxy':'Libcurl'),error:false});
+ routePopups(frame.contentWindow);loading.hidden=true;retry.hidden=true;frame.hidden=false;sync();tell('chroma-browser-state',{message:'Loaded · Scramjet 2.1 / '+(location.origin===BACKEND_BROWSER_ORIGIN?'Cloudflare HTTP + ':'')+(transportName==='epoxy'?'Epoxy':'Libcurl'),error:false});
 });
 async function getTransport(name){
  // Both official packages expose their transport class as an ESM default.
@@ -56,7 +57,8 @@ async function getTransport(name){
   ?await import('/assets/scramjet2/epoxy-client.mjs')
   :await import('/assets/scramjet2/libcurl-client.mjs');
  if(typeof Client!=='function')throw Error('Official '+name+' module has no default transport export');
- return new Client({wisp});
+ const transport=new Client({wisp});
+ return location.origin===BACKEND_BROWSER_ORIGIN?new NativeHttpTransport(transport,browserTicket):transport;
 }
 retry.addEventListener('click',async()=>{
  if(!view||!controller||transportName!=='epoxy'||!allowedAddress(lastUrl))return;
@@ -72,6 +74,7 @@ async function start(ticket,url){
  const registration=await navigator.serviceWorker.register(root+'sw.js',{scope:root,type:'classic',updateViaCache:'none'});
  await deadline(navigator.serviceWorker.ready,'Service worker readiness');
  const serviceworker=await activeWorker(registration);
+ browserTicket=ticket;
  wisp='wss://'+location.host+'/wisp/'+ticket+'/';
  const {Controller,config}=globalThis.$scramjetController;
  // Follow the official bootstrap's path configuration and controller setup.

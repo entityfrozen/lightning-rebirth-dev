@@ -9,6 +9,11 @@ export async function consumeBrowserTicket(db,ticket,now=Date.now()){
  if(!/^[A-Za-z0-9_-]{43}$/.test(ticket||''))return false;
  return Boolean(await db.prepare("UPDATE browser_tickets SET uses=uses+1 WHERE hash=? AND expires>? AND uses<8 AND EXISTS (SELECT 1 FROM sessions s JOIN accounts a ON a.id=s.user_id WHERE s.hash=browser_tickets.session_hash AND s.expires>? AND coalesce(json_extract(a.record,'$.enabled'),1)=1 AND coalesce(json_extract(a.record,'$.approved'),1)=1 AND coalesce(json_extract(a.record,'$.reviewStatus'),'')!='rejected' AND (json_extract(a.record,'$.expiresAt') IS NULL OR json_extract(a.record,'$.expiresAt')>?)) RETURNING hash").bind(hash(ticket),now,now,now).first());
 }
+export const browserHttpSchema='CREATE TABLE IF NOT EXISTS browser_http_quota (hash TEXT PRIMARY KEY, expires INTEGER NOT NULL, calls INTEGER NOT NULL)';
+export async function consumeHttpTicket(db,ticket,now=Date.now()){
+ if(!/^[A-Za-z0-9_-]{43}$/.test(ticket||''))return false;
+ return Boolean(await db.prepare("INSERT INTO browser_http_quota(hash,expires,calls) SELECT t.hash,t.expires,1 FROM browser_tickets t JOIN sessions s ON s.hash=t.session_hash JOIN accounts a ON a.id=s.user_id WHERE t.hash=? AND t.expires>? AND s.expires>? AND coalesce(json_extract(a.record,'$.enabled'),1)=1 AND coalesce(json_extract(a.record,'$.approved'),1)=1 AND coalesce(json_extract(a.record,'$.reviewStatus'),'')!='rejected' AND (json_extract(a.record,'$.expiresAt') IS NULL OR json_extract(a.record,'$.expiresAt')>?) ON CONFLICT(hash) DO UPDATE SET calls=calls+1 WHERE calls<256 RETURNING calls").bind(hash(ticket),now,now,now).first());
+}
 const deny=(status,text)=>new Response(text,{status,headers:{'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8','X-Content-Type-Options':'nosniff'}});
 const shellPolicy="default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' wss:; frame-src 'self'; worker-src 'self' blob:; img-src 'self' data:; frame-ancestors "+APP_ORIGIN+"; base-uri 'none'; form-action 'none'";
 export async function browserRuntime(req,env,{authorize=ticket=>consumeBrowserTicket(env.DB,ticket)}={}){
@@ -28,7 +33,7 @@ export async function serveBrowserAsset(req,env){
  const url=new URL(req.url);
  if(!isBrowserOrigin(url.origin)||env.AUTH_ENABLED!=='true')return deny(404,'Not found');
  if(req.method!=='GET'&&req.method!=='HEAD')return deny(405,'Method not allowed');
- if(!/^\/(?:browser-runtime\/(?:index\.html|runtime\.js|startup\.js|runtime\.css|sw\.js|NOTICE\.txt)?|browser-v2\/(?:index\.html|runtime\.js|sw\.js)?|browser-policy\.js|assets\/(?:scramjet2|scramjet|ultraviolet)\/[a-zA-Z0-9._-]+|baremux\/[a-zA-Z0-9._-]+|libcurl\/[a-zA-Z0-9._-]+|epoxy\/[a-zA-Z0-9._-]+)$/.test(url.pathname))return deny(404,'Not found');
+ if(!/^\/(?:browser-runtime\/(?:index\.html|runtime\.js|startup\.js|runtime\.css|sw\.js|NOTICE\.txt)?|browser-v2\/(?:index\.html|runtime\.js|native-transport\.js|sw\.js)?|browser-policy\.js|assets\/(?:scramjet2|scramjet|ultraviolet)\/[a-zA-Z0-9._-]+|baremux\/[a-zA-Z0-9._-]+|libcurl\/[a-zA-Z0-9._-]+|epoxy\/[a-zA-Z0-9._-]+)$/.test(url.pathname))return deny(404,'Not found');
  const res=await env.ASSETS.fetch(req);
  const headers=new Headers(res.headers);
  headers.delete('X-Frame-Options');headers.delete('Set-Cookie');

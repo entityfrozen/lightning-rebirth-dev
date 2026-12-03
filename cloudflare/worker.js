@@ -4,7 +4,7 @@ import {privacyPolicy,privacyPolicyRoute} from './privacy-policy.js';
 import {personalArtwork,personalArtworkRoute} from './personal-artwork.js';
 import {faviconRoute} from './favicon.js';
 import {adminRoute,audit} from './admin.js';
-import {browserRuntime,browserSchema,browserTicketHash,consumeBrowserTicket} from './browser-runtime.js';
+import {browserRuntime,browserSchema,browserHttpSchema,browserTicketHash,consumeBrowserTicket} from './browser-runtime.js';
 import {APP_ORIGIN,NETLIFY_BROWSER_ORIGIN,BACKEND_BROWSER_ORIGIN,isBrowserOrigin,versionOrigin} from '../public/browser-policy.js';
 import {socialRoute} from './social.js';
 import {gamesRoute} from './games.js';
@@ -113,6 +113,8 @@ async function route(req,env,url){
   if(await limited(db,req,'browser:'+u.id,8))return fail(429,'Too many browser sessions');
   const ticket=randomBytes(32).toString('base64url'),now=Date.now();
   await db.prepare(browserSchema).run();
+  await db.prepare(browserHttpSchema).run();
+  await db.prepare('DELETE FROM browser_http_quota WHERE expires<=?').bind(now).run();
   await db.prepare('DELETE FROM browser_tickets WHERE expires<=?').bind(now).run();
   await db.prepare('INSERT INTO browser_tickets(hash,session_hash,expires) VALUES(?,?,?)').bind(browserTicketHash(ticket),hash(token(req)),now+600000).run();
   return reply(200,{origin,ticket});

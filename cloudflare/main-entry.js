@@ -1,6 +1,6 @@
 import {WorkerEntrypoint} from 'cloudflare:workers';
 import app from './worker.js';
-import {consumeBrowserTicket,serveBrowserAsset} from './browser-runtime.js';
+import {consumeBrowserTicket,consumeHttpTicket,serveBrowserAsset} from './browser-runtime.js';
 import {BACKEND_BROWSER_ORIGIN} from '../public/browser-policy.js';
 
 export default app;
@@ -11,6 +11,10 @@ export class BrowserService extends WorkerEntrypoint {
  async consumeTicket(ticket){
   if(this.env.AUTH_ENABLED!=='true')return false;
   return consumeBrowserTicket(this.env.DB,ticket);
+ }
+ async consumeHttpTicket(ticket){
+  if(this.env.AUTH_ENABLED!=='true')return false;
+  return consumeHttpTicket(this.env.DB,ticket);
  }
  async fetch(request){
   const url=new URL(request.url);
