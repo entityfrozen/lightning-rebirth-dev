@@ -5,7 +5,8 @@ const MAX_RESPONSE=8*1024*1024;
 const MAX_INPUT=12*1024;
 const inputHeaders=new Set(['accept','accept-language','range','if-none-match','if-modified-since','if-range','user-agent']);
 const hopHeaders=new Set(['connection','keep-alive','proxy-authenticate','proxy-authorization','transfer-encoding','upgrade','te','trailer','content-length','content-encoding']);
-const deny=(status,message)=>new Response(message,{status,headers:{'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8','X-Content-Type-Options':'nosniff'}});
+const deny=(status,message,reason)=>new Response(message,{status,headers:{'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8','X-Content-Type-Options':'nosniff',...(reason?{'X-Chroma-HTTP-Error':reason}:{})}});
+const failed=reason=>{console.info('Native HTTP failed',{reason});return deny(502,'Public HTTPS request failed',reason);};
 
 export function publicIp(value){
  const version=isIP(value);
@@ -33,7 +34,7 @@ async function readBounded(body,limit){
  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
  return bytes;
 }
-async function publicDns(host,send,signal){
+export async function publicDns(host,send,signal){
  // No VPC bindings or private resolver. Reject private/reserved answers and
  // aliases before the normal public Cloudflare fetch; no DNS overrides.
  const answers=await Promise.all([1,28].map(async type=>{
@@ -69,23 +70,27 @@ export async function publicHttpRequest(req,{authorize,send=fetch}){
  }catch{return deny(400,'Invalid header');}
  if(!await authorize(ticket))return deny(401,'Browser session expired or HTTP allowance exhausted');
  const signal=AbortSignal.timeout(15000);
+ let stage='dns';
  try{
   if(!await publicDns(url.hostname,send,signal))return deny(403,'Destination is not public');
-  headers.set('Accept-Encoding','identity');
+  stage='upstream';
   // Never follow redirects or forward Chroma credentials. No cache is shared
   // between accounts; origin cookies stay in the transport metadata.
   const response=await send(url,{method:input.method,headers,redirect:'manual',cache:'no-store',signal});
-  const encoding=response.headers.get('content-encoding');
-  if(encoding&&encoding!=='identity'){await response.body?.cancel();return deny(502,'Unsupported origin encoding');}
+  // Workers decodes supported origin compression when the body is read.
+  // The envelope carries decoded bytes and omits origin encoding/length.
+  stage='response';
+  const encoding=response.headers.get('content-encoding')?.toLowerCase();
+  if(encoding&&!['identity','gzip','br','deflate'].includes(encoding)){await response.body?.cancel();return failed('unsupported-encoding');}
   if(Number(response.headers.get('content-length'))>MAX_RESPONSE){await response.body?.cancel();return deny(413,'Origin response exceeds HTTP allowance');}
   const raw=[...response.headers].filter(([key])=>!hopHeaders.has(key.toLowerCase())&&key.toLowerCase()!=='set-cookie');
   if(response.headers.has('set-cookie')){
    const cookies=typeof response.headers.getSetCookie==='function'?response.headers.getSetCookie():typeof response.headers.getAll==='function'?response.headers.getAll('Set-Cookie'):[];
-   if(!cookies.length){await response.body?.cancel();return deny(502,'Origin cookie metadata unavailable');}
+   if(!cookies.length){await response.body?.cancel();return failed('cookie-metadata');}
    for(const value of cookies)raw.push(['set-cookie',value]);
   }
   const meta=encodeURIComponent(JSON.stringify({status:response.status,statusText:response.statusText,headers:raw}));
-  if(meta.length>8192){await response.body?.cancel();return deny(502,'Origin header metadata too large');}
+  if(meta.length>8192){await response.body?.cancel();return failed('header-metadata');}
   let size=0;
   const body=response.body?.pipeThrough(new TransformStream({transform(chunk,controller){
    size+=chunk.byteLength;
@@ -93,5 +98,14 @@ export async function publicHttpRequest(req,{authorize,send=fetch}){
    controller.enqueue(chunk);
   }}))||null;
   return new Response(body,{headers:{'X-Chroma-HTTP-Meta':meta,'Content-Type':'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"}});
- }catch{return deny(502,'Public HTTPS request failed');}
+ }catch{return failed(stage);}
+}
+
+// Fixed public target only; no caller-selected URL, ticket or private data.
+export async function probePublicHttp(send=fetch){
+ const signal=AbortSignal.timeout(8000);
+ let dns=false,https=false,status=null;
+ try{dns=await publicDns('example.com',send,signal);}catch{}
+ try{const r=await send('https://example.com/',{redirect:'manual',signal});status=r.status;await readBounded(r.body,65536);https=r.ok;}catch{}
+ return {dns,https,status};
 }

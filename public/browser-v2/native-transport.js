@@ -36,9 +36,11 @@ export class NativeHttpTransport{
     }
     // A denied destination or expired ticket must not silently fall back.
     const status=response.status;
+    const reason=response.headers.get('X-Chroma-HTTP-Error');
     await response.body?.cancel();
     if(status===401||status===403||status===429)throw Error(status===401?'Browser HTTP session expired. Reconnect in Chroma.':'Public HTTP request denied');
-    if(![502,503,413].includes(status))throw Error('Invalid public HTTP request');
+    if(status===502)throw Error('Cloudflare HTTPS failed ('+(['dns','upstream','response','unsupported-encoding','cookie-metadata','header-metadata'].includes(reason)?reason:'unknown')+').');
+    if(![503,413].includes(status))throw Error('Invalid public HTTP request');
    }
   }
   return this.inner.request(remote,method,body,headers,signal);

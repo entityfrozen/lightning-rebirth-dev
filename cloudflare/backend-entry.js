@@ -1,5 +1,5 @@
 import {browserRuntime} from './browser-runtime.js';
-import {publicHttpRequest} from './public-http.js';
+import {publicHttpRequest,probePublicHttp} from './public-http.js';
 import {BACKEND_BROWSER_ORIGIN} from '../public/browser-policy.js';
 
 export default {
@@ -13,6 +13,10 @@ export default {
     service=await env.CHROMA_AUTH.consumeTicket('invalid')===false;
    }catch{}
    return Response.json({ok:service,mode:'browser-backend',serviceBinding:service},{status:service?200:503,headers:{'Cache-Control':'no-store'}});
+  }
+  if(url.pathname==='/api/public-http-diagnostics'&&request.method==='GET'){
+   // Restricted to a fixed public probe, never a general request relay.
+   return Response.json(await probePublicHttp(),{headers:{'Cache-Control':'public, max-age=60'}});
   }
   if(url.pathname==='/api/public-http'){
    try{return await publicHttpRequest(request,{authorize:ticket=>env.CHROMA_AUTH.consumeHttpTicket(ticket)});}

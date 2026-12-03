@@ -40,3 +40,20 @@ test('only anonymous GET and HEAD use the native path; protected requests remain
  const denied=new NativeHttpTransport({request:()=>assert.fail('must not bypass denial')},ticket,{send:async()=>new Response('denied',{status:403})});
  await assert.rejects(denied.request(new URL('https://example.com/'),'GET',null,[]),/denied/);
 });
+
+test('native fetch accepts runtime-decoded gzip responses and removes encoding metadata',async()=>{
+ const send=async(url)=>{
+  if(url.hostname==='cloudflare-dns.com')return Response.json({Status:0,Answer:[{type:1,data:'93.184.216.34'}]});
+  return new Response('decoded text',{headers:{'content-encoding':'gzip','content-type':'text/plain'}});
+ };
+ const res=await publicHttpRequest(request('https://example.com/'),{authorize:async()=>true,send});
+ assert.equal(res.status,200);assert.equal(await res.text(),'decoded text');
+ const meta=JSON.parse(decodeURIComponent(res.headers.get('X-Chroma-HTTP-Meta')));
+ assert.equal(meta.headers.some(([name])=>name==='content-encoding'),false);
+});
+test('DNS stage failures are visible and do not silently retry with Wisp',async()=>{
+ const res=await publicHttpRequest(request('https://example.com/'),{authorize:async()=>true,send:async()=>{throw Error('DNS unavailable');}});
+ assert.equal(res.status,502);assert.equal(res.headers.get('X-Chroma-HTTP-Error'),'dns');
+ const t=new NativeHttpTransport({request:()=>assert.fail('unexpected Wisp fallback')},ticket,{send:async()=>res});
+ await assert.rejects(t.request(new URL('https://example.com/'),'GET',null,[]),/Cloudflare HTTPS failed \(dns\)/);
+});
