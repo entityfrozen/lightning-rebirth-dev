@@ -1,12 +1,12 @@
 import {APP_ORIGIN,isBrowserOrigin,allowedAddress,routeWebsitePopups} from '/browser-policy.js';
-import LibcurlClient from '/assets/scramjet2/index.mjs';
 
 const root='/browser-v2/',vendor='/assets/scramjet2/';
-const status=document.querySelector('#status'),frame=document.querySelector('#view');
-let started=false,view,controller,lastUrl='';
+const loading=document.querySelector('#loading'),status=document.querySelector('#status'),frame=document.querySelector('#view'),retry=document.querySelector('#retry');
+let started=false,view,controller,lastUrl='',transportName='epoxy',wisp='';
 const tell=(type,extra={})=>parent.postMessage({type,...extra},APP_ORIGIN);
 function report(message,error=false){
- status.textContent=message;status.hidden=false;frame.hidden=true;
+ status.textContent=message;loading.hidden=false;frame.hidden=true;
+ retry.hidden=!(error&&controller&&view&&transportName==='epoxy');
  tell('chroma-browser-state',{message,error});
 }
 function deadline(promise,label,ms=20000){
@@ -14,7 +14,7 @@ function deadline(promise,label,ms=20000){
  return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(label+' timed out')),ms);})]).finally(()=>clearTimeout(timer));
 }
 async function activeWorker(registration){
- if(registration.active?.state==='activated')return registration.active;
+ if(!registration.installing&&!registration.waiting&&registration.active?.state==='activated')return registration.active;
  const worker=registration.installing||registration.waiting||registration.active;
  if(!worker)throw Error('Service worker unavailable');
  await deadline(new Promise((resolve,reject)=>{
@@ -45,20 +45,38 @@ frame.addEventListener('load',()=>{
   if(/^Internal Service Worker Error|^Not found$|^Message:/.test(body)){report(body.slice(0,350),true);return;}
  }catch{}
  if(!actual()){report('Could not verify the loaded page.',true);return;}
- routePopups(frame.contentWindow);status.hidden=true;frame.hidden=false;sync();tell('chroma-browser-state',{message:'Loaded · Scramjet 2.1',error:false});
+ routePopups(frame.contentWindow);loading.hidden=true;retry.hidden=true;frame.hidden=false;sync();tell('chroma-browser-state',{message:'Loaded · Scramjet 2.1 / '+(transportName==='epoxy'?'Epoxy':'Libcurl'),error:false});
 });
-setInterval(()=>{if(!frame.hidden)sync();},750);
+function getTransport(name){
+ const Ctor=name==='epoxy'?globalThis.EpoxyTransport?.EpoxyClient:globalThis.LibcurlTransport?.LibcurlClient;
+ if(typeof Ctor!=='function')throw Error('Official '+name+' transport did not load');
+ return new Ctor({wisp});
+}
+retry.addEventListener('click',async()=>{
+ if(!view||!controller||transportName!=='epoxy'||!allowedAddress(lastUrl))return;
+ transportName='libcurl';
+ try{
+  report('Retrying with Libcurl…');
+  controller.setTransport(getTransport(transportName));
+  await view.go(lastUrl);
+ }catch(error){report(error.message,true);}
+});
 async function start(ticket,url){
  if(!navigator.serviceWorker)throw Error('Service workers are unavailable');
- const registration=await navigator.serviceWorker.register(root+'sw.js',{scope:root});
+ const registration=await navigator.serviceWorker.register(root+'sw.js',{scope:root,type:'classic',updateViaCache:'none'});
+ await deadline(navigator.serviceWorker.ready,'Service worker readiness');
  const serviceworker=await activeWorker(registration);
- const transport=new LibcurlClient({wisp:'wss://'+location.host+'/wisp/'+ticket+'/'});
- const {Controller}=globalThis.$scramjetController;
- controller=new Controller({serviceworker,transport,config:{
+ wisp='wss://'+location.host+'/wisp/'+ticket+'/';
+ const {Controller,config}=globalThis.$scramjetController;
+ // Follow the official bootstrap's path configuration and controller setup.
+ Object.assign(config,{
   prefix:root+'view/',scramjetPath:vendor+'scramjet.js',injectPath:vendor+'controller.inject.js',wasmPath:vendor+'scramjet.wasm'
- }});
+ });
+ controller=new Controller({serviceworker,transport:getTransport(transportName)});
  await deadline(controller.wait(),'Scramjet controller');
  const {ManagedPlugin}=globalThis.$scramjetController;
+ const {UrlWatcherPlugin}=globalThis.$scramjetUtils;
+ const watcher=new UrlWatcherPlugin(url=>{if(allowedAddress(url)&&url!==lastUrl){lastUrl=url;tell('chroma-browser-url',{url});}});
  // The post-init hook catches popups before site scripts run. Older builds
  // without this plugin API still receive the document-load fallback.
  if(typeof ManagedPlugin==='function'){
@@ -66,9 +84,9 @@ async function start(ticket,url){
    constructor(){super('chroma-popup-routing',[]);}
    install(target){super.install(target);if(target.hooks?.init?.post)this.tap(target.hooks.init.post,context=>routePopups(context.window,()=>String(context.client.url)));}
   }
-  view=controller.createFrame(frame,{plugins:[new PopupPlugin()]});
- }else view=controller.createFrame(frame);
- lastUrl=url;report('Opening '+new URL(url).hostname+'…');view.go(url);
+  view=controller.createFrame(frame,{plugins:[watcher,new PopupPlugin()]});
+ }else view=controller.createFrame(frame,{plugins:[watcher]});
+ lastUrl=url;report('Opening '+new URL(url).hostname+'…');await view.go(url);
 }
 window.addEventListener('message',event=>{
  if(event.origin!==APP_ORIGIN||event.source!==parent||started)return;

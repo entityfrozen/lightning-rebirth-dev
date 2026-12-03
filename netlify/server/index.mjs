@@ -44,6 +44,7 @@ server.on('upgrade',async(req,socket,head)=>{
   if(!await validateTicket(ticket))return deny(socket,401,'Unauthorized');
   if(socket.destroyed)return;
   sockets.handleUpgrade(req,socket,head,ws=>{
+   ws.binaryType='arraybuffer';
    attachWisp(ws);
   });
  }catch{

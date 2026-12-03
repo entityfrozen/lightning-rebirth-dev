@@ -41,3 +41,13 @@ instance cap. Netlify Server Early Access imposes connection and idle limits.
 This is an unverified migration candidate, not a live cutover. To revert the
 browser selection, unset `CHROMA_BROWSER_NETLIFY` and redeploy the Worker.
 The original `chroma-cloudflare` branch is unchanged.
+
+## Scramjet 2.1 reference setup
+The v2 shell follows the upstream v2.1.0 bootstrap and demo: classic service
+worker with updateViaCache disabled, reference controller, controller.wait(),
+createFrame() and the official URL watcher. Core and controller are pinned to
+2.1.0 and 0.1.0; transports match the release catalog (Libcurl 2.0.6, Epoxy
+3.0.2). Epoxy is the default after Libcurl reported SSL error 35. An explicit
+retry uses Libcurl instead. Legacy engines stay separate. Build-time assets
+are local and pinned. Chroma's authentication and network policy remain in force.
+Reference: https://github.com/MercuryWorkshop/scramjet/tree/v2.1.0

@@ -1,2 +1,19 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chroma Browser · Scramjet 2.1</title><link rel="stylesheet" href="/browser-runtime/runtime.css"><script src="/assets/scramjet2/scramjet.js"></script><script src="/assets/scramjet2/controller.api.js"></script><script type="module" src="/browser-v2/runtime.js"></script></head><body><p id="status" role="status">Starting Scramjet 2.1…</p><iframe id="view" title="Website" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" hidden></iframe></body></html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>Chroma Browser · Scramjet 2.1</title>
+ <link rel="stylesheet" href="/browser-runtime/runtime.css">
+ <script src="/assets/scramjet2/scramjet.js"></script>
+ <script src="/assets/scramjet2/controller.api.js"></script>
+ <script src="/assets/scramjet2/scramjet-utils.js"></script>
+ <script src="/assets/scramjet2/epoxy-client.js"></script>
+ <script src="/assets/scramjet2/libcurl-client.js"></script>
+ <script type="module" src="/browser-v2/runtime.js"></script>
+</head>
+<body>
+ <div id="loading"><p id="status" role="status">Starting Scramjet 2.1…</p><button id="retry" type="button" hidden>Retry with Libcurl</button></div>
+ <iframe id="view" title="Website" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" hidden></iframe>
+</body>
+</html>
