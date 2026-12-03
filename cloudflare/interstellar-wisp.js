@@ -101,8 +101,19 @@ function createWispSession(server, { connect, isBlockedHost }) {
 
     const stream = { socket, writer: socket.writable.getWriter(), closed: false, writeChain: Promise.resolve() };
     streams.set(p.streamId, stream);
+    socket.closed?.catch(() => {});
 
-    ws.send(wispContinue(p.streamId, WISP_BUFFER_SIZE));
+    // Wait for Cloudflare's socket connection to succeed before announcing
+    // the stream. Otherwise failed upstream connections appear as TLS EOFs.
+    try {
+      await socket.opened;
+    } catch (error) {
+      console.error("Wisp upstream TCP connection failed:", error?.message || String(error));
+      destroyStream(ws, p.streamId, WISP_CLOSE_UNREACHABLE);
+      return;
+    }
+    if (stream.closed || streams.get(p.streamId) !== stream) return;
+    if (ws.readyState === WebSocket.OPEN) ws.send(wispContinue(p.streamId, WISP_BUFFER_SIZE));
 
     readFromSocket(ws, p.streamId, stream).catch(error => {
       console.error(`Wisp read failed for ${hostname}:${port}:`, error);
@@ -156,10 +167,10 @@ function createWispSession(server, { connect, isBlockedHost }) {
     stream.closed = true;
     streams.delete(streamId);
     try {
-      stream.writer.close();
+      Promise.resolve(stream.writer.close()).catch(() => {});
     } catch {}
     try {
-      stream.socket.close();
+      Promise.resolve(stream.socket.close()).catch(() => {});
     } catch {}
     if (ws && ws.readyState === WebSocket.OPEN) {
       try {
@@ -173,10 +184,10 @@ function createWispSession(server, { connect, isBlockedHost }) {
     for (const [streamId, stream] of streams) {
       stream.closed = true;
       try {
-        stream.writer.close();
+        Promise.resolve(stream.writer.close()).catch(() => {});
       } catch {}
       try {
-        stream.socket.close();
+        Promise.resolve(stream.socket.close()).catch(() => {});
       } catch {}
       streams.delete(streamId);
     }
