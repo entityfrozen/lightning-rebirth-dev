@@ -57,21 +57,21 @@ test('Libcurl transport waits for embedded WASM before constructing its session'
 });
 
 import {normalizeEngine,enginePath} from '../public/browser.js';
-test('Interstellar is the default while explicit engine choices remain available',()=>{
+test('Scramjet 2.1 is the default while explicit engine choices remain available',()=>{
  assert.equal(normalizeEngine('scramjet2'),'scramjet2');
- assert.equal(normalizeEngine(null),'interstellar');
- assert.equal(normalizeEngine('unknown'),'interstellar');
+ assert.equal(normalizeEngine(null),'scramjet2');
+ assert.equal(normalizeEngine('unknown'),'scramjet2');
  assert.equal(normalizeEngine('scramjet'),'scramjet');
  assert.equal(normalizeEngine('ultraviolet'),'ultraviolet');
- assert.equal(enginePath(null),'/browser-runtime/');
+ assert.equal(enginePath(null),'/browser-v2/');
  assert.equal(enginePath('scramjet2'),'/browser-v2/');
  assert.equal(enginePath('scramjet'),'/browser-runtime/');
  assert.equal(enginePath('ultraviolet'),'/browser-runtime/');
 });
-test('experimental runtime serves only static engine assets, not unhandled proxy routes',async()=>{
+test('Scramjet 2.1 runtime serves only static engine assets, not unhandled proxy routes',async()=>{
  const origin='https://12345678-chroma-staging.perissological.workers.dev';
  const env={AUTH_ENABLED:'true',ASSETS:{fetch:async()=>new Response('asset')}};
- for(const path of ['/browser-v2/','/browser-v2/runtime.js','/browser-v2/sw.js','/assets/scramjet2/controller.api.js','/assets/scramjet2/scramjet.wasm','/assets/scramjet2/index.mjs'])assert.equal((await browserRuntime(new Request(origin+path),env)).status,200,path);
+ for(const path of ['/browser-v2/','/browser-v2/runtime.js','/browser-v2/sw.js','/assets/scramjet2/controller.api.js','/assets/scramjet2/scramjet.wasm','/assets/scramjet2/epoxy-client.js','/assets/scramjet2/libcurl-client.js','/assets/scramjet2/scramjet-utils.js'])assert.equal((await browserRuntime(new Request(origin+path),env)).status,200,path);
  for(const path of ['/browser-v2/view/example','/api/me'])assert.equal((await browserRuntime(new Request(origin+path),env)).status,404,path);
  assert.equal((await browserRuntime(new Request('https://chroma-staging.perissological.workers.dev/browser-v2/'),env)).status,404);
 });

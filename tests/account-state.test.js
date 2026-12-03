@@ -4,7 +4,7 @@ import {normalizeAccountPreferences,normalizeWorkspace,normalizeDrafts} from '..
 import {accountStateRoute} from '../cloudflare/account-state.js';
 test('account state validates preferences and workspace',()=>{
  const p=normalizeAccountPreferences({accent:'mint',engine:'bad',privacy:true});
- assert.equal(p.accent,'mint');assert.equal(p.engine,'interstellar');assert.equal(p.privacy,true);
+ assert.equal(p.accent,'mint');assert.equal(p.engine,'scramjet2');assert.equal(p.privacy,true);
  const w=normalizeWorkspace({active:'a',tabs:[{id:'a',scene:'browser',url:'https://example.com/',entries:['https://example.com/','javascript:alert(1)']},{id:'b',scene:'admin'},{id:'c',scene:'browser',url:'https://name:password@example.com/'}]});
  assert.equal(w.active,'a');assert.equal(w.tabs.length,2);assert.deepEqual(w.tabs[1].entries,['https://example.com/']);
  assert.deepEqual(normalizeDrafts({general:'hi',evil:'no',ai:'question'}),{general:'hi',ai:'question'});
