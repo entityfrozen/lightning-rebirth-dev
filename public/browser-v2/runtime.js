@@ -5,6 +5,7 @@ const loading=document.querySelector('#loading'),status=document.querySelector('
 let started=false,view,controller,lastUrl='',transportName='epoxy',wisp='';
 const tell=(type,extra={})=>parent.postMessage({type,...extra},APP_ORIGIN);
 function report(message,error=false){
+ if(error)message+=' · Runtime: '+location.hostname+' · Transport: '+transportName;
  status.textContent=message;loading.hidden=false;frame.hidden=true;
  retry.hidden=!(error&&controller&&view&&transportName==='epoxy');
  tell('chroma-browser-state',{message,error});

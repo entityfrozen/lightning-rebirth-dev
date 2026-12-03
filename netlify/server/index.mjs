@@ -1,6 +1,7 @@
 import {createServer} from 'node:http';
 import {WebSocketServer} from 'ws';
 import {attachWisp} from './wisp.mjs';
+import {createDiagnostics} from './diagnostics.mjs';
 import {APP_ORIGIN,NETLIFY_BROWSER_ORIGIN} from '../../public/browser-policy.js';
 
 const secret=process.env.CHROMA_BROWSER_BRIDGE_SECRET;
@@ -9,12 +10,25 @@ const maxConnections=20;
 const sockets=new WebSocketServer({noServer:true,maxPayload:1024*1024,perMessageDeflate:false});
 let pending=0;
 
-const server=createServer((req,res)=>{
+const diagnose=createDiagnostics(async()=>{
+ if(!configured)return false;
+ // An intentionally malformed ticket can never grant access. A 401 proves
+ // the bridge accepted the shared secret and correctly rejected the ticket.
+ const response=await fetch(APP_ORIGIN+'/api/browser/consume',{
+  method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),
+  headers:{'Content-Type':'application/json',Authorization:'Bearer '+secret},
+  body:JSON.stringify({ticket:'diagnostic-invalid'})
+ });
+ return response.status===401;
+});
+const server=createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('Content-Type','application/json');
  if(req.method==='GET'&&req.url==='/api/health'){
   res.end(JSON.stringify({ok:true,mode:'browser-staging',bridgeConfigured:configured,transport:'wisp-js@0.5.4'}));
+ }else if(req.method==='GET'&&req.url==='/api/diagnostics'){
+  res.end(JSON.stringify({transport:'wisp-js@0.5.4',...await diagnose()}));
  }else{
   res.writeHead(404);
   res.end(JSON.stringify({error:'Not found'}));
@@ -41,13 +55,15 @@ server.on('upgrade',async(req,socket,head)=>{
  if(pending+sockets.clients.size>=maxConnections)return deny(socket,503,'Service Unavailable');
  pending++;
  try{
-  if(!await validateTicket(ticket))return deny(socket,401,'Unauthorized');
+  if(!await validateTicket(ticket)){console.warn('Browser Wisp ticket rejected');return deny(socket,401,'Unauthorized');}
   if(socket.destroyed)return;
   sockets.handleUpgrade(req,socket,head,ws=>{
    ws.binaryType='arraybuffer';
+   console.info('Browser Wisp upgrade accepted');
    attachWisp(ws);
   });
  }catch{
+  console.warn('Browser Wisp upgrade failed');
   deny(socket,503,'Service Unavailable');
  }finally{pending--;}
 });

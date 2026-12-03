@@ -57,7 +57,7 @@ async function gallery(db,admin,userId){
 }
 async function route(req,env,url){
  const db=env.DB,p=url.pathname,m=req.method;
- if(p==='/api/health'&&m==='GET'){await db.prepare('SELECT id FROM accounts LIMIT 1').first();return reply(200,{ok:true,mode:'staging',authEnabled:env.AUTH_ENABLED==='true'});}
+ if(p==='/api/health'&&m==='GET'){await db.prepare('SELECT id FROM accounts LIMIT 1').first();return reply(200,{ok:true,mode:'staging',authEnabled:env.AUTH_ENABLED==='true',browserHost:env.CHROMA_BROWSER_NETLIFY==='true'&&/^[A-Za-z0-9_-]{43,128}$/.test(env.CHROMA_BROWSER_BRIDGE_SECRET||'')?'netlify':'cloudflare'});}
  // Keep public authentication disabled until a disposable account passes runtime tests.
  if(env.AUTH_ENABLED!=='true')return fail(503,'Chroma Cloudflare staging: accounts are not enabled yet.');
  // The browser host receives only the ticket verdict, never account records.
