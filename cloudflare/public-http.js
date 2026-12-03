@@ -1,4 +1,5 @@
 import {isIP} from 'node:net';
+import {promises as dns} from 'node:dns';
 import {allowedAddress,allowedHost,BACKEND_BROWSER_ORIGIN} from '../public/browser-policy.js';
 
 const MAX_RESPONSE=8*1024*1024;
@@ -34,24 +35,41 @@ async function readBounded(body,limit){
  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
  return bytes;
 }
-export async function publicDns(host,send,signal){
- // No VPC bindings or private resolver. Reject private/reserved answers and
- // aliases before the normal public Cloudflare fetch; no DNS overrides.
- const answers=await Promise.all([1,28].map(async type=>{
-  const url=new URL('https://cloudflare-dns.com/dns-query');
-  url.searchParams.set('name',host);url.searchParams.set('type',String(type));
-  const res=await send(url,{headers:{Accept:'application/dns-json'},redirect:'error',signal});
-  if(!res.ok)throw Error('DNS unavailable');
-  const data=JSON.parse(new TextDecoder().decode(await readBounded(res.body,32768)));
-  if(data.Status!==0)throw Error('DNS unavailable');
-  return data.Answer||[];
- }));
- const records=answers.flat();
- const addresses=records.filter(x=>x.type===1||x.type===28);
- return addresses.length>0&&addresses.every(x=>publicIp(x.data))&&records.filter(x=>x.type===5).every(x=>allowedHost(x.data));
+// Workers supplies its own DNS-over-HTTPS implementation through node:dns.
+// A missing record family is normal; resolver errors and private answers are not.
+export async function publicDns(host,resolver=dns,signal){
+ if(!allowedHost(host))return false;
+ const resolve=async(method,name)=>{
+  try{return await resolver[method](name);}
+  catch(error){if(error?.code==='ENODATA')return [];throw error;}
+ };
+ async function check(){
+  const [v4,v6]=await Promise.all([resolve('resolve4',host),resolve('resolve6',host)]);
+  const addresses=[...v4,...v6];
+  if(!addresses.length||!addresses.every(publicIp))return false;
+  // Preserve the canonical-name restriction, including chained aliases.
+  let name=host;
+  const seen=new Set();
+  for(let i=0;i<8;i++){
+   if(seen.has(name)||!allowedHost(name))return false;
+   seen.add(name);
+   const aliases=await resolve('resolveCname',name);
+   if(!aliases.length)return true;
+   if(aliases.length!==1)return false;
+   name=aliases[0].toLowerCase().replace(/\.$/,'');
+  }
+  return false;
+ }
+ if(!signal)return check();
+ signal.throwIfAborted();
+ let onAbort;
+ try{return await Promise.race([check(),new Promise((_,reject)=>{
+  onAbort=()=>reject(Error('DNS deadline exceeded'));
+  signal.addEventListener('abort',onAbort,{once:true});
+ })]);}finally{if(onAbort)signal.removeEventListener('abort',onAbort);}
 }
 
-export async function publicHttpRequest(req,{authorize,send=fetch}){
+export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns}){
  if(req.method!=='POST'||req.headers.get('origin')!==BACKEND_BROWSER_ORIGIN)return deny(403,'Invalid HTTP request');
  const ticket=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.get('authorization')||'')?.[1];
  if(!ticket)return deny(401,'Browser session required');
@@ -72,7 +90,7 @@ export async function publicHttpRequest(req,{authorize,send=fetch}){
  const signal=AbortSignal.timeout(15000);
  let stage='dns';
  try{
-  if(!await publicDns(url.hostname,send,signal))return deny(403,'Destination is not public');
+  if(!await publicDns(url.hostname,resolver,signal))return deny(403,'Destination is not public');
   stage='upstream';
   // Never follow redirects or forward Chroma credentials. No cache is shared
   // between accounts; origin cookies stay in the transport metadata.
@@ -102,10 +120,10 @@ export async function publicHttpRequest(req,{authorize,send=fetch}){
 }
 
 // Fixed public target only; no caller-selected URL, ticket or private data.
-export async function probePublicHttp(send=fetch){
+export async function probePublicHttp(send=fetch,resolver=dns){
  const signal=AbortSignal.timeout(8000);
- let dns=false,https=false,status=null;
- try{dns=await publicDns('example.com',send,signal);}catch{}
+ let dns=false,https=false,status=null,dnsReason=null;
+ try{dns=await publicDns('example.com',resolver,signal);if(!dns)dnsReason='non-public-or-empty';}catch(error){dnsReason=['ENODATA','ENOTFOUND','ETIMEOUT','ESERVFAIL','EREFUSED','EAI_AGAIN'].includes(error?.code)?error.code:'resolver-error';}
  try{const r=await send('https://example.com/',{redirect:'manual',signal});status=r.status;await readBounded(r.body,65536);https=r.ok;}catch{}
- return {dns,https,status};
+ return {dns,https,status,dnsReason,resolver:'workers-node-dns'};
 }
