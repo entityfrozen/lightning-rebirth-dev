@@ -20,7 +20,7 @@ export async function browserRuntime(req,env){
   return handleWispUpgrade(req,{connect,isBlockedHost:host=>!allowedHost(host)});
  }
  if(req.method!=='GET'&&req.method!=='HEAD')return deny(405,'Method not allowed');
- if(!/^\/(?:browser-runtime\/(?:index\.html|runtime\.js|startup\.js|runtime\.css|sw\.js|NOTICE\.txt)?|browser-v2\/(?:index\.html|runtime\.js|sw\.js)?|browser-policy\.js|assets\/(?:scramjet2|scramjet|ultraviolet)\/[a-zA-Z0-9._-]+|baremux\/[a-zA-Z0-9._-]+|libcurl\/[a-zA-Z0-9._-]+)$/.test(url.pathname))return deny(404,'Not found');
+ if(!/^\/(?:browser-runtime\/(?:index\.html|runtime\.js|startup\.js|runtime\.css|sw\.js|NOTICE\.txt)?|browser-v2\/(?:index\.html|runtime\.js|sw\.js)?|browser-policy\.js|assets\/(?:scramjet2|scramjet|ultraviolet)\/[a-zA-Z0-9._-]+|baremux\/[a-zA-Z0-9._-]+|libcurl\/[a-zA-Z0-9._-]+|epoxy\/[a-zA-Z0-9._-]+)$/.test(url.pathname))return deny(404,'Not found');
  const res=await env.ASSETS.fetch(req);
  const headers=new Headers(res.headers);
  headers.delete('X-Frame-Options');headers.delete('Set-Cookie');

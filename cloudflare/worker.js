@@ -194,7 +194,7 @@ async function route(req,env,url){
 export default {async fetch(req,env){
  const url=new URL(req.url);
  if(isBrowserOrigin(url.origin)){try{return await browserRuntime(req,env);}catch{return fail(503,'Browser runtime unavailable');}}
- if(/^\/(?:browser-runtime\/|browser-v2\/|uv\/|wisp\/|baremux\/|libcurl\/|assets\/(?:scramjet2|scramjet|ultraviolet)\/)/.test(url.pathname))return fail(404,'Not found');
+ if(/^\/(?:browser-runtime\/|browser-v2\/|uv\/|wisp\/|baremux\/|libcurl\/|epoxy\/|assets\/(?:scramjet2|scramjet|ultraviolet)\/)/.test(url.pathname))return fail(404,'Not found');
  if(url.hostname.endsWith('.perissological.workers.dev')&&url.origin!==APP_ORIGIN)return new Response('Not found',{status:404});
  if(url.pathname==='/login')return Response.redirect(new URL('/',url),302);
  if(!url.pathname.startsWith('/api/'))return appAsset(req,env);

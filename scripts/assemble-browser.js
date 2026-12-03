@@ -10,6 +10,7 @@ execFileSync('npm',['install','--prefix',root,'--ignore-scripts','--no-audit','-
 const require=createRequire(join(root,'package.json'));
 const {baremuxPath}=require('@mercuryworkshop/bare-mux/node');
 const {libcurlPath}=require('@mercuryworkshop/libcurl-transport');
+const {epoxyPath}=require('@mercuryworkshop/epoxy-transport');
 const {uvPath}=require('@titaniumnetwork-dev/ultraviolet');
 const {scramjetPath}=require('@useinterstellar/scramjet/path');
 const patch=resolve('third-party/interstellar/bare-mux.patch');
@@ -26,6 +27,7 @@ function copy(src,dst,names){
 }
 copy(baremuxPath,'public/baremux',['index.mjs','worker.js']);
 copy(libcurlPath,'public/libcurl');
+copy(epoxyPath,'public/epoxy');
 const curlBundle='public/libcurl/index.mjs';
 writeFileSync(curlBundle,awaitLibcurlWasm(readFileSync(curlBundle,'utf8')));
 copy(uvPath,'public/assets/ultraviolet',['uv.bundle.js','uv.client.js','uv.handler.js','uv.sw.js']);

@@ -21,7 +21,9 @@ async function start(ticket){
   activate
  });
  const connection=new BareMuxConnection('/baremux/worker.js');
- await timeout(connection.setTransport('/libcurl/index.mjs',[{websocket:'wss://'+location.host+'/wisp/'+ticket+'/'}]));
+ const wisp='wss://'+location.host+'/wisp/'+ticket+'/';
+ if(engine==='interstellar')await timeout(connection.setTransport('/epoxy/index.mjs',[{wisp}]));
+ else await timeout(connection.setTransport('/libcurl/index.mjs',[{websocket:wisp}]));
 }
 function open(url){
  if(!allowedAddress(url)){report('This site is not enabled in staging.',true);return;}
@@ -35,13 +37,13 @@ function decode(href){
 }
 function actual(){try{return decode(frame.contentWindow.location.href);}catch{return null;}}
 function routePopups(){routeWebsitePopups(frame.contentWindow,{decode,base:()=>actual()||lastUrl,onOpen:url=>tell('chroma-browser-popup',{url}),runtimeOrigin:location.origin});}
-frame.addEventListener('load',()=>{const url=actual();if(!url)return;routePopups();try{const text=frame.contentDocument?.body?.textContent?.trim()||'';if(/^Internal Service Worker Error|^Not found$/.test(text)){report('The website could not load.',true);return;}}catch{}status.hidden=true;frame.hidden=false;if(allowedAddress(url)){lastUrl=url;tell('chroma-browser-url',{url});}tell('chroma-browser-state',{message:'Loaded',error:false});});
+frame.addEventListener('load',()=>{const url=actual();if(!url)return;routePopups();try{const text=frame.contentDocument?.body?.textContent?.trim()||'';if(/^Internal Service Worker Error|^Not found$/.test(text)){report('The website could not load.',true);return;}}catch{}status.hidden=true;frame.hidden=false;if(allowedAddress(url)){lastUrl=url;tell('chroma-browser-url',{url});}tell('chroma-browser-state',{message:engine==='interstellar'?'Loaded · Interstellar / Epoxy':'Loaded',error:false});});
 setInterval(()=>{if(frame.hidden)return;const url=actual();if(url&&url!==lastUrl&&allowedAddress(url)){lastUrl=url;tell('chroma-browser-url',{url});}},750);
 window.addEventListener('message',async event=>{
  if(event.origin!==APP_ORIGIN||event.source!==parent)return;
  const d=event.data;
  if(d?.type==='chroma-browser-open'&&!started&&/^[A-Za-z0-9_-]{43}$/.test(d.ticket||'')&&allowedAddress(d.url)){
-  started=true;engine=d.engine==='ultraviolet'?'ultraviolet':'scramjet';
+  started=true;engine=d.engine==='ultraviolet'?'ultraviolet':d.engine==='interstellar'?'interstellar':'scramjet';
   try{await start(d.ticket);open(d.url);}catch(e){report(e.message,true);}
  }
 });

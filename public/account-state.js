@@ -1,9 +1,9 @@
 import {defaults,normalizePreferences} from './preferences.js';
 import {normalizeTabTitle,normalizeTabIcon} from './tab-appearance.js';
-export const accountDefaults=Object.freeze({...defaults,engine:'scramjet2',privacy:false,privacyMode:'default',tabTitle:'Chroma',tabIcon:''});
+export const accountDefaults=Object.freeze({...defaults,engine:'interstellar',privacy:false,privacyMode:'default',tabTitle:'Chroma',tabIcon:''});
 export function normalizeAccountPreferences(raw){
  const privacyMode=['default','on','off'].includes(raw?.privacyMode)?raw.privacyMode:raw?.privacy===true?'on':'default';
- return {...normalizePreferences(raw),privacyMode,tabTitle:normalizeTabTitle(raw?.tabTitle),tabIcon:normalizeTabIcon(raw?.tabIcon),engine:['scramjet2','scramjet','ultraviolet'].includes(raw?.engine)?raw.engine:'scramjet2',privacy:privacyMode==='on'};
+ return {...normalizePreferences(raw),privacyMode,tabTitle:normalizeTabTitle(raw?.tabTitle),tabIcon:normalizeTabIcon(raw?.tabIcon),engine:['interstellar','scramjet2','scramjet','ultraviolet'].includes(raw?.engine)?raw.engine:'interstellar',privacy:privacyMode==='on'};
 }
 export const channels=['general','announcements','help','off-topic','ai'];
 export const initialWorkspace=()=>({tabs:[{id:'home',scene:'home',label:'Home'}],active:'home'});
