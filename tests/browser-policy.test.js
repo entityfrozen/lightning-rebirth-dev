@@ -71,7 +71,7 @@ test('Scramjet 2.1 is the default while explicit engine choices remain available
 test('Scramjet 2.1 runtime serves only static engine assets, not unhandled proxy routes',async()=>{
  const origin='https://12345678-chroma-staging.perissological.workers.dev';
  const env={AUTH_ENABLED:'true',ASSETS:{fetch:async()=>new Response('asset')}};
- for(const path of ['/browser-v2/','/browser-v2/runtime.js','/browser-v2/sw.js','/assets/scramjet2/controller.api.js','/assets/scramjet2/scramjet.wasm','/assets/scramjet2/epoxy-client.js','/assets/scramjet2/libcurl-client.js','/assets/scramjet2/scramjet-utils.js'])assert.equal((await browserRuntime(new Request(origin+path),env)).status,200,path);
+ for(const path of ['/browser-v2/','/browser-v2/runtime.js','/browser-v2/sw.js','/assets/scramjet2/controller.api.js','/assets/scramjet2/scramjet.wasm','/assets/scramjet2/epoxy-client.mjs','/assets/scramjet2/libcurl-client.mjs','/assets/scramjet2/scramjet-utils.js'])assert.equal((await browserRuntime(new Request(origin+path),env)).status,200,path);
  for(const path of ['/browser-v2/view/example','/api/me'])assert.equal((await browserRuntime(new Request(origin+path),env)).status,404,path);
  assert.equal((await browserRuntime(new Request('https://chroma-staging.perissological.workers.dev/browser-v2/'),env)).status,404);
 });

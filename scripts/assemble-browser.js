@@ -47,9 +47,9 @@ const {controllerPath}=require('@mercuryworkshop/scramjet-controller/path');
 const vendor='public/assets/scramjet2';
 copy(scramjetV2Path,vendor,['scramjet.js','scramjet.wasm']);
 copy(controllerPath,vendor,['controller.api.js','controller.sw.js','controller.inject.js']);
-// Use the same browser bundles as the upstream v2.1.0 bootstrap.
-cpSync(join(dirname(require.resolve('libcurl-transport-v2')),'index.js'),join(vendor,'libcurl-client.js'));
-cpSync(join(dirname(require.resolve('epoxy-transport-v3')),'index.js'),join(vendor,'epoxy-client.js'));
+// Use the transports' official ESM entry points, as in the v2.1.0 demo.
+cpSync(join(dirname(require.resolve('libcurl-transport-v2')),'index.mjs'),join(vendor,'libcurl-client.mjs'));
+cpSync(join(dirname(require.resolve('epoxy-transport-v3')),'index.mjs'),join(vendor,'epoxy-client.mjs'));
 copy(dirname(require.resolve('@mercuryworkshop/scramjet-utils')),vendor,['scramjet-utils.js']);
-for(const file of ['scramjet.js','controller.api.js','controller.sw.js','controller.inject.js','scramjet-utils.js','libcurl-client.js','epoxy-client.js'])execFileSync(process.execPath,['--check',join(vendor,file)],{stdio:'inherit'});
+for(const file of ['scramjet.js','controller.api.js','controller.sw.js','controller.inject.js','scramjet-utils.js','libcurl-client.mjs','epoxy-client.mjs'])execFileSync(process.execPath,['--check',join(vendor,file)],{stdio:'inherit'});
 console.log('Scramjet 2.1.0 official runtime assembled.');

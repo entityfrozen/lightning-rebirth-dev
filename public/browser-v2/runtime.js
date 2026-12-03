@@ -47,17 +47,21 @@ frame.addEventListener('load',()=>{
  if(!actual()){report('Could not verify the loaded page.',true);return;}
  routePopups(frame.contentWindow);loading.hidden=true;retry.hidden=true;frame.hidden=false;sync();tell('chroma-browser-state',{message:'Loaded · Scramjet 2.1 / '+(transportName==='epoxy'?'Epoxy':'Libcurl'),error:false});
 });
-function getTransport(name){
- const Ctor=name==='epoxy'?globalThis.EpoxyTransport?.EpoxyClient:globalThis.LibcurlTransport?.LibcurlClient;
- if(typeof Ctor!=='function')throw Error('Official '+name+' transport did not load');
- return new Ctor({wisp});
+async function getTransport(name){
+ // Both official packages expose their transport class as an ESM default.
+ // Import only the selected client so a failure in one cannot break the other.
+ const {default:Client}=name==='epoxy'
+  ?await import('/assets/scramjet2/epoxy-client.mjs')
+  :await import('/assets/scramjet2/libcurl-client.mjs');
+ if(typeof Client!=='function')throw Error('Official '+name+' module has no default transport export');
+ return new Client({wisp});
 }
 retry.addEventListener('click',async()=>{
  if(!view||!controller||transportName!=='epoxy'||!allowedAddress(lastUrl))return;
  transportName='libcurl';
  try{
   report('Retrying with Libcurl…');
-  controller.setTransport(getTransport(transportName));
+  controller.setTransport(await getTransport(transportName));
   await view.go(lastUrl);
  }catch(error){report(error.message,true);}
 });
@@ -72,7 +76,15 @@ async function start(ticket,url){
  Object.assign(config,{
   prefix:root+'view/',scramjetPath:vendor+'scramjet.js',injectPath:vendor+'controller.inject.js',wasmPath:vendor+'scramjet.wasm'
  });
- controller=new Controller({serviceworker,transport:getTransport(transportName)});
+ let transport;
+ try{transport=await getTransport(transportName);}
+ catch(error){
+  if(transportName!=='epoxy')throw error;
+  console.warn('Epoxy module startup failed; trying the official Libcurl module.',error);
+  transportName='libcurl';
+  transport=await getTransport(transportName);
+ }
+ controller=new Controller({serviceworker,transport});
  await deadline(controller.wait(),'Scramjet controller');
  const {ManagedPlugin}=globalThis.$scramjetController;
  const {UrlWatcherPlugin}=globalThis.$scramjetUtils;
