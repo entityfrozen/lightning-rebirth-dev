@@ -24,12 +24,17 @@ Development branch only. Existing production deployments and data stay untouched
 - Friends-only direct messages, membership-scoped reads and writes. No external image URLs or unrestricted file uploads.
 - Pending integration/security testing; no production schema applied.
 
+## Chess, navigation and library additions
+- Bounded offline chess search, flip board, in-app promotion, local undo, live move timeline and replay of current match, PGN copy and check/last-move highlights.
+- Game categories, device-local account-scoped favorites and recent games, Ctrl/Cmd+K command palette and global social activity notifications.
+- D1 reaction queries capped below the current 100-parameter limit; thread members fetched in one query.
+
 ## Release backlog (not implemented)
-- Chess: rated/casual, clocks, stronger computer, promotion dialog, themes, spectating, history, replays, tournaments; Quad Chess standard checkmate modes, time controls and optional rules.
+- Chess: rated/casual, clocks, engine difficulty, themes, spectating, persisted match history, saved replays, tournaments; Quad Chess standard checkmate modes, time controls and optional rules.
 - Multiplayer: public/private lobby discovery, invites, parties, spectator permission, recovery, reliable state sync, matchmaking, rematch vote, ratings, abuse protection.
-- Social: global notifications, activity, group invite consent and group management, history pagination UI, multi-account integration tests.
+- Social: activity details, group invite consent and group management, history pagination UI, multi-account integration tests.
 - Profiles: uploaded avatars and banners, badges, achievements, stats and match history. Moderation, audit history and safe upload validation.
-- Apps: redesign library and existing games, categories, search, favorites, recent games, cloud saves. Online versions of Reversi, Battleship, Blockfall, TypeRush and Draw & Guess.
-- Interface: common components, custom context menus, command palette, skeleton loading, reduced motion, responsive layouts, sound controls, themes and update center.
+- Apps: redesign library and existing games, account-synced favorites, cloud saves. Online versions of Reversi, Battleship, Blockfall, TypeRush and Draw & Guess.
+- Interface: common components, custom context menus, skeleton loading, reduced motion, responsive layouts, sound controls, themes and update center.
 - Extras: seasonal leaderboards, tournaments, achievements, activity summaries.
 - Release: isolated staging database, migrations/backups, multi-account integration tests, mobile/keyboard testing, abuse tests and rollback plan before production rollout.

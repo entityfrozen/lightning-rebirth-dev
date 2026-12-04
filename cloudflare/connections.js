@@ -55,6 +55,7 @@ export async function connectionsRoute(req,env,url,u,{reply,fail,body,limited,id
    const blocks=await all('SELECT a.username FROM c12_blocks b JOIN accounts a ON a.id=b.target WHERE b.owner=? ORDER BY a.username LIMIT 200',u.id);
    return reply(200,{matches,friends,blocks});
   }
+  if(path==='summary'){const unread=await first('SELECT count(*) AS n FROM c12_messages m JOIN c12_members x ON x.thread=m.thread AND x.user_id=? WHERE m.sender<>? AND m.created>x.read_at AND NOT EXISTS(SELECT 1 FROM c12_blocks b WHERE (b.owner=? AND b.target=m.sender) OR (b.target=? AND b.owner=m.sender))',u.id,u.id,u.id,u.id);const requests=await first('SELECT count(*) AS n FROM c12_friends WHERE (a=? OR b=?) AND requester<>? AND accepted=0',u.id,u.id,u.id);return reply(200,{unread:unread.n,requests:requests.n});}
   if(path==='threads'){
    const threads=await all("SELECT t.id,t.title,t.kind,coalesce((SELECT max(created) FROM c12_messages WHERE thread=t.id),t.created) AS updated,(SELECT count(*) FROM c12_messages m WHERE m.thread=t.id AND m.sender<>? AND m.created>x.read_at) AS unread FROM c12_threads t JOIN c12_members x ON x.thread=t.id AND x.user_id=? ORDER BY updated DESC LIMIT 100",u.id,u.id);
    const members=await all('SELECT x.thread,a.username FROM c12_members x JOIN accounts a ON a.id=x.user_id JOIN c12_members own ON own.thread=x.thread AND own.user_id=? ORDER BY a.username',u.id);for(const t of threads)t.members=members.filter(x=>x.thread===t.id).map(x=>x.username);

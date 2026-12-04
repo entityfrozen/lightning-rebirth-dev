@@ -7,7 +7,7 @@ export function normalizeAccountPreferences(raw){
 }
 export const channels=['general','announcements','help','off-topic','ai'];
 export const initialWorkspace=()=>({tabs:[{id:'home',scene:'home',label:'Home'}],active:'home'});
-const scenes=new Set(['home','browser','apps','ai','chat','inbox','settings','account','admin']);
+const scenes=new Set(['home','browser','apps','ai','chat','inbox','connections','settings','account','admin']);
 function safeURL(value){
  if(typeof value!=='string'||value.length>4000)return null;
  try{const url=new URL(value);return ['https:','http:'].includes(url.protocol)&&!url.username&&!url.password&&!url.port?url.href:null;}catch{return null;}

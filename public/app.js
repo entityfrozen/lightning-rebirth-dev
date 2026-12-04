@@ -9,6 +9,7 @@ import {mountAdmin} from './admin.js';
 import {mountApps} from './apps.js';
 import {mountBrowser,parseAddress,pushAddress,stepAddress,browserEngine} from './browser.js';
 import {allowedAddress,opensNewTab} from './browser-policy.js';
+import {mountConnections} from './connections.js';
 import {mountChat} from './social.js';
 import {mountAI} from './prism.js';
 import {createPrivacyCover,readPrivacy,resolvePrivacy,resolveArtwork,resolveDefaultArtwork} from './privacy.js';
@@ -69,14 +70,16 @@ let inboxPoll=false,inboxKnown=null,inboxTimer=null;
 function paintInbox(count){const badge=$('#global-inbox-count');badge.hidden=!count;badge.textContent=count>99?'99+':String(count);const btn=$('[data-scene="inbox"]');btn.setAttribute('aria-label',count?'Inbox, '+count+' unread':'Inbox');}
 function inboxToast(count){if(!preferences.chatNotifications||document.hidden||!document.hasFocus()||$('#root').inert||current.scene==='inbox')return;const root=$('#root');let toast=$('.chroma-inbox-toast',root);if(toast)toast.remove();toast=make('button',null,'chroma-inbox-toast');toast.type='button';toast.append(make('strong',count===1?'New notification':count+' new notifications'),make('span','Open inbox'));toast.onclick=()=>{toast.remove();openScene('inbox');};root.append(toast);setTimeout(()=>toast.remove(),6000);}
 async function pollInbox(){if(!ready||inboxPoll||document.hidden)return;inboxPoll=true;try{const data=await api('/api/inbox');if(!ready)return;paintInbox(data.unread);const ids=new Set(data.items.map(item=>item.id));if(inboxKnown){const incoming=data.items.filter(item=>!item.isRead&&!inboxKnown.has(item.id));if(incoming.length)inboxToast(incoming.length);}inboxKnown=ids;}catch{}finally{inboxPoll=false;}}
-function startInbox(){clearInterval(inboxTimer);inboxKnown=null;pollInbox();inboxTimer=setInterval(pollInbox,10000);}
+let connectionUnread=null,connectionPoll=false;
+async function pollConnections(){if(!ready||connectionPoll||document.hidden)return;connectionPoll=true;try{const data=await api('/api/connections/summary');if(!ready)return;const count=data.unread+data.requests;if(connectionUnread!==null&&count>connectionUnread&&preferences.chatNotifications&&document.hasFocus()&&!$('#root').inert&&current.scene!=='connections'){const toast=make('button',null,'chroma-inbox-toast');toast.type='button';toast.append(make('strong','New social activity'),make('span','Open messages & friends'));toast.onclick=()=>{toast.remove();openScene('connections');};$('#root').append(toast);setTimeout(()=>toast.remove(),6000);}connectionUnread=count;}catch{}finally{connectionPoll=false;}}
+function startInbox(){clearInterval(inboxTimer);inboxKnown=null;connectionUnread=null;pollInbox();pollConnections();inboxTimer=setInterval(()=>{pollInbox();pollConnections();},10000);}
 function paintTabs(){
  for(const el of $$('[data-tab-id]',actions))el.remove();
  for(const tab of tabs){const button=make('button',null,'sidebar-tab'+(tab===current?' active':''));button.type='button';button.dataset.tabId=tab.id;button.title=tab.label;const icon=(tab.scene==='home'?homeIcon:iconMap.get(tab.scene)||homeIcon).cloneNode(true);icon.classList.add('tab-icon');const label=make('span',tab.label,'sidebar-tab-label');if(tab.scene==='ai')brandAI(label);button.append(icon,label);if(tab.id!=='home'){const close=make('span','×','sidebar-tab-close');close.setAttribute('role','button');close.setAttribute('aria-label','Close '+tab.label);button.append(close);}actions.append(button);}
  const active=$('.sidebar-tab.active',actions);if(active){indicator.style.transform=`translateY(${active.offsetTop}px)`;indicator.style.height=active.offsetHeight+'px';}
 }
 function navigate(tab,record=true){closeDrawer();current=tab;if(record){history.splice(historyIndex+1);if(history.at(-1)!==tab.id)history.push(tab.id);historyIndex=history.length-1;}paintTabs();render();saveWorkspace();}
-function openScene(scene){if(scene==='admin'&&!['admin','moderator','community_manager','account_manager'].includes(user?.role))return;const found=tabs.find(t=>t.scene===scene);if(found)return navigate(found);const tab={id:crypto.randomUUID(),scene,label:scenes[scene]||'New tab'};tabs.push(tab);navigate(tab);}
+function openScene(scene){if(scene==='admin'&&!['admin','moderator','community_manager','account_manager'].includes(user?.role))return;const found=tabs.find(t=>t.scene===scene);if(found)return navigate(found);const tab={id:crypto.randomUUID(),scene,label:scene==='connections'?'Messages':scenes[scene]||'New tab'};tabs.push(tab);navigate(tab);}
 function newTab(){const tab={id:crypto.randomUUID(),scene:'home',label:'New tab'};tabs.push(tab);navigate(tab);}
 function closeTab(tab){if(tab.id==='home')return;const index=tabs.indexOf(tab);disposeBrowser(tab);tabs.splice(index,1);history=history.filter(id=>id!==tab.id);historyIndex=Math.max(0,history.length-1);if(current===tab)navigate(tabs[Math.max(0,index-1)]);else {paintTabs();saveWorkspace();}}
 function empty(title,description){const box=make('section',null,'empty-scene');box.append(make('h1',title),make('p',description));stage.append(box);return box;}
@@ -88,6 +91,7 @@ function render(){const home=current.scene==='home';center.classList.toggle('hid
  if(current.scene==='apps')return mountApps(stage,{api,user});
  if(current.scene==='account')return renderAccount();
  if(current.scene==='ai')return mountAI(stage,api,user,preferences,{drafts:accountDrafts,saveDraft,updatePreferences});
+ if(current.scene==='connections')return mountConnections(stage,api,user,()=>openScene('chat'));
  if(current.scene==='chat'||current.scene==='inbox')return mountChat(stage,api,user,preferences,{drafts:accountDrafts,saveDraft,initial:current.scene==='inbox'?'inbox':null,onUnread:paintInbox});
  empty(current.label,`${current.label} is ready for its new implementation. No legacy app code is loaded.`);
 }
@@ -237,5 +241,16 @@ mobile.addEventListener('change',()=>{if(mobile.matches){document.body.style.rem
 setDrawer(false);
 $('#sidebar-nav-collapse-btn').onclick=()=>{const collapsed=$('#sidebar-nav-section').classList.toggle('collapsed');$('#sidebar-nav-collapse-label').textContent=collapsed?'Expand':'Collapse';$('#sidebar-nav-collapse-btn').setAttribute('aria-expanded',String(!collapsed));};
 $('#focus-btn').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{}};
-document.addEventListener('keydown',e=>{if(!user||!ready)return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='t'){e.preventDefault();newTab();}});document.addEventListener('visibilitychange',updateMotion);matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',updateMotion);
+document.addEventListener('keydown',e=>{if(!user||!ready)return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='t'){e.preventDefault();newTab();}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!$('#root').inert){e.preventDefault();openCommandPalette();}});document.addEventListener('visibilitychange',updateMotion);matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',updateMotion);
 privacyCover.setLocked(true);applyPreferences(preferences);updateMotion();api('/api/me',undefined,12000).then(data=>data.user?start(data.user):authScreen()).catch(()=>authScreen());
+
+function openCommandPalette(){
+ const old=document.querySelector('.c12-palette');if(old){old.close();old.remove();return;}
+ const dialog=make('dialog',null,'c12-palette'),search=make('input'),list=make('div',null,'c12-list');
+ search.type='search';search.placeholder='Where do you want to go?';search.setAttribute('aria-label','Search commands');
+ const commands=[['Home',()=>navigate(tabs[0])],['Apps & games',()=>openScene('apps')],['Community',()=>openScene('chat')],['Messages & friends',()=>openScene('connections')],['Inbox',()=>openScene('inbox')],['Prism AI',()=>openScene('ai')],['Settings',()=>openScene('settings')],['Account',()=>openScene('account')],['New tab',newTab]];
+ function close(){dialog.close();dialog.remove();}
+ function draw(){list.replaceChildren();for(const [label,run] of commands.filter(x=>x[0].toLowerCase().includes(search.value.trim().toLowerCase()))){const b=make('button',label,'c12-button');b.type='button';b.onclick=()=>{close();run();};list.append(b);}}
+ search.oninput=draw;search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();list.querySelector('button')?.click();}if(e.key==='ArrowDown'){e.preventDefault();list.querySelector('button')?.focus();}};
+ dialog.oncancel=e=>{e.preventDefault();close();};dialog.append(search,list);document.body.append(dialog);draw();dialog.showModal();search.focus();
+}
