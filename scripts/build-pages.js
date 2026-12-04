@@ -46,7 +46,7 @@ if(process.env.CHROMA_V12_TEST_BUILD==='true'){
   configFile:false,publicDir:false,root:fileURLToPath(new URL('../',import.meta.url)),
   ssr:{noExternal:true, target:'webworker'},
   build:{ssr:fileURLToPath(new URL('../pages/test-worker.js',import.meta.url)),write:false,minify:false,sourcemap:false,
-   rolldownOptions:{external:id=>isBuiltin(id)||id.startsWith('cloudflare:'),output:{codeSplitting:false,format:'es'}}}}
+   rolldownOptions:{external:id=>isBuiltin(id)||id.startsWith('cloudflare:'),output:{codeSplitting:false,format:'es'}}}
  });
  const outputs=(Array.isArray(server)?server:[server]).flatMap(x=>x.output||[]);
  const worker=outputs.find(x=>x.type==='chunk'&&x.isEntry);
