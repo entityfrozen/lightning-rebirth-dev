@@ -11,9 +11,9 @@ test('only exact supported game invitation messages are interactive',()=>{
 test('invites are sent through private threads, not public chat',async()=>{
  const calls=[],api=async(path,data)=>{calls.push({path,data});return {thread:'thread'};};
  await sendGameInvite(api,'friend',{kind:'quad',id:'1234567890abcdef12345678'});
- assert.equal(calls[0].path,'/api/connections/threads');
- assert.deepEqual(calls[0].data.members,['friend']);
- assert.equal(calls[1].path,'/api/connections/send');
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].path,'/api/connections/game-invite');
+ assert.deepEqual(calls[0].data,{username:'friend',kind:'quad',roomId:'1234567890abcdef12345678'});
 });
 test('member directory deduplicates and marks failed requests partial',async()=>{
  const result=await loadMemberDirectory(async path=>{if(path.endsWith('=z'))throw Error('failed');return {members:path.endsWith('=a')?['Alice','alice']:[]};});

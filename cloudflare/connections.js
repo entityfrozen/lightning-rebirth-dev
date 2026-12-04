@@ -104,6 +104,41 @@ export async function connectionsRoute(req,env,url,u,{reply,fail,body,limited,id
   }
   return reply(200,{ok:true});
  }
+ if(path==='game-invite'){
+  if(isMuted(u))return fail(403,'You are temporarily muted.');
+  const person=await target(input.username);
+  if(!person||person.id===u.id||await blocked(u.id,person.id))return fail(404,'Member unavailable.');
+  if(!threadId(input.roomId)||!['chess','connect4','quad'].includes(input.kind))return fail(400,'Invalid game room.');
+  await db.prepare('CREATE TABLE IF NOT EXISTS chroma_rooms_v2(id TEXT PRIMARY KEY,kind TEXT NOT NULL,owner TEXT NOT NULL,seats TEXT NOT NULL,state TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 0,updated INTEGER NOT NULL)').run();
+  const room=await first('SELECT kind,seats FROM chroma_rooms_v2 WHERE id=? AND updated>?',input.roomId,now-86400000);
+  if(!room||room.kind!==input.kind)return fail(404,'Game room not found or expired.');
+  const seats=JSON.parse(room.seats);
+  if(!seats.some(s=>s.id===u.id))return fail(403,'Join the room before inviting members.');
+  if(seats.some(s=>s.id===person.id))return fail(409,'That member is already in the room.');
+  if(seats.length>=(room.kind==='quad'?4:2))return fail(409,'Room is full.');
+  const text='Chroma game invite: '+room.kind+' '+input.roomId;
+  const key=pair(u.id,person.id).join(':');
+  let thread=(await first('SELECT id FROM c12_threads WHERE pair=?',key))?.id;
+  if(thread&&await first('SELECT 1 FROM c12_messages WHERE thread=? AND sender=? AND text=?',thread,u.id,text))return reply(200,{thread});
+  const recent=await first("SELECT count(*) AS n FROM c12_messages WHERE sender=? AND created>? AND text LIKE 'Chroma game invite: %'",u.id,now-600000);
+  if(recent.n>=20)return fail(429,'Too many game invitations. Try again later.');
+  if(!thread){
+   const count=await first('SELECT count(*) AS n FROM c12_members WHERE user_id=?',u.id);
+   if(count.n>=100)return fail(429,'Conversation limit reached.');
+   thread=id();
+   try{
+    await db.batch([sql('INSERT INTO c12_threads(id,title,kind,pair,created) VALUES(?,?,?,?,?)',thread,'','direct',key,now),... [u.id,person.id].map(user=>sql('INSERT INTO c12_members(thread,user_id,read_at) VALUES(?,?,?)',thread,user,now))]);
+   }catch(e){const existing=await first('SELECT id FROM c12_threads WHERE pair=?',key);if(!existing)throw e;thread=existing.id;}
+  }
+  // Only a validated room invitation is allowed without friendship. Ordinary DMs keep their original checks.
+  const inserted=await sql("INSERT INTO c12_messages(id,thread,sender,text,created) SELECT ?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM c12_blocks WHERE (owner=? AND target=?) OR (owner=? AND target=?)) AND EXISTS(SELECT 1 FROM chroma_rooms_v2 r WHERE r.id=? AND r.kind=? AND r.updated>? AND json_array_length(r.seats)<? AND EXISTS(SELECT 1 FROM json_each(r.seats) s WHERE json_extract(s.value,'$.id')=?) AND NOT EXISTS(SELECT 1 FROM json_each(r.seats) s WHERE json_extract(s.value,'$.id')=?)) AND NOT EXISTS(SELECT 1 FROM c12_messages WHERE thread=? AND sender=? AND text=?)",id(),thread,u.id,text,now,u.id,person.id,person.id,u.id,input.roomId,room.kind,now-86400000,room.kind==='quad'?4:2,u.id,person.id,thread,u.id,text).run();
+  if(!inserted.meta.changes){
+   if(await blocked(u.id,person.id))return fail(403,'Member unavailable.');
+   if(await first('SELECT 1 FROM c12_messages WHERE thread=? AND sender=? AND text=?',thread,u.id,text))return reply(200,{thread});
+   return fail(409,'Game room changed. Try again.');
+  }
+  return reply(201,{thread});
+ }
  if(path==='threads'){
   if(isMuted(u))return fail(403,'You are temporarily muted.');
   const names=Array.isArray(input.members)?input.members:[],unique=[...new Set(names.map(n=>typeof n==='string'?n.toLowerCase():''))];
@@ -148,7 +183,7 @@ export async function connectionsRoute(req,env,url,u,{reply,fail,body,limited,id
   }
   if(m.sender!==u.id)return fail(403,'Only the author can change a message.');
   if(input.action==='delete')await sql('DELETE FROM c12_messages WHERE id=? AND sender=?',m.id,u.id).run();
-  else if(input.action==='edit'){const text=typeof input.text==='string'?input.text.trim():'';if(isMuted(u)||!text||text.length>2000)return fail(400,'Invalid message.');const others=await all('SELECT user_id FROM c12_members WHERE thread=? AND user_id<>?',m.thread,u.id);for(const person of others)if(await blocked(u.id,person.user_id))return fail(403,'Conversation permissions changed.');await sql('UPDATE c12_messages SET text=?,edited=? WHERE id=? AND sender=? AND EXISTS(SELECT 1 FROM c12_members WHERE thread=? AND user_id=?)',text,now,m.id,u.id,m.thread,u.id).run();}
+  else if(input.action==='edit'){if(/^Chroma game invite: (chess|connect4|quad) [a-f0-9]{24}$/.test(m.text))return fail(403,'Game invitations cannot be edited.');const text=typeof input.text==='string'?input.text.trim():'';if(isMuted(u)||!text||text.length>2000)return fail(400,'Invalid message.');const others=await all('SELECT user_id FROM c12_members WHERE thread=? AND user_id<>?',m.thread,u.id);for(const person of others)if(await blocked(u.id,person.user_id))return fail(403,'Conversation permissions changed.');await sql('UPDATE c12_messages SET text=?,edited=? WHERE id=? AND sender=? AND EXISTS(SELECT 1 FROM c12_members WHERE thread=? AND user_id=?)',text,now,m.id,u.id,m.thread,u.id).run();}
   else return fail(400,'Unknown action.');
   return reply(200,{ok:true});
  }
