@@ -121,3 +121,19 @@ test('cross-site image requests carrying Scramjet storage access metadata use na
  assert.deepEqual(new Uint8Array(await new Response(result.body).arrayBuffer()),bytes);
  assert.equal(publicRequest(new URL('https://cdn.example.com/image.png'),'GET',null,[...imageHeaders,['authorization','Bearer credential']]),null);
 });
+
+test('large origin response metadata survives the native transport without losing headers or binary assets',async()=>{
+ const asset=new Uint8Array([137,80,78,71,13,10,26,10]);
+ const link='<https://example.com/'+ 'a'.repeat(10000)+'>; rel="preload"';
+ const response=await publicHttpRequest(request('https://example.com/image.png'),{authorize:async()=>true,resolver,send:async()=>new Response(asset,{headers:{'content-type':'image/png','link':link}})});
+ assert.equal(response.status,200);
+ assert.ok(response.headers.get('X-Chroma-HTTP-Meta').length>8192);
+ const transport=new NativeHttpTransport({request:()=>assert.fail('must preserve native response')},ticket,{send:async()=>response});
+ const result=await transport.request(new URL('https://example.com/image.png'),'GET',null,[]);
+ assert.equal(result.status,200);assert.ok(result.headers.some(([key,value])=>key==='link'&&value===link));
+ assert.deepEqual(new Uint8Array(await new Response(result.body).arrayBuffer()),asset);
+});
+test('native response metadata remains bounded',async()=>{
+ const response=await publicHttpRequest(request('https://example.com/'),{authorize:async()=>true,resolver,send:async()=>new Response('data',{headers:{'link':'a'.repeat(33000)}})});
+ assert.equal(response.status,502);assert.equal(response.headers.get('X-Chroma-HTTP-Error'),'header-metadata');
+});

@@ -3,6 +3,9 @@ import {promises as dns} from 'node:dns';
 import {allowedAddress,allowedHost,BACKEND_BROWSER_ORIGIN} from '../public/browser-policy.js';
 
 const MAX_RESPONSE=8*1024*1024;
+// Keep the encoded metadata bounded, with headroom below the Workers
+// 128 KiB total response-header limit. Preserve upstream header semantics.
+const MAX_METADATA=32*1024;
 const MAX_BODY=256*1024;
 const MAX_INPUT=Math.ceil(MAX_BODY/3)*4+32*1024;
 const inputHeaders=new Set(['accept','accept-language','range','if-none-match','if-modified-since','if-range','user-agent','cookie','content-type']);
@@ -136,7 +139,7 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns})
    for(const value of cookies)raw.push(['set-cookie',value]);
   }
   const meta=encodeURIComponent(JSON.stringify({status:response.status,statusText:response.statusText,headers:raw}));
-  if(meta.length>8192){await response.body?.cancel();return failed('header-metadata');}
+  if(meta.length>MAX_METADATA){await response.body?.cancel();return failed('header-metadata');}
   let size=0;
   const responseBody=response.body?.pipeThrough(new TransformStream({transform(chunk,controller){
    size+=chunk.byteLength;
