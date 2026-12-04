@@ -1,4 +1,4 @@
-import {mountProfileEditor} from './profile-ui.js';
+import {mountMessagePrivacy,multiplayerGames} from './member-ui.js';
 import {brandAI} from './ai-brand.js';
 import {accountDefaults,normalizeAccountPreferences,normalizeWorkspace,normalizeDrafts} from './account-state.js';
 import {createAccountSync} from './account-sync.js';
@@ -81,6 +81,7 @@ function paintTabs(){
 }
 function navigate(tab,record=true){closeDrawer();current=tab;if(record){history.splice(historyIndex+1);if(history.at(-1)!==tab.id)history.push(tab.id);historyIndex=history.length-1;}paintTabs();render();saveWorkspace();}
 function openScene(scene){if(scene==='admin'&&!['admin','moderator','community_manager','account_manager'].includes(user?.role))return;const found=tabs.find(t=>t.scene===scene);if(found)return navigate(found);const tab={id:crypto.randomUUID(),scene,label:scene==='connections'?'Messages':scenes[scene]||'New tab'};tabs.push(tab);navigate(tab);}
+function openGameRoom(room){if(!room||!Object.hasOwn(multiplayerGames,room.kind)||! /^[a-f0-9]{24}$/.test(room.id))return;let tab=tabs.find(t=>t.scene==='apps'&&t.gameRoom?.id===room.id);if(!tab){tab={id:crypto.randomUUID(),scene:'apps',label:multiplayerGames[room.kind],gameRoom:{id:room.id,kind:room.kind}};tabs.push(tab);}navigate(tab);}
 function newTab(){const tab={id:crypto.randomUUID(),scene:'home',label:'New tab'};tabs.push(tab);navigate(tab);}
 function closeTab(tab){if(tab.id==='home')return;const index=tabs.indexOf(tab);disposeBrowser(tab);tabs.splice(index,1);history=history.filter(id=>id!==tab.id);historyIndex=Math.max(0,history.length-1);if(current===tab)navigate(tabs[Math.max(0,index-1)]);else {paintTabs();saveWorkspace();}}
 function empty(title,description){const box=make('section',null,'empty-scene');box.append(make('h1',title),make('p',description));stage.append(box);return box;}
@@ -89,11 +90,11 @@ function render(){const home=current.scene==='home';center.classList.toggle('hid
  if(home)return;
  if(current.scene==='settings')return mountSettings(stage,{user,api,getPreferences:()=>preferences,updatePreferences,getPrivacy:()=>privacyEnabled,getPrivacyPolicy:()=>privacyPolicyState,getGallery:()=>privacyGallery,refreshGallery,updatePersonalArtwork,updatePrivacy,getEngine:()=>preferences.engine,updateEngine,openScene});
  if(current.scene==='admin')return mountAdmin(stage,api,user,mountGallery,{refreshGallery,openScene});
- if(current.scene==='apps')return mountApps(stage,{api,user});
+ if(current.scene==='apps'){const tab=current;return mountApps(stage,{api,user,initial:tab.gameRoom,onRoom:room=>{tab.gameRoom=room;}});}
  if(current.scene==='account')return renderAccount();
  if(current.scene==='ai')return mountAI(stage,api,user,preferences,{drafts:accountDrafts,saveDraft,updatePreferences});
- if(current.scene==='connections')return mountConnections(stage,api,user,()=>openScene('chat'));
- if(current.scene==='chat'||current.scene==='inbox')return mountChat(stage,api,user,preferences,{drafts:accountDrafts,saveDraft,initial:current.scene==='inbox'?'inbox':null,onUnread:paintInbox});
+ if(current.scene==='connections')return mountConnections(stage,api,user,()=>openScene('chat'),{onGame:openGameRoom});
+ if(current.scene==='chat'||current.scene==='inbox')return mountChat(stage,api,user,preferences,{drafts:accountDrafts,saveDraft,initial:current.scene==='inbox'?'inbox':null,onUnread:paintInbox,onGame:openGameRoom});
  empty(current.label,`${current.label} is ready for its new implementation. No legacy app code is loaded.`);
 }
 function mountGallery(content){
@@ -129,7 +130,7 @@ function mountGallery(content){
  api('/api/privacy/gallery').then(gallery=>{if(!area.isConnected)return;draw(gallery);message.textContent='Up to six images. The selected artwork fills the entire tab when the privacy screen activates.';}).catch(e=>{message.textContent=e.message;});
 }
 function renderAccount(){
- const box=make('section',null,'c12-shell pf-account-page');stage.append(box);const editor=make('div');box.append(editor);mountProfileEditor(editor,api,user);const actions=make('div',null,'pf-account-actions');box.append(actions);
+ const box=empty(user.username,'Account · '+user.role.replaceAll('_',' '));mountMessagePrivacy(box,api);const actions=make('div',null,'member-account-actions');box.append(actions);
  const logout=make('button','Sign out','chroma-action');logout.onclick=async()=>{logout.disabled=true;try{await sync?.flush();await api('/api/logout',{});location.reload();}catch(e){logout.disabled=false;box.append(make('p',e.message));}};actions.append(logout);
  if(['admin','moderator','community_manager','account_manager'].includes(user.role)){const manage=make('button','Open admin panel','chroma-action secondary');manage.onclick=()=>openScene('admin');actions.append(manage);}
 }

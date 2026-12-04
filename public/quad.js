@@ -1,9 +1,10 @@
+import {openInvitePicker} from './member-ui.js';
 import {colors,valid,startQuad,quadTargets,quadMove,quadResign} from './quad-rules.js';
 const glyph={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟︎'};
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 function button(text,fn,cls='apps-button'){const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;}
 function select(label,options){const wrap=el('label',label,'quad-option'),input=el('select');for(const [value,name] of options){const option=el('option',name);option.value=value;input.append(option);}wrap.append(input);return {wrap,input};}
-export function playQuad(area,api){
+export function playQuad(area,api,{roomId,onRoom}={}){
  let room=null,state=startQuad(),selected=null,disposed=false,busy=false,polling=false,pending=null;
  const shell=el('section',null,'quad-shell'),controls=el('div',null,'quad-controls'),board=el('div',null,'quad-board'),players=el('div',null,'quad-players'),status=el('p','','apps-status'),notice=el('p','','quad-notice'),promotion=el('div',null,'quad-promotion');
  const mode=select('Mode',[['ffa','Free for all'],['teams','2v2 teams']]),rule=select('Eliminated pieces',[['freeze','Freeze'],['remove','Remove']]);
@@ -15,10 +16,10 @@ export function playQuad(area,api){
  const leave=button('Leave lobby',()=>act({action:'leave'}));
  const resign=button('Resign',()=>{if(!confirm('Resign this player?'))return;if(room)act({action:'resign'});else{state=quadResign(state,state.turn)||state;selected=null;draw();}});
  const copy=button('Copy code',()=>{if(room)navigator.clipboard?.writeText(room.id).catch(()=>{notice.textContent='Select the room code to copy it.';});});
- const rematch=button('Rematch',()=>act({action:'rematch'}));controls.append(mode.wrap,rule.wrap,local,create,code,join,ready,leave,resign,copy,rematch);
+ const rematch=button('Rematch',()=>act({action:'rematch'}));const invite=button('Invite player',()=>openInvitePicker(area,api,{kind:'quad',getRoom:()=>room,options:{mode:mode.input.value,elimination:rule.input.value},onRoom:adopt}));invite.classList.add('apps-invite-button');controls.append(mode.wrap,rule.wrap,local,invite,create,code,join,ready,leave,resign,copy,rematch);
  shell.append(el('p','QUAD CHESS / KING CAPTURE','quad-eyebrow'),controls,players,status,board,promotion,notice,el('p','Capture kings to eliminate players. Opposite colors are allies in teams. Pawns promote on their eighth rank. No check, castling or en passant in this variant.','apps-hint'));area.append(shell);
  const started=()=>!room||(room.seats.length===4&&room.seats.every(s=>s.ready));
- function adopt(value){if(disposed)return;if(value&&value.kind!=='quad'){notice.textContent='This room is not Quad Chess.';return;}if(!value){room=null;state=startQuad(mode.input.value,rule.input.value);selected=null;pending=null;draw();return;}if(!room||room.version!==value.version){selected=null;pending=null;}room=value;state=value.state;code.value=room.id;draw();}
+ function adopt(value){if(disposed)return;if(value&&value.kind!=='quad'){notice.textContent='This room is not Quad Chess.';return;}if(!value){onRoom?.(null);room=null;state=startQuad(mode.input.value,rule.input.value);selected=null;pending=null;draw();return;}if(!room||room.version!==value.version){selected=null;pending=null;}onRoom?.({kind:value.kind,id:value.id});room=value;state=value.state;code.value=room.id;draw();}
  async function act(payload){
   if(disposed||busy)return;
   if(!room&&!['create','join'].includes(payload.action))return;
@@ -37,7 +38,7 @@ export function playQuad(area,api){
   const canMove=started()&&state.winner===null&&(!room||room.player===state.turn);
   const targets=canMove&&selected!==null?quadTargets(state,selected):[];
   mode.input.disabled=rule.input.disabled=local.disabled=create.disabled=join.disabled=!!room;
-  ready.hidden=!room||started();leave.hidden=!room||started();resign.hidden=!started()||state.winner!==null;copy.hidden=!room;rematch.hidden=!room||state.winner===null;rematch.textContent=room?.seats[room.player]?.rematch?'Cancel rematch vote':'Vote rematch';
+  invite.hidden=!!room&&(started()||room.seats.length>=4);ready.hidden=!room||started();leave.hidden=!room||started();resign.hidden=!started()||state.winner!==null;copy.hidden=!room;rematch.hidden=!room||state.winner===null;rematch.textContent=room?.seats[room.player]?.rematch?'Cancel rematch vote':'Vote rematch';
   ready.textContent=room?.seats[room.player]?.ready?'Not ready':'Ready';
   players.replaceChildren();
   for(let p=0;p<4;p++){
@@ -71,5 +72,5 @@ export function playQuad(area,api){
   catch(e){notice.textContent=e.message;}
   finally{polling=false;}
  },1500);
- draw();return ()=>{disposed=true;clearInterval(timer);};
+ draw();if(roomId)api('/api/rooms/v2?id='+encodeURIComponent(roomId)).then(data=>adopt(data.room)).catch(e=>{if(!disposed){notice.textContent=e.message;onRoom?.(null);}});return ()=>{disposed=true;clearInterval(timer);};
 }
