@@ -41,3 +41,6 @@ Development branch only. Existing production deployments and data stay untouched
 
 ## Test deployment
 Original Chroma Pages project runs the standalone test API with TEST_DB. No production service calls, credentials, records or browser proxy. Test accounts are approved immediately, ordinary member role only. The browser and external AI credentials are unavailable. No production rollout.
+
+## Release visual preference
+Restore the original Apps heading, card grid, card backgrounds, and original game order. Keep all new games and game-specific controls. Remove library search, filters, favorite stars and recent-list UI at the user's request.
