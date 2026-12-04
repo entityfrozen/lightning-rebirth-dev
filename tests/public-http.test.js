@@ -137,3 +137,17 @@ test('native response metadata remains bounded',async()=>{
  const response=await publicHttpRequest(request('https://example.com/'),{authorize:async()=>true,resolver,send:async()=>new Response('data',{headers:{'link':'a'.repeat(33000)}})});
  assert.equal(response.status,502);assert.equal(response.headers.get('X-Chroma-HTTP-Error'),'header-metadata');
 });
+
+test('failed asset routing diagnostics omit URL path, query and credential values',async()=>{
+ const entries=[];
+ const t=new NativeHttpTransport({request:async()=>{throw Error('private error text');}},ticket,{diagnostic:entry=>entries.push(entry),send:()=>assert.fail('unexpected native request')});
+ await assert.rejects(t.request(new URL('https://example.com/private?key=secret'),'GET',null,[['sec-fetch-dest','image'],['authorization','Bearer secret']]),/private error/);
+ assert.deepEqual(entries,[{host:'example.com',type:'image',route:'wisp',reason:'unsupported-header',header:'authorization'}]);
+});
+test('origin error status is visible separately from transport HTTP status',async()=>{
+ const entries=[];
+ const t=new NativeHttpTransport({request:()=>assert.fail('unexpected Wisp request')},ticket,{diagnostic:entry=>entries.push(entry),send:async()=>new Response('forbidden',{headers:{'X-Chroma-HTTP-Meta':encodeURIComponent(JSON.stringify({status:403,statusText:'Forbidden',headers:[]}))}})});
+ const result=await t.request(new URL('https://example.com/image.png'),'GET',null,[['sec-fetch-dest','image']]);
+ assert.equal(result.status,403);
+ assert.deepEqual(entries,[{host:'example.com',type:'image',route:'native',reason:'origin-http-status',status:403}]);
+});

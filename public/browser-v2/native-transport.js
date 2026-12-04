@@ -5,15 +5,19 @@ const browserHeaders=new Set(['host','connection','accept-encoding','content-len
 const nativeFetch=globalThis.fetch.bind(globalThis);
 
 const MAX_BODY=256*1024;
-export function publicRequest(remote,method,body,headers){
- if(!['GET','HEAD','POST'].includes(method)||(!['POST'].includes(method)&&body!=null)||!allowedAddress(String(remote))||new URL(remote).protocol!=='https:')return null;
+export function publicRequest(remote,method,body,headers,onFallback=()=>{}){
+ const skip=(reason,header)=>{onFallback(reason,header);return null;};
+ if(!['GET','HEAD','POST'].includes(method))return skip('unsupported-method');
+ if(method!=='POST'&&body!=null)return skip('unexpected-body');
+ if(!allowedAddress(String(remote)))return skip('destination-not-supported');
+ if(new URL(remote).protocol!=='https:')return skip('non-https');
  const forwarded=[];
  for(const [name,value] of headers||[]){
   const key=name.toLowerCase();
   if(accepted.has(key))forwarded.push([key,value]);
-  else if(value&&!browserHeaders.has(key))return null; // authorization and custom headers stay on Wisp
+  else if(value&&!browserHeaders.has(key))return skip('unsupported-header',key); // authorization and custom headers stay on Wisp
  }
- if(method==='POST'&&!forwarded.some(([key,value])=>key==='content-type'&&/^(?:application\/x-www-form-urlencoded|application\/json|text\/plain)(?:\s*;|$)/i.test(value)))return null;
+ if(method==='POST'&&!forwarded.some(([key,value])=>key==='content-type'&&/^(?:application\/x-www-form-urlencoded|application\/json|text\/plain)(?:\s*;|$)/i.test(value)))return skip('unsupported-content-type');
  return {url:String(remote),method,headers:forwarded};
 }
 
@@ -36,27 +40,39 @@ async function encodeBody(body){
  return btoa(binary);
 }
 export class NativeHttpTransport{
- constructor(inner,ticket,{send=nativeFetch}={}){this.inner=inner;this.ticket=ticket;this.send=send;}
+ constructor(inner,ticket,{send=nativeFetch,diagnostic=entry=>console.warn('[Chroma asset]',JSON.stringify(entry))}={}){this.inner=inner;this.ticket=ticket;this.send=send;this.diagnostic=diagnostic;}
  get ready(){return this.inner.ready;}
  init(){return this.inner.init();}
  connect(...args){return this.inner.connect(...args);}
  async request(remote,method,body,headers,signal){
-  const input=publicRequest(remote,method,body,headers);
+  const dest=(headers||[]).find(([name])=>name.toLowerCase()==='sec-fetch-dest')?.[1];
+  const type=['image','font','style','script','audio','video','document','iframe','empty','manifest','worker'].includes(dest)?dest:'other';
+  const host=new URL(remote).hostname;
+  let fallback='native-unavailable',unsupportedHeader;
+  const note=(route,reason,status)=>{
+   // Local console only. No URL paths, query strings, header values, bodies,
+   // cookies, tickets or raw error messages are included.
+   try{this.diagnostic({host,type,route,reason,...(unsupportedHeader?{header:unsupportedHeader}:{}),...(Number.isInteger(status)?{status}:{})});}catch{}
+  };
+  const input=publicRequest(remote,method,body,headers,(reason,header)=>{fallback=reason;unsupportedHeader=header&&/^[a-z0-9-]{1,64}$/.test(header)?header:undefined;});
   if(input){
    if(method==='POST')input.body=await encodeBody(body);
    let response;
    try{
     response=await this.send(BACKEND_BROWSER_ORIGIN+'/api/public-http',{method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json','Authorization':'Bearer '+this.ticket},body:JSON.stringify(input),signal});
-   }catch(error){if(signal?.aborted||method==='POST')throw error;}
+   }catch(error){fallback='native-fetch-failed';if(signal?.aborted||method==='POST')throw error;}
    if(response){
     if(response.ok){
      const meta=JSON.parse(decodeURIComponent(response.headers.get('X-Chroma-HTTP-Meta')||''));
+     if(meta.status>=400)note('native','origin-http-status',meta.status);
      return {...meta,body:response.body||new Uint8Array().buffer};
     }
     // A denied destination or expired ticket must not silently fall back.
     const status=response.status;
     const reason=response.headers.get('X-Chroma-HTTP-Error');
     await response.body?.cancel();
+    note('native','transport-http-status',status);
+    fallback='native-http-'+status;
     if(status===401)throw Error('Browser HTTP session expired. Reconnect in Chroma.');
     if(status===403||status===429){
      const known=['invalid-origin','invalid-host','alias-loop','invalid-alias','ambiguous-alias','unexpected-record','non-public-address','no-address','alias-limit','destination-denied'];
@@ -69,6 +85,7 @@ export class NativeHttpTransport{
     if(![503,413].includes(status))throw Error('Invalid public HTTP request');
    }
   }
-  return this.inner.request(remote,method,body,headers,signal);
+  try{return await this.inner.request(remote,method,body,headers,signal);}
+  catch(error){note('wisp',fallback);throw error;}
  }
 }
