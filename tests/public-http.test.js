@@ -237,3 +237,41 @@ test('realtime server validates public DNS and relays only the scoped upgrade',a
   upstream.events.get('message')({data:'joined'});assert.equal(local.sent[1],'joined');
  }finally{local.events.get('close')();}
 });
+
+test('PeerJS Cloud signaling uses the exact native WebSocket endpoint',async()=>{
+ const {isSupportedRealtime}=await import('../public/browser-policy.js');
+ const target='wss://0.peerjs.com/peerjs?key=peerjs&id=test-peer&token=test-token&version=1.5.5';
+ assert.equal(isSupportedRealtime(target),true);
+ for(const url of ['wss://0.peerjs.com.evil.com/peerjs','wss://0.peerjs.com/other','wss://0.peerjs.com:444/peerjs','ws://0.peerjs.com/peerjs','wss://user@0.peerjs.com/peerjs','wss://1.peerjs.com/peerjs'])assert.equal(isSupportedRealtime(url),false,url);
+ const events=new Map(),sent=[],opened=[],received=[];
+ const socket={readyState:1,addEventListener:(name,fn)=>events.set(name,fn),send:data=>sent.push(data),close(){}};
+ const transport=new NativeHttpTransport({connect:()=>assert.fail('PeerJS must not fall back to raw TCP')},ticket,{socketFactory:()=>socket});
+ const [send]=transport.connect(new URL(target),[],[],(...args)=>opened.push(args),data=>received.push(data),()=>{},()=>assert.fail('unexpected handshake failure'));
+ events.get('open')();assert.deepEqual(JSON.parse(sent[0]),{url:target,protocols:[]});
+ events.get('message')({data:JSON.stringify({ok:true,protocol:''})});
+ events.get('message')({data:'{"type":"OPEN"}'});
+ assert.deepEqual(opened,[['','']]);assert.deepEqual(received,['{"type":"OPEN"}']);
+ send('{"type":"HEARTBEAT"}');assert.equal(sent[1],'{"type":"HEARTBEAT"}');
+});
+test('PeerJS native upgrade preserves the signaling URL without sending Chroma credentials',async()=>{
+ const {realtimeUpgrade}=await import('../cloudflare/public-http.js');
+ const mock=()=>{const events=new Map(),sent=[];return {events,sent,accept(){},addEventListener(name,fn){events.set(name,fn);},send(data){sent.push(data);},close(){}};};
+ const local=mock(),upstream=mock(),client={};
+ const target='wss://0.peerjs.com/peerjs?key=peerjs&id=test-peer&token=test-token&version=1.5.5';
+ const url=BACKEND_BROWSER_ORIGIN+'/api/realtime/'+ticket+'/';
+ const response=await realtimeUpgrade(new Request(url,{headers:{origin:BACKEND_BROWSER_ORIGIN,upgrade:'websocket'}}),{authorize:async value=>value===ticket,resolver,pair:()=>({client,local}),upgrade:socket=>({socket}),send:async(destination,options)=>{
+  assert.equal(String(destination),target.replace('wss:','https:'));
+  assert.equal(options.headers.get('upgrade'),'websocket');
+  assert.equal(options.headers.get('authorization'),null);
+  assert.equal(options.headers.get('cookie'),null);
+  assert.equal(options.redirect,'manual');
+  return {status:101,webSocket:upstream,headers:new Headers()};
+ }});
+ assert.equal(response.socket,client);
+ try{
+  await local.events.get('message')({data:JSON.stringify({url:target,protocols:[]})});
+  assert.deepEqual(JSON.parse(local.sent[0]),{ok:true,protocol:''});
+  upstream.events.get('message')({data:'{"type":"OPEN"}'});
+  assert.equal(local.sent[1],'{"type":"OPEN"}');
+ }finally{local.events.get('close')();}
+});

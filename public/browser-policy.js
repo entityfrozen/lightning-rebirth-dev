@@ -91,10 +91,12 @@ export function isSupabaseRest(value){
 }
 export function restRequestHeader(url,name){return isSupabaseRest(url)&&restHeaders.has(name.toLowerCase());}
 
-/** The observed game's public Supabase Realtime endpoint; not a generic socket relay. */
+/** Exact public signaling endpoints used by the supported application. */
 export function isSupportedRealtime(value){
  try{
   const url=new URL(value);
-  return url.protocol==='wss:'&&url.hostname==='nyjpzwbbwgycxmnlswze.supabase.co'&&!url.port&&!url.username&&!url.password&&!url.hash&&url.pathname==='/realtime/v1/websocket'&&url.href.length<=4000;
+  if(url.protocol!=='wss:'||url.port||url.username||url.password||url.hash||url.href.length>4000)return false;
+  return (url.hostname==='nyjpzwbbwgycxmnlswze.supabase.co'&&url.pathname==='/realtime/v1/websocket')||
+   (url.hostname==='0.peerjs.com'&&url.pathname==='/peerjs');
  }catch{return false;}
 }
