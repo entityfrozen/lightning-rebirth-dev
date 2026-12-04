@@ -95,11 +95,11 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns})
  const url=new URL(input.url);
  if(url.protocol!=='https:')return deny(400,'Public HTTPS only');
  url.hash='';
- let body;
+ let requestBody;
  if(input.method==='POST'){
   if(typeof input.body!=='string'||input.body.length>Math.ceil(MAX_BODY/3)*4||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(input.body))return deny(400,'Invalid request body');
-  try{body=Uint8Array.from(atob(input.body),ch=>ch.charCodeAt(0));}catch{return deny(400,'Invalid request body');}
-  if(body.byteLength>MAX_BODY)return deny(413,'Request body too large');
+  try{requestBody=Uint8Array.from(atob(input.body),ch=>ch.charCodeAt(0));}catch{return deny(400,'Invalid request body');}
+  if(requestBody.byteLength>MAX_BODY)return deny(413,'Request body too large');
  }else if(input.body!=null)return deny(400,'Unexpected request body');
  const headers=new Headers();
  try{
@@ -122,7 +122,7 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns})
   // Scramjet supplies destination-scoped site cookies, never the outer
   // Chroma cookie or bearer ticket. Redirects are returned to the browser
   // engine so that credentials are not forwarded automatically across hosts.
-  const response=await send(url,{method:input.method,headers,body,redirect:'manual',cache:'no-store',signal});
+  const response=await send(url,{method:input.method,headers,body:requestBody,redirect:'manual',cache:'no-store',signal});
   // Workers decodes supported origin compression when the body is read.
   // The envelope carries decoded bytes and omits origin encoding/length.
   stage='response';
@@ -138,12 +138,12 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns})
   const meta=encodeURIComponent(JSON.stringify({status:response.status,statusText:response.statusText,headers:raw}));
   if(meta.length>8192){await response.body?.cancel();return failed('header-metadata');}
   let size=0;
-  const body=response.body?.pipeThrough(new TransformStream({transform(chunk,controller){
+  const responseBody=response.body?.pipeThrough(new TransformStream({transform(chunk,controller){
    size+=chunk.byteLength;
    if(size>MAX_RESPONSE){controller.error(Error('Origin response exceeds HTTP allowance'));return;}
    controller.enqueue(chunk);
   }}))||null;
-  return new Response(body,{headers:{'X-Chroma-HTTP-Meta':meta,'Content-Type':'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"}});
+  return new Response(responseBody,{headers:{'X-Chroma-HTTP-Meta':meta,'Content-Type':'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"}});
  }catch{return failed(stage);}
 }
 
