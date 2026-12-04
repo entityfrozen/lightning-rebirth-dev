@@ -1,35 +1,36 @@
+import {playBattleship,playBlockfall,playTypeRush,playDrawGuess} from './arcade-extra.js';
 import {playMines,playReversi} from './arcade-v2.js';
 import {playQuad} from './quad.js';
 import {Chess} from './assets/games/chess.js';
 import {connectMove,connectWinner,slide2048} from './game-rules.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(text,fn,cls='apps-button')=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;};
-const games=[['mines','Minesweeper','Puzzle · Solo','✳'],['reversi','Reversi','Strategy · 2 local players','◐'],['quad','Quad Chess','Strategy · 4 players','♚'],['chess','Chess','Strategy · 1–2 players','♞'],['2048','2048','Puzzle · Solo','2048'],['connect4','Connect 4','Strategy · 1–2 players','●'],['stack','Stack','Arcade · Solo','▰']];
+const games=[['battleship','Battleship','Strategy · 2 local players','⚓'],['blockfall','Blockfall','Arcade · Solo','▦'],['typerush','TypeRush','Typing · Solo','Aa'],['drawguess','Draw & Guess','Party · Local','✎'],['mines','Minesweeper','Puzzle · Solo','✳'],['reversi','Reversi','Strategy · 2 local players','◐'],['quad','Quad Chess','Strategy · 4 players','♚'],['chess','Chess','Strategy · 1–2 players','♞'],['2048','2048','Puzzle · Solo','2048'],['connect4','Connect 4','Strategy · 1–2 players','●'],['stack','Stack','Arcade · Solo','▰']];
 const glyph={w:{k:'♔',q:'♕',r:'♖',b:'♗',n:'♘',p:'♙'},b:{k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'}};
 export function mountApps(stage,{api}){
  const root=el('section',null,'apps-shell');stage.append(root);let dispose=()=>{};
  const observer=new MutationObserver(()=>{if(!root.isConnected){dispose();observer.disconnect();}});observer.observe(stage,{childList:true});
  function show(){dispose();dispose=()=>{};root.replaceChildren();const head=el('header',null,'apps-heading');head.append(el('p','CHROMA ARCADE'),el('h1','Apps'),el('span','A little friendly competition.'));root.append(head);
  const search=el('input',null,'arcade-search');search.type='search';search.placeholder='Find a game…';search.setAttribute('aria-label','Find a game');root.append(search);const grid=el('div',null,'apps-grid');function filter(){grid.replaceChildren();for(const [id,title,desc,symbol] of games.filter(game=>game.slice(1,3).join(' ').toLowerCase().includes(search.value.trim().toLowerCase()))){const card=button('',()=>launch(id,title),'apps-card');card.dataset.game=id;card.append(el('span',symbol,'apps-symbol'),el('strong',title),el('small',desc));grid.append(card);}if(!grid.children.length)grid.append(el('p','No games match that search.','apps-hint'));}search.addEventListener('input',filter);filter();root.append(grid);}
- function launch(kind,title){dispose();root.replaceChildren();const header=el('header',null,'apps-game-header'),area=el('div',null,'apps-game-area');header.append(button('‹ Apps',show),el('h2',title));root.append(header,area);dispose=kind==='mines'?playMines(area):kind==='reversi'?playReversi(area):kind==='quad'?playQuad(area,api):kind==='2048'?play2048(area):kind==='stack'?playStack(area):playMatch(area,kind,api);}
+ function launch(kind,title){dispose();root.replaceChildren();const header=el('header',null,'apps-game-header'),area=el('div',null,'apps-game-area');header.append(button('‹ Apps',show),el('h2',title));root.append(header,area);dispose=kind==='battleship'?playBattleship(area):kind==='blockfall'?playBlockfall(area):kind==='typerush'?playTypeRush(area):kind==='drawguess'?playDrawGuess(area):kind==='mines'?playMines(area):kind==='reversi'?playReversi(area):kind==='quad'?playQuad(area,api):kind==='2048'?play2048(area):kind==='stack'?playStack(area):playMatch(area,kind,api);}
  show();
 }
 function playMatch(area,kind,api){
  const toolbar=el('div',null,'apps-toolbar'),status=el('p','','apps-status'),board=el('div',null,kind==='chess'?'apps-chess':'apps-connect'),lobby=el('div',null,'apps-lobby'),code=el('input'),share=el('p','','apps-room-code');code.placeholder='Room code';code.setAttribute('aria-label','Multiplayer room code');code.maxLength=24;
  let room=null,chess=new Chess(),cells=Array(42).fill(0),turn=1,selected=null,busy=false,disposed=false,polling=false,computer=false,aiTimer;
  function reset(){clearTimeout(aiTimer);room=null;chess=new Chess();cells=Array(42).fill(0);turn=1;selected=null;draw();}
- toolbar.append(button('Local game',()=>{if(!busy){computer=false;reset();}}),button('Vs computer',()=>{if(!busy){computer=true;reset();}}));
- const create=button('Create online room',()=>roomAction({action:'create',kind})),join=button('Join room',()=>roomAction({action:'join',kind,id:code.value.trim().toLowerCase()})),copy=button('Copy room code',()=>{if(room)navigator.clipboard.writeText(room.id).catch(()=>{status.textContent='Select and copy the room code.';});});
- lobby.append(create,code,join,copy,share);area.append(toolbar,lobby,status,board);
- function adopt(value){if(disposed)return;if(value.kind!==kind){status.textContent='This room is for a different game.';return;}const changed=!room||room.version!==value.version;room=value;computer=false;if(changed){selected=null;draw();}}
- async function roomAction(payload){if(busy||disposed)return;busy=true;clearTimeout(aiTimer);try{const data=await api('/api/games/room',payload);if(!disposed){room=null;adopt(data.room);}}catch(e){status.textContent=e.message;}finally{busy=false;}}
+ toolbar.append(button('Local game',()=>{if(!busy&&!room){computer=false;reset();}}),button('Vs computer',()=>{if(!busy&&!room){computer=true;reset();}}));
+ const create=button('Create online room',()=>roomAction({action:'create',kind})),join=button('Join room',()=>roomAction({action:'join',kind,id:code.value.trim().toLowerCase()})),ready=button('Ready',()=>roomAction({action:'ready'})),leave=button('Leave lobby',()=>roomAction({action:'leave'})),resign=button('Resign',()=>{if(confirm('Resign this match?'))roomAction({action:'resign'});}),rematch=button('Vote rematch',()=>roomAction({action:'rematch'})),copy=button('Copy room code',()=>{if(room)navigator.clipboard.writeText(room.id).catch(()=>{status.textContent='Select and copy the room code.';});});
+ lobby.append(create,code,join,ready,leave,resign,rematch,copy,share);area.append(toolbar,lobby,status,board);
+ function adopt(value){if(disposed)return;if(!value){reset();return;}if(value.kind!==kind){status.textContent='This room is for a different game.';return;}const changed=!room||room.version!==value.version;room={...value,host:value.seats[0]?.name,guest:value.seats[1]?.name,player:value.player+1,state:{...value.state,turn:value.state.turn+1}};computer=false;if(changed){selected=null;draw();}}
+ async function roomAction(payload){if(busy||disposed)return;busy=true;clearTimeout(aiTimer);try{const data=await api('/api/rooms/v2',{...(room?{id:room.id,version:room.version}:{}),...payload});if(!disposed)adopt(data.room);}catch(e){status.textContent=e.message;}finally{busy=false;}}
  function model(){if(room){if(kind==='chess'){const game=new Chess();for(const move of room.state.moves)game.move(move);return game;}return room.state.board;}return kind==='chess'?chess:cells;}
  function draw(){
   if(disposed)return;const game=model(),player=room?room.state.turn:kind==='chess'?(game.turn()==='w'?1:2):turn;
   const result=room?room.state.result:kind==='chess'?(game.isCheckmate()?3-player:game.isDraw()?3:0):connectWinner(game);
-  const canMove=!result&&(!room?(!computer||player===1):!!room.guest&&room.player===player),name=n=>kind==='chess'?(n===1?'White':'Black'):(n===1?'Coral':'Gold');
-  status.textContent=result===3?'Draw':result?name(result)+' wins':room&&!room.guest?'Waiting for opponent…':name(player)+' to move'+(room?' · You are '+name(room.player):computer&&player===2?' · Computer thinking…':'');
-  share.textContent=room?'Room '+room.id+' · '+room.host+' vs '+(room.guest||'waiting for player'):'';copy.hidden=!room;board.replaceChildren();
+  const canMove=!result&&(!room?(!computer||player===1):room.started&&room.player===player),name=n=>kind==='chess'?(n===1?'White':'Black'):(n===1?'Coral':'Gold');
+  status.textContent=result===3?'Draw':result?name(result)+' wins':room&&!room.started?'Waiting for both players to ready up…':name(player)+' to move'+(room?' · You are '+name(room.player):computer&&player===2?' · Computer thinking…':'');
+  share.textContent=room?'Room '+room.id+' · '+room.host+' vs '+(room.guest||'waiting for player'):'';copy.hidden=!room;ready.hidden=!room||room.started;ready.textContent=room?.seats[room.player-1]?.ready?'Not ready':'Ready';leave.hidden=!room||room.started;resign.hidden=!room||!room.started||!!result;rematch.hidden=!room||!result;rematch.textContent=room?.seats[room.player-1]?.rematch?'Cancel rematch vote':'Vote rematch';create.disabled=join.disabled=!!room;board.replaceChildren();
   if(kind==='chess'){
    let targets=[];if(selected&&canMove)targets=game.moves({square:selected,verbose:true}).map(m=>m.to);
    const reverse=room?.player===2,rows=game.board();
@@ -41,10 +42,10 @@ function playMatch(area,kind,api){
   if(!room&&computer&&!result&&player===2){clearTimeout(aiTimer);aiTimer=setTimeout(()=>{if(disposed||room||!computer)return;if(kind==='chess'){const choices=chess.moves({verbose:true}),captures=choices.filter(m=>m.captured),pool=captures.length?captures:choices;if(pool.length)chess.move(pool[Math.floor(Math.random()*pool.length)]);}else{const choices=[3,2,4,1,5,0,6].filter(c=>connectMove(cells,c,2));const c=choices.find(c=>connectWinner(connectMove(cells,c,2))===2)??choices.find(c=>connectWinner(connectMove(cells,c,1))===1)??choices[0];if(c!==undefined){cells=connectMove(cells,c,2);turn=1;}}draw();},300);}
  }
  async function move(value){
-  if(room){const current=room;busy=true;try{const data=await api('/api/games/room',{action:'move',id:current.id,version:current.version,move:value});if(room?.id===current.id)adopt(data.room);}catch(e){status.textContent=e.message;}finally{busy=false;}return;}
+  if(room){const current=room;busy=true;try{const data=await api('/api/rooms/v2',{action:'move',id:current.id,version:current.version,move:value});if(room?.id===current.id)adopt(data.room);}catch(e){status.textContent=e.message;}finally{busy=false;}return;}
   if(kind==='chess'){try{chess.move(value);}catch{return;}}else{const next=connectMove(cells,value.column,turn);if(!next)return;cells=next;turn=3-turn;}selected=null;draw();
  }
- const timer=setInterval(async()=>{if(disposed||!room||busy||polling)return;const current=room.id;polling=true;try{const data=await api('/api/games/room?id='+encodeURIComponent(current));if(room?.id===current&&!busy&&data.room.version>=room.version)adopt(data.room);}catch(e){status.textContent=e.message;}finally{polling=false;}},1500);
+ const timer=setInterval(async()=>{if(disposed||!room||busy||polling)return;const current=room.id;polling=true;try{const data=await api('/api/rooms/v2?id='+encodeURIComponent(current));if(room?.id===current&&!busy&&data.room.version>room.version)adopt(data.room);}catch(e){status.textContent=e.message;}finally{polling=false;}},1500);
  draw();return ()=>{disposed=true;clearInterval(timer);clearTimeout(aiTimer);};
 }
 function play2048(area){

@@ -57,13 +57,13 @@ export async function connectionsRoute(req,env,url,u,{reply,fail,body,limited,id
   }
   if(path==='threads'){
    const threads=await all("SELECT t.id,t.title,t.kind,coalesce((SELECT max(created) FROM c12_messages WHERE thread=t.id),t.created) AS updated,(SELECT count(*) FROM c12_messages m WHERE m.thread=t.id AND m.sender<>? AND m.created>x.read_at) AS unread FROM c12_threads t JOIN c12_members x ON x.thread=t.id AND x.user_id=? ORDER BY updated DESC LIMIT 100",u.id,u.id);
-   for(const t of threads)t.members=(await all('SELECT a.username FROM c12_members x JOIN accounts a ON a.id=x.user_id WHERE x.thread=? ORDER BY a.username',t.id)).map(x=>x.username);
+   const members=await all('SELECT x.thread,a.username FROM c12_members x JOIN accounts a ON a.id=x.user_id JOIN c12_members own ON own.thread=x.thread AND own.user_id=? ORDER BY a.username',u.id);for(const t of threads)t.members=members.filter(x=>x.thread===t.id).map(x=>x.username);
    return reply(200,{threads});
   }
   if(path==='messages'){
    const thread=url.searchParams.get('thread');if(!threadId(thread)||!await membership(thread))return fail(404,'Conversation not found.');
    const before=Number(url.searchParams.get('before')||now+1);if(!Number.isSafeInteger(before)||before<0)return fail(400,'Invalid cursor.');
-   const messages=await all("SELECT m.id,m.text,m.created,m.edited,m.reply_to AS replyTo,coalesce(a.username,'Former member') AS username,CASE WHEN m.sender=? THEN 1 ELSE 0 END AS mine FROM c12_messages m LEFT JOIN accounts a ON a.id=m.sender WHERE m.thread=? AND m.created<? AND NOT EXISTS(SELECT 1 FROM c12_blocks b WHERE (b.owner=? AND b.target=m.sender) OR (b.target=? AND b.owner=m.sender)) ORDER BY m.created DESC,m.id DESC LIMIT 100",u.id,thread,before,u.id,u.id);
+   const messages=await all("SELECT m.id,m.text,m.created,m.edited,m.reply_to AS replyTo,coalesce(a.username,'Former member') AS username,CASE WHEN m.sender=? THEN 1 ELSE 0 END AS mine FROM c12_messages m LEFT JOIN accounts a ON a.id=m.sender WHERE m.thread=? AND m.created<? AND NOT EXISTS(SELECT 1 FROM c12_blocks b WHERE (b.owner=? AND b.target=m.sender) OR (b.target=? AND b.owner=m.sender)) ORDER BY m.created DESC,m.id DESC LIMIT 90",u.id,thread,before,u.id,u.id);
    if(messages.length){
     const rows=await all('SELECT message,emoji,count(*) AS count,max(CASE WHEN user_id=? THEN 1 ELSE 0 END) AS mine FROM c12_reactions WHERE message IN ('+messages.map(()=>'?').join(',')+') GROUP BY message,emoji',u.id,...messages.map(m=>m.id));
     for(const m of messages)m.reactions=rows.filter(r=>r.message===m.id);
@@ -147,7 +147,7 @@ export async function connectionsRoute(req,env,url,u,{reply,fail,body,limited,id
   }
   if(m.sender!==u.id)return fail(403,'Only the author can change a message.');
   if(input.action==='delete')await sql('DELETE FROM c12_messages WHERE id=? AND sender=?',m.id,u.id).run();
-  else if(input.action==='edit'){const text=typeof input.text==='string'?input.text.trim():'';if(isMuted(u)||!text||text.length>2000)return fail(400,'Invalid message.');await sql('UPDATE c12_messages SET text=?,edited=? WHERE id=? AND sender=?',text,now,m.id,u.id).run();}
+  else if(input.action==='edit'){const text=typeof input.text==='string'?input.text.trim():'';if(isMuted(u)||!text||text.length>2000)return fail(400,'Invalid message.');const others=await all('SELECT user_id FROM c12_members WHERE thread=? AND user_id<>?',m.thread,u.id);for(const person of others)if(await blocked(u.id,person.user_id))return fail(403,'Conversation permissions changed.');await sql('UPDATE c12_messages SET text=?,edited=? WHERE id=? AND sender=? AND EXISTS(SELECT 1 FROM c12_members WHERE thread=? AND user_id=?)',text,now,m.id,u.id,m.thread,u.id).run();}
   else return fail(400,'Unknown action.');
   return reply(200,{ok:true});
  }

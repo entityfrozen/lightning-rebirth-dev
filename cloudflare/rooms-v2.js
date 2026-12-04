@@ -1,5 +1,7 @@
+import {initialGame,applyGameMove} from './games.js';
 import {startQuad,quadMove,quadResign} from '../public/quad-rules.js';
-const games={quad:{seats:4,start:options=>startQuad(options.mode,options.elimination),move:quadMove,resign:quadResign}};
+const twoPlayer=kind=>({seats:2,start:()=>({...initialGame(kind),turn:0,winner:null}),move:(state,move)=>{if(state.winner!==null)return null;const next=applyGameMove(kind,{...state,turn:state.turn+1},move);return next?{...next,turn:next.turn-1,winner:next.result===3?[]:next.result?[next.result-1]:null}:null;},resign:(state,p)=>state.winner===null?{...state,result:2-p,winner:[1-p]}:null});
+const games={quad:{seats:4,start:options=>startQuad(options.mode,options.elimination),move:quadMove,resign:quadResign},chess:twoPlayer('chess'),connect4:twoPlayer('connect4')};
 const ttl=86400000;
 export async function roomsV2Route(req,env,url,user,{reply,fail,body,limited,id}){
  if(url.pathname!=='/api/rooms/v2')return null;
@@ -8,7 +10,7 @@ export async function roomsV2Route(req,env,url,user,{reply,fail,body,limited,id}
  await db.prepare('CREATE TABLE IF NOT EXISTS chroma_rooms_v2(id TEXT PRIMARY KEY,kind TEXT NOT NULL,owner TEXT NOT NULL,seats TEXT NOT NULL,state TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 0,updated INTEGER NOT NULL)').run();
  const get=code=>db.prepare('SELECT * FROM chroma_rooms_v2 WHERE id=? AND updated>?').bind(code,now-ttl).first();
  const unpack=row=>({...row,seats:JSON.parse(row.seats),state:JSON.parse(row.state)});
- const view=row=>({id:row.id,kind:row.kind,seats:row.seats.map(s=>({name:s.name,ready:s.ready})),player:row.seats.findIndex(s=>s.id===user.id),version:row.version,state:row.state});
+ const view=row=>({id:row.id,kind:row.kind,seats:row.seats.map(s=>({name:s.name,ready:s.ready,rematch:!!s.rematch})),player:row.seats.findIndex(s=>s.id===user.id),version:row.version,state:row.state,started:row.seats.length===games[row.kind].seats&&row.seats.every(s=>s.ready)});
  const result=row=>reply(200,{room:view(row)});
  const member=row=>row.seats.some(s=>s.id===user.id);
  if(req.method==='GET'){
@@ -34,6 +36,7 @@ export async function roomsV2Route(req,env,url,user,{reply,fail,body,limited,id}
  if(typeof input.id!=='string'||!/^[a-f0-9]{24}$/.test(input.id))return fail(400,'Invalid room code.');
  const raw=await get(input.id);if(!raw)return fail(404,'Room not found or expired.');
  const row=unpack(raw),game=games[row.kind],p=row.seats.findIndex(s=>s.id===user.id);
+ if(input.kind&&input.kind!==row.kind)return fail(400,'Room is for a different game.');
  const full=row.seats.length===game.seats,started=full&&row.seats.every(s=>s.ready);
  if(input.action==='join'){
   if(p>=0)return result(row);
@@ -42,7 +45,11 @@ export async function roomsV2Route(req,env,url,user,{reply,fail,body,limited,id}
  }else{
   if(p<0)return fail(404,'Room not found.');
   if(input.version!==row.version)return fail(409,'Room changed; refresh and retry.');
-  if(input.action==='ready'){
+  if(input.action==='rematch'){
+   if(!started||row.state.winner===null)return fail(409,'Finish the current match first.');
+   row.seats[p].rematch=!row.seats[p].rematch;
+   if(row.seats.every(s=>s.rematch)){row.state=game.start(row.state);row.seats.forEach(s=>{delete s.rematch;});}
+  }else if(input.action==='ready'){
    if(started)return fail(409,'Match already started.');
    row.seats[p].ready=!row.seats[p].ready;
   }else if(input.action==='leave'){

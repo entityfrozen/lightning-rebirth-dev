@@ -10,15 +10,15 @@ export function playQuad(area,api){
  const code=el('input');code.placeholder='Room code';code.maxLength=24;code.setAttribute('aria-label','Room code');
  const local=button('New local match',()=>{if(busy||room)return;state=startQuad(mode.input.value,rule.input.value);selected=null;pending=null;draw();});
  const create=button('Create room',()=>act({action:'create',kind:'quad',mode:mode.input.value,elimination:rule.input.value}));
- const join=button('Join / reconnect',()=>act({action:'join',id:code.value.trim().toLowerCase()}));
+ const join=button('Join / reconnect',()=>act({action:'join',kind:'quad',id:code.value.trim().toLowerCase()}));
  const ready=button('Ready',()=>act({action:'ready'}));
  const leave=button('Leave lobby',()=>act({action:'leave'}));
  const resign=button('Resign',()=>{if(!confirm('Resign this player?'))return;if(room)act({action:'resign'});else{state=quadResign(state,state.turn)||state;selected=null;draw();}});
  const copy=button('Copy code',()=>{if(room)navigator.clipboard?.writeText(room.id).catch(()=>{notice.textContent='Select the room code to copy it.';});});
- controls.append(mode.wrap,rule.wrap,local,create,code,join,ready,leave,resign,copy);
+ const rematch=button('Rematch',()=>act({action:'rematch'}));controls.append(mode.wrap,rule.wrap,local,create,code,join,ready,leave,resign,copy,rematch);
  shell.append(el('p','QUAD CHESS / KING CAPTURE','quad-eyebrow'),controls,players,status,board,promotion,notice,el('p','Capture kings to eliminate players. Opposite colors are allies in teams. Pawns promote on their eighth rank. No check, castling or en passant in this variant.','apps-hint'));area.append(shell);
  const started=()=>!room||(room.seats.length===4&&room.seats.every(s=>s.ready));
- function adopt(value){if(disposed)return;if(!value){room=null;state=startQuad(mode.input.value,rule.input.value);selected=null;pending=null;draw();return;}if(!room||room.version!==value.version){selected=null;pending=null;}room=value;state=value.state;code.value=room.id;draw();}
+ function adopt(value){if(disposed)return;if(value&&value.kind!=='quad'){notice.textContent='This room is not Quad Chess.';return;}if(!value){room=null;state=startQuad(mode.input.value,rule.input.value);selected=null;pending=null;draw();return;}if(!room||room.version!==value.version){selected=null;pending=null;}room=value;state=value.state;code.value=room.id;draw();}
  async function act(payload){
   if(disposed||busy)return;
   if(!room&&!['create','join'].includes(payload.action))return;
@@ -37,7 +37,7 @@ export function playQuad(area,api){
   const canMove=started()&&state.winner===null&&(!room||room.player===state.turn);
   const targets=canMove&&selected!==null?quadTargets(state,selected):[];
   mode.input.disabled=rule.input.disabled=local.disabled=create.disabled=join.disabled=!!room;
-  ready.hidden=!room||started();leave.hidden=!room||started();resign.hidden=!started()||state.winner!==null;copy.hidden=!room;
+  ready.hidden=!room||started();leave.hidden=!room||started();resign.hidden=!started()||state.winner!==null;copy.hidden=!room;rematch.hidden=!room||state.winner===null;rematch.textContent=room?.seats[room.player]?.rematch?'Cancel rematch vote':'Vote rematch';
   ready.textContent=room?.seats[room.player]?.ready?'Not ready':'Ready';
   players.replaceChildren();
   for(let p=0;p<4;p++){
