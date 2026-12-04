@@ -13,11 +13,17 @@ Development branch only. Existing production deployments and data stay untouched
 - Local Reversi with legal capture highlighting, automatic pass and scoring.
 - Searchable app library and distinct new-game card styles.
 
+## Connections first implementation
+- Friends and friend requests, blocking, profile visibility, bios, accent and preset banners, presence while Connections is open.
+- Private direct/group messages, replies, editing, deletion, reactions, typing indicators, unread markers, reported-message snapshots and staff review.
+- Friends-only direct messages, membership-scoped reads and writes. No external image URLs or unrestricted file uploads.
+- Pending integration/security testing; no production schema applied.
+
 ## Release backlog (not implemented)
 - Chess: rated/casual, clocks, stronger computer, promotion dialog, themes, spectating, history, replays, rematch, tournaments; Quad Chess standard checkmate modes, time controls and optional rules.
 - Multiplayer: migrate chess and Connect 4 to shared room registry; public/private lobby discovery, invites, parties, spectator permission, recovery, reliable state sync, matchmaking, rematch vote, ratings, abuse protection.
-- Social: friends, requests, blocking, reporting, private/group DMs, replies, reactions, editing/deletion, typing, presence, activity, notifications; member-only access and rate limits.
-- Profiles: avatars, banners, bios, privacy settings, badges, achievements, stats and match history. Moderation, audit history and safe upload validation.
+- Social: global notifications, activity, group invite consent and group management, history pagination UI, multi-account integration tests.
+- Profiles: uploaded avatars and banners, badges, achievements, stats and match history. Moderation, audit history and safe upload validation.
 - Apps: redesign library and existing games, categories, search, favorites, recent games, cloud saves. Add Battleship, Blockfall, TypeRush, Draw & Guess; online Reversi.
 - Interface: common components, custom context menus, command palette, skeleton loading, reduced motion, responsive layouts, sound controls, themes and update center.
 - Extras: seasonal leaderboards, tournaments, achievements, activity summaries.

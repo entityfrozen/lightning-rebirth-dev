@@ -6,6 +6,7 @@ import {faviconRoute} from './favicon.js';
 import {adminRoute,audit} from './admin.js';
 import {browserRuntime,browserSchema,browserHttpSchema,browserTicketHash,consumeBrowserTicket} from './browser-runtime.js';
 import {APP_ORIGIN,PAGES_APP_ORIGIN,NEW_PAGES_APP_ORIGIN,NETLIFY_BROWSER_ORIGIN,BACKEND_BROWSER_ORIGIN,isBrowserOrigin,versionOrigin} from '../public/browser-policy.js';
+import {connectionsRoute} from './connections.js';
 import {socialRoute} from './social.js';
 import {roomsV2Route} from './rooms-v2.js';
 import {gamesRoute} from './games.js';
@@ -85,6 +86,7 @@ async function route(req,env,url){
  const policyResponse=await privacyPolicyRoute(req,env,url,u,{reply,fail,body,limited});if(policyResponse)return policyResponse;
  const accountState=await accountStateRoute(req,env,url,u,{reply,fail,body,limited});if(accountState)return accountState;
  const management=await adminRoute(req,env,url,u,{reply,fail,body,limited,id});if(management)return management;
+ const connections=await connectionsRoute(req,env,url,u,{reply,fail,body,limited,id});if(connections)return connections;
  const social=await socialRoute(req,env,url,u,{reply,fail,body,limited,id});if(social)return social;
  const rooms=await roomsV2Route(req,env,url,u,{reply,fail,body,limited,id});if(rooms)return rooms;
  const games=await gamesRoute(req,env,url,u,{reply,fail,body,limited,id});if(games)return games;
