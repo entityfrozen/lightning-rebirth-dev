@@ -151,3 +151,35 @@ test('origin error status is visible separately from transport HTTP status',asyn
  assert.equal(result.status,403);
  assert.deepEqual(entries,[{host:'example.com',type:'image',route:'native',reason:'origin-http-status',status:403}]);
 });
+
+test('Supabase REST schema and application credentials use native HTTPS without forwarding the browser ticket',async()=>{
+ const url='https://project-example.supabase.co/rest/v1/items';
+ const headers=[['Accept-Profile','public'],['apikey','test-publishable-key'],['Authorization','Bearer test-site-token'],['x-client-info','test-client']];
+ const transport=new NativeHttpTransport({request:()=>assert.fail('REST request must not fall back')},ticket,{send:async(endpoint,options)=>{
+  const req=new Request(endpoint,{...options,headers:{...options.headers,origin:BACKEND_BROWSER_ORIGIN}});
+  return publicHttpRequest(req,{authorize:async value=>value===ticket,resolver,send:async(destination,init)=>{
+   assert.equal(String(destination),url);assert.equal(init.headers.get('accept-profile'),'public');assert.equal(init.headers.get('apikey'),'test-publishable-key');assert.equal(init.headers.get('authorization'),'Bearer test-site-token');assert.equal(init.redirect,'manual');assert.equal(init.cache,'no-store');
+   return new Response('[]',{headers:{'content-type':'application/json'}});
+  }});
+ }});
+ const result=await transport.request(new URL(url),'GET',null,headers);
+ assert.equal(result.status,200);assert.equal(await new Response(result.body).text(),'[]');
+ for(const target of ['https://project-example.supabase.co.evil.com/rest/v1/items','https://project-example.supabase.co/other','https://example.com/rest/v1/items']){
+  assert.equal(publicRequest(new URL(target),'GET',null,headers),null);
+  assert.equal((await publicHttpRequest(request(target,headers),{authorize:async()=>true,send:()=>assert.fail('unapproved scope')})).status,400);
+ }
+});
+test('credentialed REST requests still require a valid ticket and public DNS and never relay redirects',async()=>{
+ const url='https://project-example.supabase.co/rest/v1/items';
+ const headers=[['apikey','test-key']];
+ const noFetch=()=>assert.fail('must not reach origin');
+ assert.equal((await publicHttpRequest(request(url,headers),{authorize:async()=>false,send:noFetch})).status,401);
+ assert.equal((await publicHttpRequest(request(url,headers),{authorize:async()=>true,resolver:{...resolver,resolve4:async()=>['127.0.0.1']},send:noFetch})).status,403);
+ assert.equal((await publicHttpRequest(request(url,[['authorization','Bearer '+ticket]]),{authorize:async()=>true,send:noFetch})).status,400);
+ const res=await publicHttpRequest(request(url,headers),{authorize:async()=>true,resolver,send:async()=>new Response(null,{status:302,headers:{location:'https://example.com/'}})});
+ assert.equal(res.status,502);assert.equal(res.headers.get('X-Chroma-HTTP-Error'),'api-redirect');
+});
+test('credentialed REST request does not retry via Wisp on native fetch failure',async()=>{
+ const t=new NativeHttpTransport({request:()=>assert.fail('no credentialed fallback')},ticket,{send:async()=>{throw Error('network failed');}});
+ await assert.rejects(t.request(new URL('https://project-example.supabase.co/rest/v1/items'),'GET',null,[['apikey','test-key']]),/network failed/);
+});

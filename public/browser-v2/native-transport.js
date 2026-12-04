@@ -1,4 +1,4 @@
-import {allowedAddress,BACKEND_BROWSER_ORIGIN} from '../browser-policy.js';
+import {allowedAddress,BACKEND_BROWSER_ORIGIN,restRequestHeader} from '../browser-policy.js';
 
 const accepted=new Set(['accept','accept-language','range','if-none-match','if-modified-since','if-range','user-agent','cookie','content-type']);
 const browserHeaders=new Set(['host','connection','accept-encoding','content-length','origin','referer','dnt','upgrade-insecure-requests','priority','cache-control','pragma','sec-fetch-site','sec-fetch-mode','sec-fetch-dest','sec-fetch-user','sec-fetch-storage-access','sec-ch-ua','sec-ch-ua-mobile','sec-ch-ua-platform']);
@@ -14,8 +14,8 @@ export function publicRequest(remote,method,body,headers,onFallback=()=>{}){
  const forwarded=[];
  for(const [name,value] of headers||[]){
   const key=name.toLowerCase();
-  if(accepted.has(key))forwarded.push([key,value]);
-  else if(value&&!browserHeaders.has(key))return skip('unsupported-header',key); // authorization and custom headers stay on Wisp
+  if(accepted.has(key)||restRequestHeader(remote,key))forwarded.push([key,value]);
+  else if(value&&!browserHeaders.has(key))return skip('unsupported-header',key); // unrecognized application headers stay on Wisp
  }
  if(method==='POST'&&!forwarded.some(([key,value])=>key==='content-type'&&/^(?:application\/x-www-form-urlencoded|application\/json|text\/plain)(?:\s*;|$)/i.test(value)))return skip('unsupported-content-type');
  return {url:String(remote),method,headers:forwarded};
@@ -56,11 +56,12 @@ export class NativeHttpTransport{
   };
   const input=publicRequest(remote,method,body,headers,(reason,header)=>{fallback=reason;unsupportedHeader=header&&/^[a-z0-9-]{1,64}$/.test(header)?header:undefined;});
   if(input){
+   const credentialedApi=input.headers.some(([key])=>['apikey','authorization'].includes(key));
    if(method==='POST')input.body=await encodeBody(body);
    let response;
    try{
     response=await this.send(BACKEND_BROWSER_ORIGIN+'/api/public-http',{method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json','Authorization':'Bearer '+this.ticket},body:JSON.stringify(input),signal});
-   }catch(error){fallback='native-fetch-failed';if(signal?.aborted||method==='POST')throw error;}
+   }catch(error){fallback='native-fetch-failed';if(signal?.aborted||method==='POST'||credentialedApi)throw error;}
    if(response){
     if(response.ok){
      const meta=JSON.parse(decodeURIComponent(response.headers.get('X-Chroma-HTTP-Meta')||''));
@@ -80,8 +81,9 @@ export class NativeHttpTransport{
      const host=new URL(remote).hostname;
      throw Error('Public HTTP request denied for '+host+(known.includes(reason)?' ('+reason+')':'')+'.');
     }
-    if(status===502)throw Error('Cloudflare HTTPS failed ('+(['dns','upstream','response','unsupported-encoding','cookie-metadata','header-metadata'].includes(reason)?reason:'unknown')+').');
+    if(status===502)throw Error('Cloudflare HTTPS failed ('+(['dns','upstream','response','unsupported-encoding','cookie-metadata','header-metadata','api-redirect'].includes(reason)?reason:'unknown')+').');
     if(method==='POST')throw Error('Form request failed ('+status+'); submit again only if needed.');
+    if(credentialedApi)throw Error('API request failed ('+status+').');
     if(![503,413].includes(status))throw Error('Invalid public HTTP request');
    }
   }

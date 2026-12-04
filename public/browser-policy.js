@@ -82,3 +82,11 @@ export function routeWebsitePopups(win,{decode,base,onOpen,runtimeOrigin}){
   doc.querySelectorAll('iframe,frame').forEach(attach);
  }catch{/* Cross-origin or non-configurable frames retain their native sandbox restrictions. */}
 }
+
+// Public PostgREST API requests need these application-level headers.
+// Keep credential-bearing compatibility scoped to the provider's REST origin.
+const restHeaders=new Set(['accept-profile','content-profile','apikey','authorization','x-client-info','prefer','range-unit','x-supabase-api-version']);
+export function isSupabaseRest(value){
+ try{const url=new URL(value);return url.protocol==='https:'&&allowedAddress(url.href)&&/^[a-z0-9-]+\.supabase\.co$/.test(url.hostname)&&url.pathname.startsWith('/rest/v1/');}catch{return false;}
+}
+export function restRequestHeader(url,name){return isSupabaseRest(url)&&restHeaders.has(name.toLowerCase());}

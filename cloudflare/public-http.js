@@ -1,6 +1,6 @@
 import {isIP} from 'node:net';
 import {promises as dns} from 'node:dns';
-import {allowedAddress,allowedHost,BACKEND_BROWSER_ORIGIN} from '../public/browser-policy.js';
+import {allowedAddress,allowedHost,BACKEND_BROWSER_ORIGIN,isSupabaseRest,restRequestHeader} from '../public/browser-policy.js';
 
 const MAX_RESPONSE=8*1024*1024;
 // Keep the encoded metadata bounded, with headroom below the Workers
@@ -107,7 +107,9 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns})
  const headers=new Headers();
  try{
   for(const pair of input.headers){
-   if(!Array.isArray(pair)||pair.length!==2||typeof pair[0]!=='string'||typeof pair[1]!=='string'||!inputHeaders.has(pair[0].toLowerCase())||pair[1].length>(pair[0].toLowerCase()==='cookie'?8192:2048))return deny(400,'Unsupported header');
+   if(!Array.isArray(pair)||pair.length!==2||typeof pair[0]!=='string'||typeof pair[1]!=='string'||!(inputHeaders.has(pair[0].toLowerCase())||restRequestHeader(url,pair[0]))||pair[1].length>(['cookie','authorization','apikey'].includes(pair[0].toLowerCase())?8192:2048))return deny(400,'Unsupported header');
+   // Never send the outer browser ticket to a destination in an inner header.
+   if(pair[1].includes(ticket))return deny(400,'Invalid destination header');
    headers.append(pair[0],pair[1]);
   }
  }catch{return deny(400,'Invalid header');}
@@ -129,6 +131,9 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns})
   // Workers decodes supported origin compression when the body is read.
   // The envelope carries decoded bytes and omits origin encoding/length.
   stage='response';
+  // Do not relay redirects for credential-bearing REST calls; a new request
+  // must be constructed by the application for the intended destination.
+  if(isSupabaseRest(url)&&(headers.has('authorization')||headers.has('apikey'))&&[301,302,303,307,308].includes(response.status)){await response.body?.cancel();return deny(502,'Credentialed REST redirect refused','api-redirect');}
   const encoding=response.headers.get('content-encoding')?.toLowerCase();
   if(encoding&&!['identity','gzip','br','deflate'].includes(encoding)){await response.body?.cancel();return failed('unsupported-encoding');}
   if(Number(response.headers.get('content-length'))>MAX_RESPONSE){await response.body?.cancel();return deny(413,'Origin response exceeds HTTP allowance');}
