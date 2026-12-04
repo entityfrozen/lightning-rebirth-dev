@@ -1,3 +1,4 @@
+// Worker revision: inline data resources are permitted by the worker-only policy.
 /* Interstellar service worker, upstream 825340d18fe83adf898092feae3aa9183ef9e940; see third-party/interstellar/LICENSE. */
 importScripts("/assets/ultraviolet/uv.bundle.js");
 importScripts("/assets/ultraviolet/uv.config.js");

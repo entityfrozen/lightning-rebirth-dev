@@ -38,7 +38,12 @@ export async function serveBrowserAsset(req,env){
  const headers=new Headers(res.headers);
  headers.delete('X-Frame-Options');headers.delete('Set-Cookie');
  headers.set('Cache-Control','no-store');const isShell=/^\/(?:browser-runtime|browser-v2)\/(?:index\.html)?$/.test(url.pathname);
- headers.set('Content-Security-Policy',framePolicy(shellPolicy,[],{runtime:true,publicEmbed:isShell}));
+ // The proxy workers fetch inline data: resources locally to rewrite them.
+ // Permit that non-network scheme only on the worker script response.
+ // Leave the shell, application and all remote connection rules unchanged.
+ const isServiceWorker=/^\/(?:browser-runtime|browser-v2)\/sw\.js$/.test(url.pathname);
+ const policy=isServiceWorker?shellPolicy.replace("connect-src 'self' wss:","connect-src 'self' wss: data:"):shellPolicy;
+ headers.set('Content-Security-Policy',framePolicy(policy,[],{runtime:true,publicEmbed:isShell}));
  headers.set('Referrer-Policy','no-referrer');headers.set('X-Content-Type-Options','nosniff');
  if(url.pathname==='/browser-runtime/sw.js')headers.set('Service-Worker-Allowed','/uv/');
  return new Response(res.body,{status:res.status,headers});
