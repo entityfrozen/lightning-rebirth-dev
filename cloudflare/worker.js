@@ -127,11 +127,12 @@ async function route(req,env,url){
   if(await limited(db,req,'register',7))return fail(429,'Try again later');
   const name=typeof b.username==='string'?b.username.trim():'';
   if(!validName(name)||!validPassword(b.password))return fail(400,'Use 3–20 letters, numbers or underscores and an 8–128 character password.');
-  const record={id:id(),username:name,joinedAt:new Date().toISOString(),role:'user',enabled:true,approved:false,reviewStatus:'pending'};
+  const testRegistration=env.CHROMA_V12_TEST==='true'&&url.origin===PAGES_APP_ORIGIN;
+  const record={id:id(),username:name,joinedAt:new Date().toISOString(),role:'user',enabled:true,approved:testRegistration,reviewStatus:testRegistration?'approved':'pending'};
   await setPassword(record,b.password);
   const result=await db.prepare('INSERT OR IGNORE INTO accounts(id,username,record) VALUES(?,?,?)').bind(record.id,name,JSON.stringify(record)).run();
   if(!result.meta.changes)return fail(409,'Username is taken');
-  return reply(202,{ok:true,status:'pending'});
+  return reply(testRegistration?201:202,{ok:true,status:testRegistration?'approved':'pending'});
  }
  if(p==='/api/login'){
   if(await limited(db,req,'login',15))return fail(429,'Try again later');

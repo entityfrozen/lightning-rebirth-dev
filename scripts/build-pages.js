@@ -39,7 +39,20 @@ const entry='<script type="module" src="/app.js"></script>';
 if(!html.includes(entry))throw Error('Chroma HTML entry point changed');
 await writeFile(index,html.replace(entry,'<script type="module" src="/'+filename+'"></script>'));
 console.log('Chroma app bundle: '+filename+' ('+Buffer.byteLength(code)+' bytes)');
-await cp(new URL('../pages/worker.js',import.meta.url),new URL('_worker.js',output));
+// Only the explicitly selected test build includes a standalone server bundle.
+if(process.env.CHROMA_V12_TEST_BUILD==='true'){
+ const server=await build({
+  configFile:false,publicDir:false,root:fileURLToPath(new URL('../',import.meta.url)),
+  ssr:{noExternal:true},
+  build:{ssr:fileURLToPath(new URL('../pages/test-worker.js',import.meta.url)),write:false,minify:false,sourcemap:false,
+   rolldownOptions:{external:[/^node:/,/^cloudflare:/],output:{codeSplitting:false}}}
+ });
+ const outputs=(Array.isArray(server)?server:[server]).flatMap(x=>x.output||[]);
+ const worker=outputs.find(x=>x.type==='chunk'&&x.isEntry);
+ if(!worker||outputs.length!==1||worker.dynamicImports.length||worker.imports.some(x=>!x.startsWith('node:')&&!x.startsWith('cloudflare:')))throw Error('Expected one self-contained test Worker module');
+ await writeFile(new URL('_worker.js',output),worker.code);
+ console.log('Isolated 1.2 test API bundled');
+}else await cp(new URL('../pages/worker.js',import.meta.url),new URL('_worker.js',output));
 await writeFile(new URL('_routes.json',output),JSON.stringify({version:1,include:['/api/*'],exclude:[]}));
 await writeFile(new URL('_redirects',output),'/login / 302\n');
 execFileSync(process.execPath,['--check',new URL('_worker.js',output).pathname],{stdio:'inherit'});

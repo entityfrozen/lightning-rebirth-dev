@@ -184,7 +184,7 @@ function authScreen(){
    const data=await api(request?'/api/register':'/api/login',{username:name.value.trim(),password:pass.value});
    pass.value='';
    if(request){
-    setMode(false);feedback('Request sent. Pending approval.');
+    setMode(false);feedback(data.status==='approved'?'Test account created. Sign in now.':'Request sent. Pending approval.');
    }else if(data.user){cover.remove();await start(data.user);}
    else feedback('Unable to sign in.',true);
   }catch(error){feedback(error.message,true);}
@@ -194,7 +194,7 @@ function authScreen(){
   }
  };
  form.append(field('Username',name),field('Password',pass),msg,submit);
- card.append(mark,title,form,footer);cover.append(card);document.body.append(cover);
+ card.append(mark,title,form,footer);if(location.hostname==='chroma-9gn.pages.dev')card.append(make('p','Chroma 1.2 testing — separate accounts. Use a new password and test data only.'));cover.append(card);document.body.append(cover);
  privacyCover.setLocked(true);
 }
 async function start(account){

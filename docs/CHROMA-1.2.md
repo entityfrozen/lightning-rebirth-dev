@@ -38,3 +38,6 @@ Development branch only. Existing production deployments and data stay untouched
 - Interface: common components, custom context menus, skeleton loading, reduced motion, responsive layouts, sound controls, themes and update center.
 - Extras: seasonal leaderboards, tournaments, achievements, activity summaries.
 - Release: isolated staging database, migrations/backups, multi-account integration tests, mobile/keyboard testing, abuse tests and rollback plan before production rollout.
+
+## Test deployment
+Original Chroma Pages project runs the standalone test API with TEST_DB. No production service calls, credentials, records or browser proxy. Test accounts are approved immediately, ordinary member role only. The browser and external AI credentials are unavailable. No production rollout.
