@@ -1,5 +1,6 @@
 import {cp,mkdir,rm,writeFile,readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
+import {isBuiltin} from 'node:module';
 import {createHash} from 'node:crypto';
 import {build} from 'vite';
 import {execFileSync} from 'node:child_process';
@@ -43,13 +44,16 @@ console.log('Chroma app bundle: '+filename+' ('+Buffer.byteLength(code)+' bytes)
 if(process.env.CHROMA_V12_TEST_BUILD==='true'){
  const server=await build({
   configFile:false,publicDir:false,root:fileURLToPath(new URL('../',import.meta.url)),
-  ssr:{noExternal:true},
+  ssr:{noExternal:true, target:'webworker'},
   build:{ssr:fileURLToPath(new URL('../pages/test-worker.js',import.meta.url)),write:false,minify:false,sourcemap:false,
-   rolldownOptions:{external:[/^node:/,/^cloudflare:/],output:{codeSplitting:false}}}
+   rolldownOptions:{external:id=>isBuiltin(id)||id.startsWith('cloudflare:'),output:{codeSplitting:false,format:'es'}}}}
  });
  const outputs=(Array.isArray(server)?server:[server]).flatMap(x=>x.output||[]);
  const worker=outputs.find(x=>x.type==='chunk'&&x.isEntry);
- if(!worker||outputs.length!==1||worker.dynamicImports.length||worker.imports.some(x=>!x.startsWith('node:')&&!x.startsWith('cloudflare:')))throw Error('Expected one self-contained test Worker module');
+ const unexpected=worker?.imports.filter(id=>!isBuiltin(id)&&!id.startsWith('cloudflare:'))||[];
+ console.log('Worker output:',JSON.stringify(outputs.map(file=>({name:file.fileName,type:file.type,entry:file.isEntry,imports:file.imports,dynamicImports:file.dynamicImports}))));
+ if(!worker||outputs.filter(file=>file.type==='chunk').length!==1||worker.dynamicImports.length||unexpected.length)throw Error('Unexpected test Worker dependencies: '+unexpected.join(', '));
+ // License and metadata assets are not executable dependencies.
  await writeFile(new URL('_worker.js',output),worker.code);
  console.log('Isolated 1.2 test API bundled');
 }else await cp(new URL('../pages/worker.js',import.meta.url),new URL('_worker.js',output));
