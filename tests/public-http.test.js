@@ -14,7 +14,7 @@ test('HTTP endpoint cannot access private or reserved addresses',async()=>{
  const send=()=>assert.fail('must not contact network');
  assert.equal((await publicHttpRequest(request('https://127.0.0.1/'),{authorize:async()=>true,send})).status,400);
  assert.equal((await publicHttpRequest(request('https://example.com/'),{authorize:async()=>false,send})).status,401);
- assert.equal((await publicHttpRequest(request('https://example.com/',[['Cookie','a=b']]),{authorize:async()=>true,send})).status,400);
+ assert.equal((await publicHttpRequest(request('https://example.com/',[['Authorization','a=b']]),{authorize:async()=>true,send})).status,400);
  const privateResolver={...resolver,resolve4:async()=>['10.1.2.3']};
  assert.equal((await publicHttpRequest(request('https://example.com/'),{authorize:async()=>true,send,resolver:privateResolver})).status,403);
 });
@@ -30,8 +30,8 @@ test('anonymous HTTPS assets preserve binary body and origin status without forw
  assert.equal(meta.status,206);assert.ok(meta.headers.some(([k,v])=>k==='content-type'&&v==='image/png'));
  assert.equal(calls.length,1);assert.equal(calls[0].options.redirect,'manual');assert.equal(calls[0].options.headers.get('authorization'),null);
 });
-test('only anonymous GET and HEAD use the native path; protected requests remain on Wisp',async()=>{
- assert.equal(publicRequest(new URL('https://example.com/'),'GET',null,[['cookie','a=b']]),null);
+test('ordinary navigation and cookies use native HTTPS; authorization and unsupported bodies remain on Wisp',async()=>{
+ assert.deepEqual(publicRequest(new URL('https://example.com/'),'GET',null,[['cookie','a=b']]).headers,[['cookie','a=b']]);
  assert.equal(publicRequest(new URL('https://example.com/'),'POST','x',[]),null);
  assert.equal(publicRequest(new URL('http://example.com/'),'GET',null,[]),null);
  const inner={ready:true,request:async()=>({status:201})};
@@ -89,4 +89,22 @@ test('corroborated CNAME records in address answers still require a public termi
  test('DNS denial names only the affected host and does not reveal the path or query',async()=>{
  const t=new NativeHttpTransport({request:()=>assert.fail('must not bypass denial')},ticket,{send:async()=>new Response('denied',{status:403,headers:{'X-Chroma-HTTP-Error':'no-address'}})});
  await assert.rejects(t.request(new URL('https://example.com/private?secret=example'),'GET',null,[]),error=>error.message==='Public HTTP request denied for example.com (no-address).');
+});
+
+test('small HTTPS forms preserve site cookies and never forward the Chroma ticket or follow redirects',async()=>{
+ const input={url:'https://example.com/form',method:'POST',headers:[['cookie','site_session=abc'],['content-type','application/x-www-form-urlencoded']],body:btoa('q=test')};
+ const req=new Request(BACKEND_BROWSER_ORIGIN+'/api/public-http',{method:'POST',headers:{origin:BACKEND_BROWSER_ORIGIN,authorization:'Bearer '+ticket},body:JSON.stringify(input)});
+ const response=await publicHttpRequest(req,{authorize:async t=>t===ticket,resolver,send:async(url,options)=>{
+  assert.equal(options.method,'POST');assert.equal(options.headers.get('cookie'),'site_session=abc');assert.equal(options.headers.get('authorization'),null);
+  assert.equal(options.redirect,'manual');assert.equal(options.cache,'no-store');assert.equal(new TextDecoder().decode(options.body),'q=test');
+  return new Response(null,{status:303,headers:{location:'https://other.example.com/'}});
+ }});
+ assert.equal(response.status,200);
+ assert.equal(JSON.parse(decodeURIComponent(response.headers.get('X-Chroma-HTTP-Meta'))).status,303);
+});
+test('form submission never automatically retries via Wisp after native failure',async()=>{
+ const t=new NativeHttpTransport({request:()=>assert.fail('must not duplicate submission')},ticket,{send:async(url,options)=>{
+  const input=JSON.parse(options.body);assert.equal(atob(input.body),'q=test');assert.equal(input.method,'POST');return new Response('unavailable',{status:503});
+ }});
+ await assert.rejects(t.request(new URL('https://example.com/form'),'POST','q=test',[['content-type','application/x-www-form-urlencoded']]),/Form request failed/);
 });

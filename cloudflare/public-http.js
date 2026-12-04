@@ -3,8 +3,9 @@ import {promises as dns} from 'node:dns';
 import {allowedAddress,allowedHost,BACKEND_BROWSER_ORIGIN} from '../public/browser-policy.js';
 
 const MAX_RESPONSE=8*1024*1024;
-const MAX_INPUT=12*1024;
-const inputHeaders=new Set(['accept','accept-language','range','if-none-match','if-modified-since','if-range','user-agent']);
+const MAX_BODY=256*1024;
+const MAX_INPUT=Math.ceil(MAX_BODY/3)*4+32*1024;
+const inputHeaders=new Set(['accept','accept-language','range','if-none-match','if-modified-since','if-range','user-agent','cookie','content-type']);
 const hopHeaders=new Set(['connection','keep-alive','proxy-authenticate','proxy-authorization','transfer-encoding','upgrade','te','trailer','content-length','content-encoding']);
 const deny=(status,message,reason)=>new Response(message,{status,headers:{'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8','X-Content-Type-Options':'nosniff',...(reason?{'X-Chroma-HTTP-Error':reason}:{})}});
 const failed=reason=>{console.info('Native HTTP failed',{reason});return deny(502,'Public HTTPS request failed',reason);};
@@ -90,17 +91,24 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns})
  if(!ticket)return deny(401,'Browser session required');
  let input;
  try{input=JSON.parse(new TextDecoder().decode(await readBounded(req.body,MAX_INPUT)));}catch{return deny(400,'Invalid HTTP request');}
- if(!input||typeof input.url!=='string'||input.url.length>4000||!allowedAddress(input.url)||!['GET','HEAD'].includes(input.method)||!Array.isArray(input.headers)||input.headers.length>16)return deny(400,'Unsupported HTTP request');
+ if(!input||typeof input.url!=='string'||input.url.length>4000||!allowedAddress(input.url)||!['GET','HEAD','POST'].includes(input.method)||!Array.isArray(input.headers)||input.headers.length>16)return deny(400,'Unsupported HTTP request');
  const url=new URL(input.url);
  if(url.protocol!=='https:')return deny(400,'Public HTTPS only');
  url.hash='';
+ let body;
+ if(input.method==='POST'){
+  if(typeof input.body!=='string'||input.body.length>Math.ceil(MAX_BODY/3)*4||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(input.body))return deny(400,'Invalid request body');
+  try{body=Uint8Array.from(atob(input.body),ch=>ch.charCodeAt(0));}catch{return deny(400,'Invalid request body');}
+  if(body.byteLength>MAX_BODY)return deny(413,'Request body too large');
+ }else if(input.body!=null)return deny(400,'Unexpected request body');
  const headers=new Headers();
  try{
   for(const pair of input.headers){
-   if(!Array.isArray(pair)||pair.length!==2||typeof pair[0]!=='string'||typeof pair[1]!=='string'||!inputHeaders.has(pair[0].toLowerCase())||pair[1].length>2048)return deny(400,'Unsupported header');
+   if(!Array.isArray(pair)||pair.length!==2||typeof pair[0]!=='string'||typeof pair[1]!=='string'||!inputHeaders.has(pair[0].toLowerCase())||pair[1].length>(pair[0].toLowerCase()==='cookie'?8192:2048))return deny(400,'Unsupported header');
    headers.append(pair[0],pair[1]);
   }
  }catch{return deny(400,'Invalid header');}
+ if(input.method==='POST'&&!/^(?:application\/x-www-form-urlencoded|application\/json|text\/plain)(?:\s*;|$)/i.test(headers.get('content-type')||''))return deny(400,'Unsupported form content type');
  if(!await authorize(ticket))return deny(401,'Browser session expired or HTTP allowance exhausted');
  const signal=AbortSignal.timeout(15000);
  let stage='dns';
@@ -111,9 +119,10 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns})
    return deny(403,'Destination could not be verified as public',denial);
   }
   stage='upstream';
-  // Never follow redirects or forward Chroma credentials. No cache is shared
-  // between accounts; origin cookies stay in the transport metadata.
-  const response=await send(url,{method:input.method,headers,redirect:'manual',cache:'no-store',signal});
+  // Scramjet supplies destination-scoped site cookies, never the outer
+  // Chroma cookie or bearer ticket. Redirects are returned to the browser
+  // engine so that credentials are not forwarded automatically across hosts.
+  const response=await send(url,{method:input.method,headers,body,redirect:'manual',cache:'no-store',signal});
   // Workers decodes supported origin compression when the body is read.
   // The envelope carries decoded bytes and omits origin encoding/length.
   stage='response';
