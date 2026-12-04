@@ -1,4 +1,4 @@
-import {APP_ORIGIN} from '../public/browser-policy.js';
+import {APP_ORIGIN,PAGES_APP_ORIGIN} from '../public/browser-policy.js';
 const schema="CREATE TABLE IF NOT EXISTS chroma_embed_origins (origin TEXT PRIMARY KEY)";
 export function normalizeEmbedOrigin(value){
  if(typeof value!=='string'||value.length>300)return null;
@@ -16,7 +16,7 @@ export async function getEmbedOrigins(db){
 export async function embedOriginsSafe(db){try{return await getEmbedOrigins(db);}catch{return [];}}
 export function framePolicy(policy,origins=[],{runtime=false,publicEmbed=false}={}){
  if(publicEmbed)return policy.split(';').map(part=>part.trim()).filter(part=>part&&!/^frame-ancestors(?:\s|$)/i.test(part)).join('; ');
- const allowed=[...new Set([...(runtime?[APP_ORIGIN]:[]),...origins.map(normalizeEmbedOrigin).filter(Boolean)])];
+ const allowed=[...new Set([...(runtime?[APP_ORIGIN,PAGES_APP_ORIGIN]:[]),...origins.map(normalizeEmbedOrigin).filter(Boolean)])];
  return policy.replace(/(?:^|;\s*)frame-ancestors\s+[^;]+/i,match=>(match.startsWith(';')?'; ':'')+'frame-ancestors '+(allowed.length?allowed.join(' '):"'none'"));
 }
 export async function appAsset(req,env){

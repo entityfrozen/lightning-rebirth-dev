@@ -1,10 +1,11 @@
-import {APP_ORIGIN,BACKEND_BROWSER_ORIGIN,isBrowserOrigin,allowedAddress,routeWebsitePopups} from '/browser-policy.js';
+import {browserParentOrigin,BACKEND_BROWSER_ORIGIN,isBrowserOrigin,allowedAddress,routeWebsitePopups} from '/browser-policy.js';
 import {NativeHttpTransport} from './native-transport.js';
 
 const root='/browser-v2/',vendor='/assets/scramjet2/';
 const loading=document.querySelector('#loading'),status=document.querySelector('#status'),frame=document.querySelector('#view'),retry=document.querySelector('#retry');
 let started=false,view,controller,lastUrl='',transportName='epoxy',wisp='',browserTicket='';
-const tell=(type,extra={})=>parent.postMessage({type,...extra},APP_ORIGIN);
+const appOrigin=browserParentOrigin(location.search);
+const tell=(type,extra={})=>parent.postMessage({type,...extra},appOrigin);
 function report(message,error=false){
  if(error&&/MuxTaskEnded|Multiplexor task ended/.test(message))message='Browser connection ended. Use Reconnect in Chroma to start a new session. '+message.slice(0,350);
  if(error)message+=' · Runtime: '+location.hostname+' · Transport: '+transportName;
@@ -106,7 +107,7 @@ async function start(ticket,url){
  lastUrl=url;report('Opening '+new URL(url).hostname+'…');await view.go(url);
 }
 window.addEventListener('message',event=>{
- if(event.origin!==APP_ORIGIN||event.source!==parent||started)return;
+ if(event.origin!==appOrigin||event.source!==parent||started)return;
  const data=event.data;
  if(data?.type!=='chroma-browser-open'||data.engine!=='scramjet2'||!/^[A-Za-z0-9_-]{43}$/.test(data.ticket||'')||!allowedAddress(data.url))return;
  started=true;start(data.ticket,data.url).catch(error=>report(error.message,true));

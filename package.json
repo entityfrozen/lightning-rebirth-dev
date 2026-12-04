@@ -14,7 +14,8 @@
     "postinstall": "npm run build",
     "build:cloudflare": "node scripts/assemble-media.js && node scripts/assemble-games.js && node scripts/assemble-browser.js && node --check cloudflare/worker.js && npm test && cf build",
     "deploy:cloudflare": "cf deploy --prebuilt --mode production --no-provision",
-    "build:netlify": "node scripts/build-netlify-browser.js"
+    "build:netlify": "node scripts/build-netlify-browser.js",
+    "build:pages": "node scripts/build-pages.js"
   },
   "devDependencies": {
     "cf": "1.0.0-rc.1",

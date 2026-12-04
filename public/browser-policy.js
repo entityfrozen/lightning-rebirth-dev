@@ -1,4 +1,5 @@
 export const APP_ORIGIN='https://chroma-staging.perissological.workers.dev';
+export const PAGES_APP_ORIGIN='https://chroma-9gn.pages.dev';
 export const BACKEND_BROWSER_ORIGIN='https://chroma-backend.perissological.workers.dev';
 export const NETLIFY_BROWSER_ORIGIN='https://chroma-browser-staging.netlify.app';
 export function versionOrigin(id){
@@ -15,6 +16,7 @@ export function allowedHost(value){
  // reserved local-use DNS suffixes. Outbound sockets remain on ports 80/443.
  if(!/[a-z]/.test(host.split('.').at(-1))||/(?:^|\.)(?:localhost|local|internal|lan|home|invalid|onion|test|example|arpa)$/.test(host))return false;
  if(host==='chroma-browser-staging.netlify.app'||host.endsWith('--chroma-browser-staging.netlify.app'))return false;
+ if(host==='chroma-9gn.pages.dev'||host.endsWith('.chroma-9gn.pages.dev'))return false;
  if(host==='perissological.workers.dev'||host.endsWith('.perissological.workers.dev'))return false;
  return true;
 }
@@ -100,3 +102,6 @@ export function isSupportedRealtime(value){
    (url.hostname==='0.peerjs.com'&&url.pathname==='/peerjs');
  }catch{return false;}
 }
+
+// Select only one of our two explicit app origins, never a caller-supplied URL.
+export function browserParentOrigin(search){return new URLSearchParams(search).get('parent')==='pages'?PAGES_APP_ORIGIN:APP_ORIGIN;}
