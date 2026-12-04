@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import pages from '../pages/worker.js';
-import {PAGES_APP_ORIGIN,APP_ORIGIN,browserParentOrigin,allowedHost} from '../public/browser-policy.js';
+import {PAGES_APP_ORIGIN,NEW_PAGES_APP_ORIGIN,APP_ORIGIN,browserParentOrigin,allowedHost} from '../public/browser-policy.js';
 
 test('Pages forwards authenticated API calls without changing URL or CSRF origin',async()=>{
  const req=new Request(PAGES_APP_ORIGIN+'/api/account/state',{method:'POST',headers:{origin:PAGES_APP_ORIGIN,cookie:'lightning_session=test','content-type':'application/json'},body:'{}'});
@@ -20,4 +20,14 @@ test('Pages refuses cross-origin writes, preview APIs and private browser ticket
 test('browser parent selection permits only exact Chroma origins',()=>{
  assert.equal(browserParentOrigin('?parent=pages'),PAGES_APP_ORIGIN);assert.equal(browserParentOrigin('?parent=https://example.com'),APP_ORIGIN);
  assert.equal(allowedHost('chroma-9gn.pages.dev'),false);assert.equal(allowedHost('preview.chroma-9gn.pages.dev'),false);
+});
+
+test('new Pages hostname accepts same-origin API calls but rejects other origins',async()=>{
+ const env={CHROMA_APP:{fetch:async req=>{assert.equal(new URL(req.url).origin,NEW_PAGES_APP_ORIGIN);return new Response('ok');}}};
+ assert.equal((await pages.fetch(new Request(NEW_PAGES_APP_ORIGIN+'/api/me'),env)).status,200);
+ assert.equal((await pages.fetch(new Request(NEW_PAGES_APP_ORIGIN+'/api/login',{method:'POST',headers:{origin:PAGES_APP_ORIGIN}}),env)).status,403);
+ assert.equal(browserParentOrigin('?parent=new-pages'),NEW_PAGES_APP_ORIGIN);
+ assert.equal(browserParentOrigin('?parent=pages'),PAGES_APP_ORIGIN);
+ assert.equal(allowedHost('technowoglydocs.pages.dev'),false);
+ assert.equal(allowedHost('preview.technowoglydocs.pages.dev'),false);
 });

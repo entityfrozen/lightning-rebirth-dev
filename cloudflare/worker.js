@@ -5,7 +5,7 @@ import {personalArtwork,personalArtworkRoute} from './personal-artwork.js';
 import {faviconRoute} from './favicon.js';
 import {adminRoute,audit} from './admin.js';
 import {browserRuntime,browserSchema,browserHttpSchema,browserTicketHash,consumeBrowserTicket} from './browser-runtime.js';
-import {APP_ORIGIN,PAGES_APP_ORIGIN,NETLIFY_BROWSER_ORIGIN,BACKEND_BROWSER_ORIGIN,isBrowserOrigin,versionOrigin} from '../public/browser-policy.js';
+import {APP_ORIGIN,PAGES_APP_ORIGIN,NEW_PAGES_APP_ORIGIN,NETLIFY_BROWSER_ORIGIN,BACKEND_BROWSER_ORIGIN,isBrowserOrigin,versionOrigin} from '../public/browser-policy.js';
 import {socialRoute} from './social.js';
 import {gamesRoute} from './games.js';
 import {randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto';
@@ -219,7 +219,7 @@ export default {async fetch(req,env){
  if(isBrowserOrigin(url.origin)){try{return await browserRuntime(req,env);}catch{return fail(503,'Browser runtime unavailable');}}
  if(/^\/(?:browser-runtime\/|browser-v2\/|uv\/|wisp\/|baremux\/|libcurl\/|epoxy\/|assets\/(?:scramjet2|scramjet|ultraviolet)\/)/.test(url.pathname))return fail(404,'Not found');
  if(url.hostname.endsWith('.perissological.workers.dev')&&url.origin!==APP_ORIGIN)return new Response('Not found',{status:404});
- if(url.origin===PAGES_APP_ORIGIN&&!url.pathname.startsWith('/api/'))return fail(404,'Not found');
+ if([PAGES_APP_ORIGIN,NEW_PAGES_APP_ORIGIN].includes(url.origin)&&!url.pathname.startsWith('/api/'))return fail(404,'Not found');
  if(url.pathname==='/login')return Response.redirect(new URL('/',url),302);
  if(!url.pathname.startsWith('/api/'))return appAsset(req,env);
  try{return await route(req,env,url);}catch{return fail(503,'Chroma database or runtime unavailable');}

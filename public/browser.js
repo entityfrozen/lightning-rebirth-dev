@@ -1,4 +1,4 @@
-import {allowedAddress,isBrowserOrigin,parseAddress,pushAddress,stepAddress,PAGES_APP_ORIGIN} from './browser-policy.js';
+import {allowedAddress,isBrowserOrigin,parseAddress,pushAddress,stepAddress,PAGES_APP_ORIGIN,NEW_PAGES_APP_ORIGIN} from './browser-policy.js';
 export {parseAddress,pushAddress,stepAddress};
 export const normalizeEngine=value=>['interstellar','scramjet2','scramjet','ultraviolet'].includes(value)?value:'scramjet2';
 export const browserEngine=account=>{try{return normalizeEngine(localStorage.getItem('chroma.browser.engine.'+account));}catch{return 'scramjet2';}};
@@ -36,7 +36,7 @@ export function mountBrowser(stage,tab,{api,account,engine:preferredEngine,onNav
   getSession(api,{fresh}).then(s=>{
    if(disposed||iframe!==next)return;
    if(!isBrowserOrigin(s.origin))throw Error('Invalid browser runtime');
-   session=s;origin=s.origin;next.src=origin+enginePath(engine)+(location.origin===PAGES_APP_ORIGIN?'?parent=pages':'');
+   session=s;origin=s.origin;next.src=origin+enginePath(engine)+(location.origin===NEW_PAGES_APP_ORIGIN?'?parent=new-pages':location.origin===PAGES_APP_ORIGIN?'?parent=pages':'');
    timer=setTimeout(()=>{status.textContent='Browser startup timed out.';reconnect.hidden=false;},30000);
   }).catch(e=>{if(!disposed&&iframe===next){status.textContent=e.message;reconnect.hidden=false;}});
  }

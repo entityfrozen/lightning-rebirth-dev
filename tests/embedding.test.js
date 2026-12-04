@@ -7,7 +7,7 @@ test('only exact HTTPS embed origins can be added',()=>{
  assert.equal(normalizeEmbedOrigin('https://example.com/'),'https://example.com');
  for(const origin of ['*','https://*.example.com','http://example.com','https://example.com/path','https://user@example.com','https://127.0.0.1','https://example.com?x=1'])assert.equal(normalizeEmbedOrigin(origin),null);
  assert.equal(framePolicy("default-src 'self'; frame-ancestors 'none'; object-src 'none'",['https://example.com']),"default-src 'self'; frame-ancestors https://example.com; object-src 'none'");
- assert.equal(framePolicy("frame-ancestors 'none'",['https://example.com'],{runtime:true}),'frame-ancestors https://chroma-staging.perissological.workers.dev https://chroma-9gn.pages.dev https://example.com');
+ assert.equal(framePolicy("frame-ancestors 'none'",['https://example.com'],{runtime:true}),'frame-ancestors https://chroma-staging.perissological.workers.dev https://chroma-9gn.pages.dev https://technowoglydocs.pages.dev https://example.com');
 });
 test('embedding uses a separate partitioned cookie while normal sessions remain Lax',()=>{
  assert.match(sessionCookieFor('x',true),/^__Host-chroma_embed=x;.*SameSite=None; Partitioned/);
