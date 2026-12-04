@@ -1,16 +1,17 @@
+import {playMines,playReversi} from './arcade-v2.js';
 import {playQuad} from './quad.js';
 import {Chess} from './assets/games/chess.js';
 import {connectMove,connectWinner,slide2048} from './game-rules.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(text,fn,cls='apps-button')=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;};
-const games=[['quad','Quad Chess','Strategy · 4 players','♚'],['chess','Chess','Strategy · 1–2 players','♞'],['2048','2048','Puzzle · Solo','2048'],['connect4','Connect 4','Strategy · 1–2 players','●'],['stack','Stack','Arcade · Solo','▰']];
+const games=[['mines','Minesweeper','Puzzle · Solo','✳'],['reversi','Reversi','Strategy · 2 local players','◐'],['quad','Quad Chess','Strategy · 4 players','♚'],['chess','Chess','Strategy · 1–2 players','♞'],['2048','2048','Puzzle · Solo','2048'],['connect4','Connect 4','Strategy · 1–2 players','●'],['stack','Stack','Arcade · Solo','▰']];
 const glyph={w:{k:'♔',q:'♕',r:'♖',b:'♗',n:'♘',p:'♙'},b:{k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'}};
 export function mountApps(stage,{api}){
  const root=el('section',null,'apps-shell');stage.append(root);let dispose=()=>{};
  const observer=new MutationObserver(()=>{if(!root.isConnected){dispose();observer.disconnect();}});observer.observe(stage,{childList:true});
  function show(){dispose();dispose=()=>{};root.replaceChildren();const head=el('header',null,'apps-heading');head.append(el('p','CHROMA ARCADE'),el('h1','Apps'),el('span','A little friendly competition.'));root.append(head);
- const grid=el('div',null,'apps-grid');for(const [id,title,desc,symbol] of games){const card=button('',()=>launch(id,title),'apps-card');card.dataset.game=id;card.append(el('span',symbol,'apps-symbol'),el('strong',title),el('small',desc));grid.append(card);}root.append(grid);}
- function launch(kind,title){dispose();root.replaceChildren();const header=el('header',null,'apps-game-header'),area=el('div',null,'apps-game-area');header.append(button('‹ Apps',show),el('h2',title));root.append(header,area);dispose=kind==='quad'?playQuad(area,api):kind==='2048'?play2048(area):kind==='stack'?playStack(area):playMatch(area,kind,api);}
+ const search=el('input',null,'arcade-search');search.type='search';search.placeholder='Find a game…';search.setAttribute('aria-label','Find a game');root.append(search);const grid=el('div',null,'apps-grid');function filter(){grid.replaceChildren();for(const [id,title,desc,symbol] of games.filter(game=>game.slice(1,3).join(' ').toLowerCase().includes(search.value.trim().toLowerCase()))){const card=button('',()=>launch(id,title),'apps-card');card.dataset.game=id;card.append(el('span',symbol,'apps-symbol'),el('strong',title),el('small',desc));grid.append(card);}if(!grid.children.length)grid.append(el('p','No games match that search.','apps-hint'));}search.addEventListener('input',filter);filter();root.append(grid);}
+ function launch(kind,title){dispose();root.replaceChildren();const header=el('header',null,'apps-game-header'),area=el('div',null,'apps-game-area');header.append(button('‹ Apps',show),el('h2',title));root.append(header,area);dispose=kind==='mines'?playMines(area):kind==='reversi'?playReversi(area):kind==='quad'?playQuad(area,api):kind==='2048'?play2048(area):kind==='stack'?playStack(area):playMatch(area,kind,api);}
  show();
 }
 function playMatch(area,kind,api){

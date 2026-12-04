@@ -8,12 +8,17 @@ Development branch only. Existing production deployments and data stay untouched
 - New reusable versioned room endpoint with server-validated moves, private membership, conditional D1 writes and 24-hour room expiry. Existing two-player rooms remain unchanged.
 - Accessible cross-board layout and seat colors. No third-party art.
 
+## Arcade additions
+- Local Minesweeper with safe first click, flag mode, flood reveal and win/loss states.
+- Local Reversi with legal capture highlighting, automatic pass and scoring.
+- Searchable app library and distinct new-game card styles.
+
 ## Release backlog (not implemented)
 - Chess: rated/casual, clocks, stronger computer, promotion dialog, themes, spectating, history, replays, rematch, tournaments; Quad Chess standard checkmate modes, time controls and optional rules.
 - Multiplayer: migrate chess and Connect 4 to shared room registry; public/private lobby discovery, invites, parties, spectator permission, recovery, reliable state sync, matchmaking, rematch vote, ratings, abuse protection.
 - Social: friends, requests, blocking, reporting, private/group DMs, replies, reactions, editing/deletion, typing, presence, activity, notifications; member-only access and rate limits.
 - Profiles: avatars, banners, bios, privacy settings, badges, achievements, stats and match history. Moderation, audit history and safe upload validation.
-- Apps: redesign library and existing games, categories, search, favorites, recent games, cloud saves. Add Minesweeper, Battleship, Reversi, Blockfall, TypeRush, Draw & Guess.
+- Apps: redesign library and existing games, categories, search, favorites, recent games, cloud saves. Add Battleship, Blockfall, TypeRush, Draw & Guess; online Reversi.
 - Interface: common components, custom context menus, command palette, skeleton loading, reduced motion, responsive layouts, sound controls, themes and update center.
 - Extras: seasonal leaderboards, tournaments, achievements, activity summaries.
 - Release: isolated staging database, migrations/backups, multi-account integration tests, mobile/keyboard testing, abuse tests and rollback plan before production rollout.

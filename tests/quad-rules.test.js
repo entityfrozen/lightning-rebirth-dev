@@ -6,6 +6,9 @@ test('cross board has 160 squares and 64 pieces',()=>{
  assert.equal(state.board.filter(Boolean).length,64);
  assert.equal(Array.from({length:196},(_,i)=>valid(Math.floor(i/14),i%14)).filter(Boolean).length,160);
  assert.deepEqual(state.board[13*14+7],{p:0,t:'k'});
+ assert.deepEqual(state.board[7*14],{p:1,t:'k'});
+ assert.deepEqual(state.board[6*14+13],{p:3,t:'k'});
+ assert.deepEqual(state.board[6],{p:2,t:'k'});
 });
 test('pawn movement, turn order and immutable board',()=>{
  const state=startQuad(),from=12*14+3,to=10*14+3;

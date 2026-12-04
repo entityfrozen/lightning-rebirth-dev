@@ -6,7 +6,7 @@ export function startQuad(mode='ffa',elimination='freeze'){
  for(let p=0;p<4;p++)for(let i=0;i<8;i++){
   const back=[[13,3+i],[3+i,0],[0,3+i],[3+i,13]][p];
   const [dr,dc]=vectors[p];
-  const order=p===0||p===3?'rnbqkbnr':'rnbkqbnr';
+  const order=p===0||p===1?'rnbqkbnr':'rnbkqbnr';
   board[back[0]*14+back[1]]={p,t:order[i]};
   board[(back[0]+dr)*14+back[1]+dc]={p,t:'p'};
  }

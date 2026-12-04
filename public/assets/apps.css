@@ -15,3 +15,17 @@
 .quad-hole{background:transparent}.quad-square{background:#a9b0bb;color:var(--seat,#161821);font:clamp(11px,3vw,33px)/1 'Segoe UI Symbol',sans-serif;display:grid;place-items:center;text-shadow:0 1px 2px #111,0 0 1px #111;position:relative;cursor:pointer;border-radius:0}
 .quad-square.dark{background:#606c7c}.quad-square.last{box-shadow:inset 0 0 0 2px #c6d4e9}.quad-square.selected{background:#a9b866;outline:2px solid #e1eb94;outline-offset:-2px}.quad-square.target:after{content:'';position:absolute;width:25%;aspect-ratio:1;border-radius:50%;background:#20273388;pointer-events:none}.quad-square.frozen{color:#777;text-shadow:0 1px 1px #222}.quad-square:focus-visible{outline:2px solid white;outline-offset:-2px;z-index:1}.quad-notice{color:#f0b4b4;min-height:1em;font-size:12px}
 @media(max-width:480px){.quad-players{grid-template-columns:repeat(2,minmax(0,1fr))}.quad-square{font-size:clamp(10px,4vw,22px)}}
+
+/* Arcade 1.2 */
+.arcade-search{max-width:420px;width:100%;padding:11px 14px;border:1px solid #353845;border-radius:12px;background:#14161e;color:#f4f4fa;margin:10px 0 18px;font:inherit}
+.apps-card[data-game="quad"]{background:linear-gradient(150deg,#402b46,#1b1d29)}
+.apps-card[data-game="mines"]{background:linear-gradient(150deg,#35462b,#1c2428)}
+.apps-card[data-game="reversi"]{background:linear-gradient(150deg,#22483e,#1b2029)}
+.arcade-mines,.arcade-reversi{display:grid;width:min(100%,440px);aspect-ratio:1;gap:3px;margin:auto;padding:8px;border-radius:12px;background:#13151d;grid-template-columns:repeat(9,minmax(0,1fr))}
+.arcade-mine,.arcade-reversi-cell{border:0;padding:0;min-width:0;aspect-ratio:1;display:grid;place-items:center;border-radius:5px;font:bold clamp(12px,4vw,22px)/1 system-ui;background:#394250;color:#f4f4fa;cursor:pointer}
+.arcade-mine:hover{background:#505d6e}.arcade-mine[data-open="true"]{background:#202630;color:#a8c6fa}.arcade-mine[data-mine="true"]{background:#803841;color:white}
+.arcade-mine[data-number="2"]{color:#7cd7ac}.arcade-mine[data-number="3"],.arcade-mine[data-number="4"]{color:#f3b276}
+.arcade-reversi{grid-template-columns:repeat(8,minmax(0,1fr));background:#152a26}.arcade-reversi-cell{background:#34715a;position:relative}
+.arcade-reversi-cell[data-player="1"]:after,.arcade-reversi-cell[data-player="2"]:after{content:'';width:78%;aspect-ratio:1;border-radius:50%;background:#10151b;box-shadow:0 2px 4px #0008,inset 0 1px 3px #fff3}
+.arcade-reversi-cell[data-player="2"]:after{background:#f0f1ed;box-shadow:0 2px 4px #0005,inset 0 -2px 3px #0002}.arcade-reversi-cell[data-target="true"]:after{content:'';width:23%;aspect-ratio:1;border-radius:50%;background:#b5e9ce88}
+.arcade-mine:focus-visible,.arcade-reversi-cell:focus-visible{outline:2px solid #fff;outline-offset:-2px}
