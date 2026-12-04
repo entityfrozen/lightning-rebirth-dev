@@ -57,9 +57,13 @@ if(process.env.CHROMA_V12_TEST_BUILD==='true'){
  const worker=outputs.find(x=>x.type==='chunk'&&x.isEntry);
  const unexpected=worker?.imports.filter(id=>!isBuiltin(id)&&!id.startsWith('cloudflare:'))||[];
  console.log('Worker output:',JSON.stringify(outputs.map(file=>({name:file.fileName,type:file.type,entry:file.isEntry,imports:file.imports,dynamicImports:file.dynamicImports}))));
- if(!worker||outputs.filter(file=>file.type==='chunk').length!==1||worker.dynamicImports.length||unexpected.length)throw Error('Unexpected test Worker dependencies: '+unexpected.join(', '));
+ if(!worker||outputs.filter(file=>file.type==='chunk').length!==1||worker.dynamicImports.some(id=>id!=='cloudflare:sockets')||unexpected.length)throw Error('Unexpected test Worker dependencies: '+unexpected.join(', '));
  // License and metadata assets are not executable dependencies.
- await writeFile(new URL('_worker.js',output),worker.code);
+ // The test site never serves browser endpoints. Fail closed if the
+ // shared server's optional socket loader is reached anyway.
+ const serverCode=worker.code.replace(/import\s*\(\s*(['"])cloudflare:sockets\1\s*\)/g,"Promise.reject(new Error('Browser transport disabled in testing'))");
+ if(serverCode.includes('cloudflare:sockets'))throw Error('Unresolved socket dependency in test Worker');
+ await writeFile(new URL('_worker.js',output),serverCode);
  console.log('Isolated 1.2 test API bundled');
 }else await cp(new URL('../pages/worker.js',import.meta.url),new URL('_worker.js',output));
 await writeFile(new URL('_routes.json',output),JSON.stringify({version:1,include:['/api/*'],exclude:[]}));
