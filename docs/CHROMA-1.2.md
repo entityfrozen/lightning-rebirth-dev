@@ -49,3 +49,5 @@ Tetris and Stack have dedicated responsive game cabinets, score panels, custom g
 
 ## Profile presentation refresh
 Shared profile cards open from public chat, private messages and Friends. Account and My profile expose the same editor with live banner and accent preview, bio length, save/reset controls, presence and visibility settings. Uses the existing profile and relationship API; image uploads are not included.
+
+Profile refinement: compact popouts beside chat authors, illustrated default avatars, a single primary action, secondary actions in a menu and a simplified editor. Custom uploaded images remain unsupported.

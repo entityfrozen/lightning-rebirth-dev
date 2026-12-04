@@ -93,7 +93,7 @@ export function mountChat(stage,api,user,preferences={},account={}){
  }
  function drawMessage(item,data,isInbox=false,grouped=false){
   const own=!isInbox&&item.userId===user.id;const row=el('article',null,'community-message'+(isInbox?' inbox-message':'')+(own?' own':'')+(isInbox&&!item.isRead?' unread':'')+(grouped?' grouped':''));row.dataset.messageId=item.id;
-  const showProfile=()=>openMemberProfile(section,api,user,item.username,{onMessage:thread=>{section.remove();mountConnections(stage,api,user,()=>mountChat(stage,api,user,preferences,account),{thread});},onEdit:()=>{section.remove();mountConnections(stage,api,user,()=>mountChat(stage,api,user,preferences,account),{tab:'profile'});}});
+  const showProfile=e=>openMemberProfile(section,api,user,item.username,{anchor:e.currentTarget,onMessage:thread=>{section.remove();mountConnections(stage,api,user,()=>mountChat(stage,api,user,preferences,account),{thread});},onEdit:()=>{section.remove();mountConnections(stage,api,user,()=>mountChat(stage,api,user,preferences,account),{tab:'profile'});}});
   const avatar=button((item.username||'?')[0].toUpperCase(),'social-avatar pf-chat-avatar'),wrap=el('div'),meta=el('div',null,'social-meta');avatar.setAttribute('aria-label','View '+item.username+' profile');avatar.onclick=showProfile;
   const author=button(item.username,'community-author');author.onclick=showProfile;
   const time=el('time',new Date(item.createdAt).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}));time.dateTime=item.createdAt;

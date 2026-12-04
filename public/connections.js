@@ -8,7 +8,7 @@ export function mountConnections(stage,api,user,back,initial={}){
  root.append(nav,notice,content);stage.append(root);
  let tab='messages',active=initial.thread||null,epoch=0,loading=false,disposed=false,typingAt=0,threadRefresh=null,heartbeat=0;
  const request=(path,data)=>api('/api/connections/'+path,data);
- const openProfile=(name,onChange)=>openMemberProfile(root,api,user,name,{onChange,onEdit:()=>switchTo('profile'),onMessage:thread=>{active=thread;switchTo('messages');}});
+ const openProfile=(name,onChange,anchor)=>openMemberProfile(root,api,user,name,{anchor,onChange,onEdit:()=>switchTo('profile'),onMessage:thread=>{active=thread;switchTo('messages');}});
  const live=token=>!disposed&&root.isConnected&&epoch===token;
  const action=async(fn)=>{notice.textContent='';try{await fn();}catch(e){if(root.isConnected)notice.textContent=e.message;}};
  function switchTo(next){tab=next;epoch++;threadRefresh=null;content.replaceChildren();notice.textContent='';for(const b of nav.children)b.classList.toggle('active',b.dataset.tab===tab);const token=epoch;action(()=>next==='messages'?messages(token):next==='people'?people(token):next==='profile'?profile(token):reports(token));}
@@ -19,7 +19,7 @@ export function mountConnections(stage,api,user,back,initial={}){
   content.append(el('h2','People'),search,find,list);
   async function change(path,username,kind){await request(path,{username,action:kind});await load();}
   async function load(){const data=await request('people?q='+encodeURIComponent(search.value.trim()));if(!live(token))return;list.replaceChildren();
-   const row=(name,status)=>{const n=el('div',null,'c12-person');n.append(button(name,()=>openProfile(name,load)),el('small',status));list.append(n);return n;};
+   const row=(name,status)=>{const n=el('div',null,'c12-person');n.append(button(name,e=>openProfile(name,load,e.currentTarget)),el('small',status));list.append(n);return n;};
    list.append(el('h3','Search results'));for(const p of data.matches){const n=row(p.username,'Member');n.append(button('Request',()=>action(()=>change('friend',p.username,'request'))),button('Block',()=>action(()=>change('block',p.username,'add'))));}
    list.append(el('h3','Friends & requests'));for(const p of data.friends){const n=row(p.username,p.accepted?(p.online?'Online':'Friend'):p.outgoing?'Request sent':'Incoming request');if(p.accepted)n.append(button('Message',()=>action(async()=>{const t=await request('threads',{members:[p.username]});active=t.thread;switchTo('messages');})));else if(!p.outgoing)n.append(button('Accept',()=>action(()=>change('friend',p.username,'accept'))));n.append(button(p.accepted?'Remove':'Cancel / decline',()=>action(()=>change('friend',p.username,'remove'))),button('Block',()=>action(()=>change('block',p.username,'add'))));}
    list.append(el('h3','Blocked'));for(const p of data.blocks)row(p.username,'Blocked').append(button('Unblock',()=>action(()=>change('block',p.username,'remove'))));
@@ -51,7 +51,7 @@ export function mountConnections(stage,api,user,back,initial={}){
    if(sig!==signature){const nearBottom=log.scrollHeight-log.scrollTop-log.clientHeight<90||!signature;signature=sig;log.replaceChildren();
     const byId=new Map(page.messages.map(m=>[m.id,m]));
     for(const m of page.messages){
-     const article=el('article',null,'c12-message'+(m.mine?' mine':'')),meta=el('div',null,'c12-meta');const author=button(m.username,()=>openProfile(m.username));author.classList.add('pf-message-author');meta.append(author,el('small',new Date(m.created).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+(m.edited?' · edited':'')));
+     const article=el('article',null,'c12-message'+(m.mine?' mine':'')),meta=el('div',null,'c12-meta');const author=button(m.username,e=>openProfile(m.username,undefined,e.currentTarget));author.classList.add('pf-message-author');meta.append(author,el('small',new Date(m.created).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+(m.edited?' · edited':'')));
      article.append(meta);if(m.replyTo)article.append(el('small',byId.has(m.replyTo)?'↳ '+byId.get(m.replyTo).text.slice(0,80):'↳ Earlier message','c12-quote'));article.append(el('p',m.text));
      const tools=el('div',null,'c12-tools');tools.append(button('Reply',()=>updateReply(m,false)));
      if(m.mine)tools.append(button('Edit',()=>updateReply(m,true)),button('Delete',()=>action(async()=>{if(confirm('Delete this message?')){await request('message',{id:m.id,action:'delete'});await load();}})));

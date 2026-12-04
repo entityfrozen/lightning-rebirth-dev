@@ -15,24 +15,49 @@ export function profilePresentation(data){
  const p=data.profile;
  return {name:String(data.username||'Member'),visible:!!p,accent:p&&/^#[0-9a-f]{6}$/i.test(p.accent)?p.accent:fallback.accent,banner:p&&profileFields.banners.includes(p.banner)?p.banner:fallback.banner,bio:p?String(p.bio||''):'',online:!!p&&data.online===true};
 }
+// A consistent illustrated fallback: no remote images or extra profile data required.
+function avatarArt(name){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('viewBox','0 0 100 100');svg.setAttribute('aria-hidden','true');
+ let hash=0;for(const ch of name.toLowerCase())hash=(hash*31+ch.charCodeAt(0))>>>0;
+ const shapes=[
+  '<path d="M22 60 38 22l12 19 12-19 16 38-15 15H37Z"/><path d="m39 58 4 3m14 0 4-3M45 68h10" fill="none" stroke="var(--pf-accent)" stroke-width="3" stroke-linecap="round"/>',
+  '<path d="M22 52a28 28 0 0 1 56 0v14l-9 10H31l-9-10Z"/><path d="M34 55h10m12 0h10M45 67h10" fill="none" stroke="var(--pf-accent)" stroke-width="4" stroke-linecap="round"/><path d="M35 28v-8m30 8v-8" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>',
+  '<path d="M50 18 79 42 69 77H31L21 42Z"/><path d="m35 53 8 4m22-4-8 4M45 67h10" fill="none" stroke="var(--pf-accent)" stroke-width="3" stroke-linecap="round"/>',
+  '<path d="M50 20c18 0 29 14 29 30S66 79 50 79 21 66 21 50s11-30 29-30Z"/><path d="M34 47h12m8 0h12M43 62q7 9 14 0" fill="none" stroke="var(--pf-accent)" stroke-width="4" stroke-linecap="round"/><path d="M28 28 19 18m53 10 9-10" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>'
+ ];
+ // All markup is static; the username only selects one of four illustrations.
+ svg.setAttribute('fill','currentColor');svg.innerHTML=shapes[hash%shapes.length];
+ return svg;
+}
 export function createProfileCard(data,{actions=[],own=false}={}){
  const model=profilePresentation(data),card=el('article',null,'chroma-profile-card');
  card.dataset.banner=model.banner;card.style.setProperty('--pf-accent',model.accent);
  const cover=el('div',null,'pf-banner');
- cover.append(el('span','CHROMA','pf-banner-brand'));
- const header=el('div',null,'pf-identity'),avatar=el('div',null,'pf-avatar-wrap'),initials=el('span',model.name.slice(0,2).toUpperCase(),'pf-avatar');
- avatar.append(initials);
- if(model.visible){const dot=el('span',null,'pf-presence');dot.dataset.online=String(model.online);dot.title=model.online?'Online':'Offline or hidden';avatar.append(dot);}
+ const header=el('div',null,'pf-identity'),avatar=el('div',null,'pf-avatar-wrap'),art=el('span',null,'pf-avatar');
+ art.append(avatarArt(model.name));avatar.append(art);
+ if(model.visible){const dot=el('span',null,'pf-presence');dot.dataset.online=String(model.online);dot.setAttribute('aria-label',model.online?'Online':'Offline or hidden');dot.title=model.online?'Online':'Offline or hidden';avatar.append(dot);}
  header.append(avatar);
- if(actions.length){const bar=el('div',null,'pf-top-actions');for(const action of actions)bar.append(btn(action.label,action.run,'profile-button'+(action.primary?' primary':'')+(action.danger?' danger':'')));header.append(bar);}
- const body=el('div',null,'pf-card-body'),name=el('h2',model.name,'pf-name'),handle=el('p','@'+model.name,'pf-handle');
- const status=el('span',model.online?'Online':model.visible?'Offline or hidden':'Private profile','pf-status');
- status.dataset.online=String(model.online);
- const identity=el('div',null,'pf-name-block');identity.append(name,handle,status);
- if(own)identity.append(el('span','YOUR PROFILE','pf-own-label'));
+ const primary=actions.find(action=>action.primary),secondary=actions.filter(action=>action!==primary);
+ const actionButton=action=>btn(action.label,action.run,'profile-button'+(action.primary?' primary':'')+(action.danger?' danger':''));
+ const toolbar=el('div',null,'pf-top-actions');
+ if(primary)toolbar.append(actionButton(primary));
+ if(secondary.length){
+  const more=el('details',null,'pf-more'),toggle=el('summary','•••');
+  toggle.setAttribute('aria-label','More profile actions');toggle.title='More profile actions';
+  const menu=el('div',null,'pf-menu');
+  for(const action of secondary){const b=actionButton(action);const run=b.onclick;b.onclick=()=>{more.open=false;run();};menu.append(b);}
+  more.append(toggle,menu);toolbar.append(more);
+ }
+ header.append(toolbar);
+ const body=el('div',null,'pf-card-body'),identity=el('div',null,'pf-name-block');
+ const name=el('h2',model.name,'pf-name'),handle=el('p','@'+model.name,'pf-handle');
+ identity.append(name,handle);
+ const relation=own?'Your profile':data.relationship==='friend'?'Friends':data.relationship==='incoming'?'Incoming friend request':data.relationship==='outgoing'?'Friend request sent':'';
+ if(relation)identity.append(el('span',relation,'pf-relationship'));
  body.append(identity);
  const panel=el('section',null,'pf-bio');
- panel.append(el('h3','ABOUT ME'),el('p',model.visible?(model.bio||'No bio yet.'):'This member keeps their profile private.',model.bio?'':'pf-muted'));
+ panel.append(el('h3',model.visible?'About me':'Private profile'),el('p',model.visible?(model.bio||'Nothing here yet.'):'This member keeps their profile private.',model.bio?'':'pf-muted'));
  body.append(panel);card.append(cover,header,body);return card;
 }
 function field(label,control,hint){
@@ -45,7 +70,7 @@ function select(values,current){
 }
 export async function mountProfileEditor(host,api,user){
  const root=el('section',null,'pf-editor'),head=el('header',null,'pf-editor-header'),notice=el('p','Loading profile…','pf-editor-notice');
- head.append(el('span','PERSONALIZATION','pf-eyebrow'),el('h1','My profile'),el('p','Make your profile yours. Changes appear wherever members open your card.'));
+ head.append(el('h1','Profiles'),el('p','Customize how you appear to other members.'));
  notice.setAttribute('role','status');root.append(head,notice);host.append(root);
  let response;
  try{response=await api('/api/connections/profile');}catch(e){if(root.isConnected)notice.textContent=e.message;return;}
@@ -53,12 +78,12 @@ export async function mountProfileEditor(host,api,user){
  const p=response.profile;if(!p){notice.textContent='Profile unavailable.';return;}
  notice.textContent='';
  const layout=el('div',null,'pf-editor-layout'),form=el('form',null,'pf-editor-form'),preview=el('aside',null,'pf-editor-preview'),previewCard=el('div');
- preview.append(el('span','LIVE PREVIEW','pf-eyebrow'),previewCard);
+ preview.append(el('span','Preview','pf-eyebrow'),previewCard);
  const details=el('section',null,'pf-editor-section'),appearance=el('section',null,'pf-editor-section'),privacy=el('section',null,'pf-editor-section');
- details.append(el('h2','About you'));
+ details.append(el('h2','Profile details'));
  const bio=el('textarea');bio.maxLength=240;bio.rows=5;bio.value=p.bio;bio.placeholder='Tell people a little about yourself…';
  const bioField=field('About me',bio),count=el('span','','pf-count');bioField.append(count);details.append(bioField);
- appearance.append(el('h2','Profile appearance'));
+ appearance.append(el('h2','Appearance'));
  const color=el('input');color.type='color';color.value=p.accent;
  const swatches=el('div',null,'pf-swatches');
  for(const value of accents){const b=btn('',()=>{color.value=value;update();},'pf-swatch');b.style.setProperty('--swatch',value);b.dataset.color=value;b.setAttribute('aria-label','Accent '+value);swatches.append(b);}
@@ -75,7 +100,7 @@ export async function mountProfileEditor(host,api,user){
  const presenceLabel=el('label',null,'pf-toggle');presenceLabel.append(el('span','Show when I’m online'),presence);privacy.append(presenceLabel);
  const footer=el('div',null,'pf-save-bar'),save=el('button','Save changes','profile-button primary'),reset=btn('Reset changes',()=>restore(saved));
  save.type='submit';const saveText=el('span','All changes saved','pf-save-text');footer.append(saveText,reset,save);
- form.append(details,appearance,privacy,footer);layout.append(form,preview);root.append(layout);
+ form.append(appearance,details,privacy,footer);layout.append(form,preview);root.append(layout);
  const values=()=>({bio:bio.value,accent:color.value,banner,visibility:visibility.value,dm_policy:dm.value,presence:presence.checked});
  let saved={...values()},busy=false;
  function dirty(){return JSON.stringify(values())!==JSON.stringify(saved);}
@@ -95,13 +120,20 @@ export async function mountProfileEditor(host,api,user){
  };
  update();
 }
-export function openMemberProfile(host,api,user,username,{onMessage,onEdit,onChange}={}){
+export function openMemberProfile(host,api,user,username,{onMessage,onEdit,onChange,anchor}={}){
  if(!host.isConnected)return;
  host.querySelector('.pf-dialog')?.remove();
  const dialog=el('dialog',null,'pf-dialog'),body=el('div',null,'pf-dialog-body'),notice=el('p','Loading profile…','pf-dialog-notice');
  const close=btn('×',()=>dialog.close(),'pf-close');close.setAttribute('aria-label','Close profile');
  dialog.setAttribute('aria-label','Member profile');notice.setAttribute('role','status');
  dialog.append(close,body,notice);host.append(dialog);dialog.showModal();
+ function position(){
+  if(!dialog.isConnected||!anchor?.isConnected||window.innerWidth<720)return;
+  const rect=anchor.getBoundingClientRect(),w=dialog.offsetWidth,h=dialog.offsetHeight;
+  const left=rect.right+12+w<=window.innerWidth-12?rect.right+12:Math.max(12,rect.left-w-12);
+  dialog.classList.add('pf-anchored');dialog.style.left=Math.min(window.innerWidth-w-12,left)+'px';dialog.style.top=Math.max(12,Math.min(rect.top-30,window.innerHeight-h-12))+'px';
+ }
+ position();
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
  let busy=false;
@@ -131,7 +163,7 @@ export function openMemberProfile(host,api,user,username,{onMessage,onEdit,onCha
    }else actions.push({label:'Add friend',primary:true,run:()=>perform(()=>change('friend','request'))});
    actions.push({label:'Block',danger:true,run:()=>{if(confirm('Block '+data.username+'?'))perform(()=>change('block','add'));}});
   }
-  body.replaceChildren(createProfileCard(data,{actions,own:data.self}));notice.textContent='';
+  body.replaceChildren(createProfileCard(data,{actions,own:data.self}));notice.textContent='';position();
  }
  load().catch(e=>{if(dialog.isConnected){notice.textContent=e.message;body.replaceChildren();}});
  return dialog;
