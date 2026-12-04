@@ -20,17 +20,14 @@
 
 
 
-.arcade-mines,.arcade-reversi{display:grid;width:min(100%,440px);aspect-ratio:1;gap:3px;margin:auto;padding:8px;border-radius:12px;background:#13151d;grid-template-columns:repeat(9,minmax(0,1fr))}
-.arcade-mine,.arcade-reversi-cell{border:0;padding:0;min-width:0;aspect-ratio:1;display:grid;place-items:center;border-radius:5px;font:bold clamp(12px,4vw,22px)/1 system-ui;background:#394250;color:#f4f4fa;cursor:pointer}
+.arcade-mines{display:grid;width:min(100%,440px);aspect-ratio:1;gap:3px;margin:auto;padding:8px;border-radius:12px;background:#13151d;grid-template-columns:repeat(9,minmax(0,1fr))}
+.arcade-mine{border:0;padding:0;min-width:0;aspect-ratio:1;display:grid;place-items:center;border-radius:5px;font:bold clamp(12px,4vw,22px)/1 system-ui;background:#394250;color:#f4f4fa;cursor:pointer}
 .arcade-mine:hover{background:#505d6e}.arcade-mine[data-open="true"]{background:#202630;color:#a8c6fa}.arcade-mine[data-mine="true"]{background:#803841;color:white}
 .arcade-mine[data-number="2"]{color:#7cd7ac}.arcade-mine[data-number="3"],.arcade-mine[data-number="4"]{color:#f3b276}
-.arcade-reversi{grid-template-columns:repeat(8,minmax(0,1fr));background:#152a26}.arcade-reversi-cell{background:#34715a;position:relative}
-.arcade-reversi-cell[data-player="1"]:after,.arcade-reversi-cell[data-player="2"]:after{content:'';width:78%;aspect-ratio:1;border-radius:50%;background:#10151b;box-shadow:0 2px 4px #0008,inset 0 1px 3px #fff3}
-.arcade-reversi-cell[data-player="2"]:after{background:#f0f1ed;box-shadow:0 2px 4px #0005,inset 0 -2px 3px #0002}.arcade-reversi-cell[data-target="true"]:after{content:'';width:23%;aspect-ratio:1;border-radius:50%;background:#b5e9ce88}
-.arcade-mine:focus-visible,.arcade-reversi-cell:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+.arcade-mine:focus-visible:focus-visible{outline:2px solid #fff;outline-offset:-2px}
 
 /* Additional arcade games */
-.fleet-boards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;width:min(100%,760px);margin:auto}.fleet-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;background:#14273e;padding:6px;border-radius:10px}.fleet-cell{border:0;background:#275478;color:#f4f5f8;aspect-ratio:1;min-width:0;padding:0;border-radius:3px;font:700 16px system-ui}.fleet-cell[data-state=ship]{background:#818b9c}.fleet-cell[data-state=hit]{background:#ac4957}.fleet-cell[data-state=miss]{background:#1b3a55}.fleet-cell:disabled{cursor:default;opacity:1}.fleet-cell:not(:disabled){cursor:crosshair}.type-passage{width:min(100%,680px);margin:auto;padding:18px;background:#171a24;color:#858ca2;border-radius:12px;font:clamp(18px,3vw,25px)/1.8 ui-monospace,monospace;white-space:pre-wrap}.type-passage [data-state=correct]{color:#83d8ac}.type-passage [data-state=wrong]{background:#8f3449;color:#fff}.type-passage [data-state=current]{border-bottom:2px solid #b4c8ff}.apps-game-area textarea{width:min(100%,680px);min-height:90px;box-sizing:border-box;padding:12px;background:#171a24;color:#fff;border:1px solid #3c4253;border-radius:10px}.blockfall-board{display:block;width:min(100%,300px);max-height:55vh;object-fit:contain;background:#171a24;border-radius:10px;margin:auto}.drawguess-board{width:min(100%,680px);height:auto;border-radius:12px;touch-action:none;cursor:crosshair;margin:auto}@media(max-width:600px){.fleet-boards{grid-template-columns:1fr}}
+.blockfall-board{display:block;width:min(100%,300px);max-height:55vh;object-fit:contain;background:#171a24;border-radius:10px;margin:auto}
 
 .chess-history{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:min(100%,560px);margin:auto;padding:12px;border:1px solid #ffffff18;border-radius:12px;background:#161923}.chess-history h3{font-size:12px;width:100%;margin:0;color:#c3c9d9}.chess-timeline{display:flex;gap:5px;flex-wrap:wrap;max-height:150px;overflow:auto;width:100%}.chess-timeline .apps-button{font-size:11px;padding:5px 8px}.chess-timeline .selected{border-color:#adbcfa;background:#354267}.chess-promotion{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap}.apps-square.last-move{box-shadow:inset 0 0 0 2px #e7d18b}.apps-square.in-check{box-shadow:inset 0 0 0 3px #e76c76}.apps-square{transition:background-color .12s ease,box-shadow .12s ease}@media(prefers-reduced-motion:reduce){.apps-square{transition:none}}
 

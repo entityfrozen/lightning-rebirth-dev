@@ -1,19 +1,19 @@
 import {chooseChessMove} from './chess-computer.js';
-import {playBattleship,playBlockfall,playTypeRush,playDrawGuess} from './arcade-extra.js';
-import {playMines,playReversi} from './arcade-v2.js';
+import {playBlockfall} from './arcade-extra.js';
+import {playMines} from './arcade-v2.js';
 import {playQuad} from './quad.js';
 import {Chess} from './assets/games/chess.js';
 import {connectMove,connectWinner,slide2048} from './game-rules.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(text,fn,cls='apps-button')=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;};
-const games=[["chess","Chess","Strategy · 1–2 players","♞"],["2048","2048","Puzzle · Solo","2048"],["connect4","Connect 4","Strategy · 1–2 players","●"],["stack","Stack","Arcade · Solo","▰"],["quad","Quad Chess","Strategy · 4 players","♚"],["mines","Minesweeper","Puzzle · Solo","✳"],["reversi","Reversi","Strategy · 2 local players","◐"],["battleship","Battleship","Strategy · 2 local players","⚓"],["blockfall","Blockfall","Arcade · Solo","▦"],["typerush","TypeRush","Typing · Solo","Aa"],["drawguess","Draw & Guess","Party · Local","✎"]];
+const games=[["chess","Chess","Strategy · 1–2 players","♞"],["2048","2048","Puzzle · Solo","2048"],["connect4","Connect 4","Strategy · 1–2 players","●"],["stack","Stack","Arcade · Solo","▰"],["quad","Quad Chess","Strategy · 4 players","♚"],["mines","Minesweeper","Puzzle · Solo","✳"],["blockfall","Blockfall","Arcade · Solo","▦"]];
 const glyph={w:{k:'♔',q:'♕',r:'♖',b:'♗',n:'♘',p:'♙'},b:{k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'}};
 export function mountApps(stage,{api}){
  const root=el('section',null,'apps-shell');stage.append(root);let dispose=()=>{};
  const observer=new MutationObserver(()=>{if(!root.isConnected){dispose();observer.disconnect();}});observer.observe(stage,{childList:true});
  function show(){dispose();dispose=()=>{};root.replaceChildren();const head=el('header',null,'apps-heading');head.append(el('p','CHROMA ARCADE'),el('h1','Apps'),el('span','A little friendly competition.'));root.append(head);
  const grid=el('div',null,'apps-grid');for(const [id,title,desc,symbol] of games){const card=button('',()=>launch(id,title),'apps-card');card.dataset.game=id;card.append(el('span',symbol,'apps-symbol'),el('strong',title),el('small',desc));grid.append(card);}root.append(grid);}
- function launch(kind,title){dispose();root.replaceChildren();const header=el('header',null,'apps-game-header'),area=el('div',null,'apps-game-area');header.append(button('‹ Apps',show),el('h2',title));root.append(header,area);dispose=kind==='battleship'?playBattleship(area):kind==='blockfall'?playBlockfall(area):kind==='typerush'?playTypeRush(area):kind==='drawguess'?playDrawGuess(area):kind==='mines'?playMines(area):kind==='reversi'?playReversi(area):kind==='quad'?playQuad(area,api):kind==='2048'?play2048(area):kind==='stack'?playStack(area):playMatch(area,kind,api);}
+ function launch(kind,title){dispose();root.replaceChildren();const header=el('header',null,'apps-game-header'),area=el('div',null,'apps-game-area');header.append(button('‹ Apps',show),el('h2',title));root.append(header,area);dispose=kind==='blockfall'?playBlockfall(area):kind==='mines'?playMines(area):kind==='quad'?playQuad(area,api):kind==='2048'?play2048(area):kind==='stack'?playStack(area):playMatch(area,kind,api);}
  show();
 }
 function playMatch(area,kind,api){

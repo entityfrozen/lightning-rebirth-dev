@@ -10,11 +10,10 @@ Development branch only. Existing production deployments and data stay untouched
 
 ## Arcade additions
 - Local Minesweeper with safe first click, flag mode, flood reveal and win/loss states.
-- Local Reversi with legal capture highlighting, automatic pass and scoring.
 - Searchable app library and distinct new-game card styles.
 
 ## Additional games and multiplayer
-- Local Battleship, Blockfall, TypeRush and Draw & Guess.
+- Local Blockfall.
 - Chess and Connect 4 use shared ready-up rooms; Quad Chess and two-player games support unanimous rematch votes.
 - Existing games still need visual and competitive-mode refinements.
 
@@ -34,7 +33,7 @@ Development branch only. Existing production deployments and data stay untouched
 - Multiplayer: public/private lobby discovery, invites, parties, spectator permission, recovery, reliable state sync, matchmaking, rematch vote, ratings, abuse protection.
 - Social: activity details, group invite consent and group management, history pagination UI, multi-account integration tests.
 - Profiles: uploaded avatars and banners, badges, achievements, stats and match history. Moderation, audit history and safe upload validation.
-- Apps: redesign library and existing games, account-synced favorites, cloud saves. Online versions of Reversi, Battleship, Blockfall, TypeRush and Draw & Guess.
+- Apps: redesign library and existing games, account-synced favorites, cloud saves. Online Blockfall.
 - Interface: common components, custom context menus, skeleton loading, reduced motion, responsive layouts, sound controls, themes and update center.
 - Extras: seasonal leaderboards, tournaments, achievements, activity summaries.
 - Release: isolated staging database, migrations/backups, multi-account integration tests, mobile/keyboard testing, abuse tests and rollback plan before production rollout.
@@ -43,4 +42,4 @@ Development branch only. Existing production deployments and data stay untouched
 Original Chroma Pages project runs the standalone test API with TEST_DB. No production service calls, credentials, records or browser proxy. Test accounts are approved immediately, ordinary member role only. The browser and external AI credentials are unavailable. No production rollout.
 
 ## Release visual preference
-Restore the original Apps heading, card grid, card backgrounds, and original game order. Keep all new games and game-specific controls. Remove library search, filters, favorite stars and recent-list UI at the user's request.
+Restore the original Apps heading, card grid, card backgrounds, and original game order. Keep the remaining games and game-specific controls. Remove library search, filters, favorite stars and recent-list UI at the user's request.
