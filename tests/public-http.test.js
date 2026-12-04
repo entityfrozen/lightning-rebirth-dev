@@ -194,3 +194,27 @@ test('WebSocket diagnostics identify the remote host without logging keys or URL
  assert.equal(errors.length,1);
  assert.deepEqual(entries,[{host:'project-example.supabase.co',type:'websocket',route:'wisp',reason:'handshake-failed'}]);
 });
+
+test('native realtime destination scope excludes arbitrary WebSocket destinations',async()=>{
+ const {isSupportedRealtime}=await import('../public/browser-policy.js');
+ assert.equal(isSupportedRealtime('wss://nyjpzwbbwgycxmnlswze.supabase.co/realtime/v1/websocket?apikey=test'),true);
+ for(const url of ['wss://nyjpzwbbwgycxmnlswze.supabase.co.evil.com/realtime/v1/websocket','wss://nyjpzwbbwgycxmnlswze.supabase.co/other','ws://nyjpzwbbwgycxmnlswze.supabase.co/realtime/v1/websocket','wss://127.0.0.1/realtime/v1/websocket'])assert.equal(isSupportedRealtime(url),false);
+});
+test('native realtime upgrade requires the exact origin and an active ticket',async()=>{
+ const {realtimeUpgrade}=await import('../cloudflare/public-http.js');
+ const url=BACKEND_BROWSER_ORIGIN+'/api/realtime/'+ticket+'/';
+ const options={authorize:async()=>false,pair:()=>assert.fail('must not create socket')};
+ assert.equal((await realtimeUpgrade(new Request(url,{headers:{origin:'https://example.com',upgrade:'websocket'}}),options)).status,403);
+ assert.equal((await realtimeUpgrade(new Request(url,{headers:{origin:BACKEND_BROWSER_ORIGIN,upgrade:'websocket'}}),options)).status,401);
+});
+test('native realtime uses the supported endpoint and delivers its handshake and messages',()=>{
+ const listeners=new Map(),messages=[],opened=[],received=[];
+ const fake={readyState:1,addEventListener:(name,fn)=>listeners.set(name,fn),send:value=>messages.push(value),close:()=>{}};
+ const t=new NativeHttpTransport({connect:()=>assert.fail('must not use Wisp')},ticket,{socketFactory:url=>{assert.equal(url,BACKEND_BROWSER_ORIGIN.replace('https:','wss:')+'/api/realtime/'+ticket+'/');return fake;}});
+ const target='wss://nyjpzwbbwgycxmnlswze.supabase.co/realtime/v1/websocket?apikey=test';
+ const [send]=t.connect(new URL(target),[],[],(...args)=>opened.push(args),data=>received.push(data),()=>{},()=>assert.fail('unexpected failure'));
+ listeners.get('open')();assert.deepEqual(JSON.parse(messages[0]),{url:target,protocols:[]});
+ listeners.get('message')({data:JSON.stringify({ok:true,protocol:''})});assert.deepEqual(opened,[['','']]);
+ listeners.get('message')({data:'room event'});assert.deepEqual(received,['room event']);
+ send('join room');assert.equal(messages[1],'join room');
+});

@@ -90,3 +90,11 @@ export function isSupabaseRest(value){
  try{const url=new URL(value);return url.protocol==='https:'&&allowedAddress(url.href)&&/^[a-z0-9-]+\.supabase\.co$/.test(url.hostname)&&url.pathname.startsWith('/rest/v1/');}catch{return false;}
 }
 export function restRequestHeader(url,name){return isSupabaseRest(url)&&restHeaders.has(name.toLowerCase());}
+
+/** The observed game's public Supabase Realtime endpoint; not a generic socket relay. */
+export function isSupportedRealtime(value){
+ try{
+  const url=new URL(value);
+  return url.protocol==='wss:'&&url.hostname==='nyjpzwbbwgycxmnlswze.supabase.co'&&!url.port&&!url.username&&!url.password&&!url.hash&&url.pathname==='/realtime/v1/websocket'&&url.href.length<=4000;
+ }catch{return false;}
+}

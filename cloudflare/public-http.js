@@ -1,6 +1,6 @@
 import {isIP} from 'node:net';
 import {promises as dns} from 'node:dns';
-import {allowedAddress,allowedHost,BACKEND_BROWSER_ORIGIN,isSupabaseRest,restRequestHeader} from '../public/browser-policy.js';
+import {allowedAddress,allowedHost,BACKEND_BROWSER_ORIGIN,isSupabaseRest,restRequestHeader,isSupportedRealtime} from '../public/browser-policy.js';
 
 const MAX_RESPONSE=8*1024*1024;
 // Keep the encoded metadata bounded, with headroom below the Workers
@@ -167,4 +167,65 @@ export async function probePublicHttp(send=fetch,resolver=dns){
   catch{return {host,dns:false,reason:'resolver-error'};}
  }));
  return {dns,https,status,dnsReason,resolver:'workers-node-dns',publicChecks};
+}
+
+/** Use the platform's supported HTTPS upgrade for the known realtime API.
+ * The outer upgrade is authenticated; the destination is sent in the initial
+ * frame rather than the request URL so site keys are not in invocation URLs.
+ */
+export async function realtimeUpgrade(req,{authorize,send=fetch,resolver=dns,pair=()=>new WebSocketPair(),upgrade=socket=>new Response(null,{status:101,webSocket:socket})}){
+ const url=new URL(req.url);
+ const ticket=/^\/api\/realtime\/([A-Za-z0-9_-]{43})\/$/.exec(url.pathname)?.[1];
+ if(req.method!=='GET'||req.headers.get('origin')!==BACKEND_BROWSER_ORIGIN||req.headers.get('upgrade')?.toLowerCase()!=='websocket')return deny(403,'Invalid realtime connection');
+ if(!ticket||!await authorize(ticket))return deny(401,'Browser session required');
+ const [client,local]=Object.values(pair());
+ local.accept();
+ let upstream,phase='opening',bytes=0;
+ const maxBytes=8*1024*1024,maxFrame=256*1024;
+ const close=(code=1000,reason='')=>{
+  if(phase==='closed')return;
+  phase='closed';clearTimeout(timer);clearTimeout(expiry);
+  for(const socket of [local,upstream])try{socket?.close(code,reason);}catch{}
+ };
+ const fail=()=>{try{local.send(JSON.stringify({ok:false}));}catch{}close(1011,'Realtime connection failed');};
+ const timer=setTimeout(fail,12000),expiry=setTimeout(()=>close(1000,'Session expired'),10*60*1000);
+ const forward=(socket,data)=>{
+  const size=typeof data==='string'?new TextEncoder().encode(data).length:data?.byteLength;
+  if(!Number.isSafeInteger(size)||size>maxFrame||(bytes+=size)>maxBytes){close(1009,'Realtime allowance exceeded');return;}
+  try{socket.send(data);}catch{close(1011,'Realtime send failed');}
+ };
+ local.addEventListener('close',()=>close());
+ local.addEventListener('error',()=>close(1011,'Realtime connection failed'));
+ local.addEventListener('message',async event=>{
+  if(phase==='ready'){forward(upstream,event.data);return;}
+  if(phase!=='opening'||typeof event.data!=='string'||event.data.length>8192){fail();return;}
+  phase='connecting';
+  try{
+   const input=JSON.parse(event.data);
+   if(!isSupportedRealtime(input?.url)||!Array.isArray(input.protocols)||input.protocols.length>4||input.protocols.some(p=>typeof p!=='string'||!/^[A-Za-z0-9._-]{1,64}$/.test(p))||input.url.includes(ticket)){fail();return;}
+   const target=new URL(input.url);
+   target.protocol='https:';
+   const signal=AbortSignal.timeout(10000);
+   if(!await publicDns(target.hostname,resolver,signal)){fail();return;}
+   if(phase==='closed')return;
+   const headers=new Headers({Upgrade:'websocket'});
+   if(input.protocols.length)headers.set('Sec-WebSocket-Protocol',input.protocols.join(', '));
+   // Do not forward cookies, browser tickets, arbitrary headers or forged Origin.
+   const response=await send(target,{headers,redirect:'manual',signal});
+   if(response.status!==101||!response.webSocket){await response.body?.cancel();fail();return;}
+   const socket=response.webSocket;
+   if(phase==='closed'){try{socket.accept();socket.close();}catch{}return;}
+   upstream=socket;
+   const protocol=response.headers.get('Sec-WebSocket-Protocol')||'';
+   if(protocol&&!input.protocols.includes(protocol)){socket.accept();fail();return;}
+   socket.addEventListener('message',message=>{if(phase==='ready')forward(local,message.data);});
+   socket.addEventListener('close',event=>close(event.code===1000?1000:1011,'Realtime closed'));
+   socket.addEventListener('error',()=>close(1011,'Realtime connection failed'));
+   socket.binaryType='arraybuffer';local.binaryType='arraybuffer';
+   socket.accept();
+   clearTimeout(timer);phase='ready';
+   local.send(JSON.stringify({ok:true,protocol}));
+  }catch{fail();}
+ });
+ return upgrade(client);
 }

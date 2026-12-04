@@ -13,8 +13,10 @@ export function mountBrowser(stage,tab,{api,account,engine:preferredEngine,onNav
  const shell=document.createElement('section');shell.className='browser-surface';
  const status=document.createElement('div');status.className='browser-status';status.setAttribute('role','status');status.textContent='Opening…';
  const external=document.createElement('a');external.href=tab.url;external.target='_blank';external.rel='noopener noreferrer';external.textContent='Open in new Chroma tab';
+ const copy=document.createElement('button');copy.type='button';copy.textContent='Copy address';
+ copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(external.href);status.textContent='Address copied';}catch{status.textContent='Clipboard unavailable. Select and copy the address manually.';}});
  const reconnect=document.createElement('button');reconnect.type='button';reconnect.textContent='Reconnect';reconnect.hidden=true;
- const row=document.createElement('div');row.className='browser-status-row';row.append(status,reconnect,external);shell.append(row);stage.append(shell);
+ const row=document.createElement('div');row.className='browser-status-row';row.append(status,reconnect,copy,external);shell.append(row);stage.append(shell);
  if(!allowedAddress(tab.url)){status.textContent='This address is not a supported public website. Use a public HTTP or HTTPS domain.';return ()=>{};}
  function makeFrame(){const f=document.createElement('iframe');f.title='Browser tab';f.className='browser-view';f.referrerPolicy='no-referrer';f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation');return f;}
  let iframe=makeFrame();shell.append(iframe);

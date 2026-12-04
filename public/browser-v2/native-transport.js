@@ -1,4 +1,4 @@
-import {allowedAddress,BACKEND_BROWSER_ORIGIN,restRequestHeader} from '../browser-policy.js';
+import {allowedAddress,BACKEND_BROWSER_ORIGIN,restRequestHeader,isSupportedRealtime} from '../browser-policy.js';
 
 const accepted=new Set(['accept','accept-language','range','if-none-match','if-modified-since','if-range','user-agent','cookie','content-type']);
 const browserHeaders=new Set(['host','connection','accept-encoding','content-length','origin','referer','dnt','upgrade-insecure-requests','priority','cache-control','pragma','sec-fetch-site','sec-fetch-mode','sec-fetch-dest','sec-fetch-user','sec-fetch-storage-access','sec-ch-ua','sec-ch-ua-mobile','sec-ch-ua-platform']);
@@ -40,10 +40,11 @@ async function encodeBody(body){
  return btoa(binary);
 }
 export class NativeHttpTransport{
- constructor(inner,ticket,{send=nativeFetch,diagnostic=entry=>console.warn('[Chroma asset]',JSON.stringify(entry))}={}){this.inner=inner;this.ticket=ticket;this.send=send;this.diagnostic=diagnostic;}
+ constructor(inner,ticket,{send=nativeFetch,diagnostic=entry=>console.warn('[Chroma asset]',JSON.stringify(entry)),socketFactory=url=>new WebSocket(url)}={}){this.inner=inner;this.ticket=ticket;this.send=send;this.diagnostic=diagnostic;this.socketFactory=socketFactory;}
  get ready(){return this.inner.ready;}
  init(){return this.inner.init();}
  connect(url,protocols,requestHeaders,onopen,onmessage,onclose,onerror){
+  if(isSupportedRealtime(url)&&!(requestHeaders||[]).some(([name,value])=>value&&['authorization','cookie','proxy-authorization'].includes(name.toLowerCase())))return this.connectRealtime(url,protocols,onopen,onmessage,onclose,onerror);
   let host='unknown';
   try{host=new URL(url).hostname;}catch{}
   let reported=false,opened=false;
@@ -60,6 +61,31 @@ export class NativeHttpTransport{
     onclose(...args);
    },fail);
   }catch(error){note('handshake-failed');throw error;}
+ }
+ connectRealtime(url,protocols,onopen,onmessage,onclose,onerror){
+  let socket,ready=false,failed=false,closed=false;
+  const fail=()=>{
+   if(failed||closed)return;
+   failed=true;
+   try{this.diagnostic({host:new URL(url).hostname,type:'websocket',route:'native',reason:'handshake-failed'});}catch{}
+   if(!ready)onerror('Native realtime handshake failed');
+  };
+  try{
+   socket=this.socketFactory(BACKEND_BROWSER_ORIGIN.replace('https:','wss:')+'/api/realtime/'+this.ticket+'/');
+   socket.binaryType='arraybuffer';
+   socket.addEventListener('open',()=>socket.send(JSON.stringify({url:String(url),protocols:protocols||[]})));
+   socket.addEventListener('message',event=>{
+    if(ready){onmessage(event.data);return;}
+    try{
+     const response=JSON.parse(event.data);
+     if(response.ok!==true){fail();socket.close();return;}
+     ready=true;onopen(response.protocol||'','');
+    }catch{fail();socket.close();}
+   });
+   socket.addEventListener('error',fail);
+   socket.addEventListener('close',event=>{if(!ready)fail();closed=true;if(ready)onclose(event.code,event.reason);});
+  }catch{fail();}
+  return [data=>{if(ready&&socket?.readyState===1)socket.send(data);},(code,reason)=>{if(socket){try{socket.close(code,reason);}catch{socket.close();}}}];
  }
  async request(remote,method,body,headers,signal){
   const dest=(headers||[]).find(([name])=>name.toLowerCase()==='sec-fetch-dest')?.[1];
