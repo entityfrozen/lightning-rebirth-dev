@@ -1,19 +1,19 @@
 import {chooseChessMove} from './chess-computer.js';
-import {playBlockfall} from './arcade-extra.js';
+import {playTetris,playStack} from './arcade-extra.js';
 import {playMines} from './arcade-v2.js';
 import {playQuad} from './quad.js';
 import {Chess} from './assets/games/chess.js';
 import {connectMove,connectWinner,slide2048} from './game-rules.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(text,fn,cls='apps-button')=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;};
-const games=[["chess","Chess","Strategy · 1–2 players","♞"],["2048","2048","Puzzle · Solo","2048"],["connect4","Connect 4","Strategy · 1–2 players","●"],["stack","Stack","Arcade · Solo","▰"],["quad","Quad Chess","Strategy · 4 players","♚"],["mines","Minesweeper","Puzzle · Solo","✳"],["blockfall","Blockfall","Arcade · Solo","▦"]];
+const games=[["chess","Chess","Strategy · 1–2 players","♞"],["2048","2048","Puzzle · Solo","2048"],["connect4","Connect 4","Strategy · 1–2 players","●"],["stack","Stack","Arcade · Solo","▰"],["quad","Quad Chess","Strategy · 4 players","♚"],["mines","Minesweeper","Puzzle · Solo","✳"],["blockfall","Tetris","Arcade · Solo","▦"]];
 const glyph={w:{k:'♔',q:'♕',r:'♖',b:'♗',n:'♘',p:'♙'},b:{k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'}};
 export function mountApps(stage,{api}){
  const root=el('section',null,'apps-shell');stage.append(root);let dispose=()=>{};
  const observer=new MutationObserver(()=>{if(!root.isConnected){dispose();observer.disconnect();}});observer.observe(stage,{childList:true});
  function show(){dispose();dispose=()=>{};root.replaceChildren();const head=el('header',null,'apps-heading');head.append(el('p','CHROMA ARCADE'),el('h1','Apps'),el('span','A little friendly competition.'));root.append(head);
- const grid=el('div',null,'apps-grid');for(const [id,title,desc,symbol] of games){const card=button('',()=>launch(id,title),'apps-card');card.dataset.game=id;card.append(el('span',symbol,'apps-symbol'),el('strong',title),el('small',desc));grid.append(card);}root.append(grid);}
- function launch(kind,title){dispose();root.replaceChildren();const header=el('header',null,'apps-game-header'),area=el('div',null,'apps-game-area');header.append(button('‹ Apps',show),el('h2',title));root.append(header,area);dispose=kind==='blockfall'?playBlockfall(area):kind==='mines'?playMines(area):kind==='quad'?playQuad(area,api):kind==='2048'?play2048(area):kind==='stack'?playStack(area):playMatch(area,kind,api);}
+ const grid=el('div',null,'apps-grid');for(const [id,title,desc,symbol] of games){const card=button('',()=>launch(id,title),'apps-card');card.dataset.game=id;const icon=el('span',symbol,'apps-symbol');if(id==='stack'||id==='blockfall'){icon.textContent='';icon.setAttribute('aria-hidden','true');icon.append(el('i',null,'arcade-card-art'));}card.append(icon,el('strong',title),el('small',desc));grid.append(card);}root.append(grid);}
+ function launch(kind,title){dispose();root.replaceChildren();const header=el('header',null,'apps-game-header'),area=el('div',null,'apps-game-area');header.append(button('‹ Apps',show),el('h2',title));root.append(header,area);dispose=kind==='blockfall'?playTetris(area):kind==='mines'?playMines(area):kind==='quad'?playQuad(area,api):kind==='2048'?play2048(area):kind==='stack'?playStack(area):playMatch(area,kind,api);}
  show();
 }
 function playMatch(area,kind,api){
@@ -65,13 +65,4 @@ function play2048(area){
  const key=e=>{if(!area.isConnected||!dirs[e.key]||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||document.querySelector('#root')?.inert)return;e.preventDefault();move(dirs[e.key]);};window.addEventListener('keydown',key);
  board.addEventListener('pointerdown',e=>{touch=[e.clientX,e.clientY];board.setPointerCapture(e.pointerId);});board.addEventListener('pointerup',e=>{if(!touch)return;const dx=e.clientX-touch[0],dy=e.clientY-touch[1];touch=null;if(Math.max(Math.abs(dx),Math.abs(dy))>18)move(Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up');});
  reset();return ()=>window.removeEventListener('keydown',key);
-}
-function playStack(area){
- const canvas=el('canvas',null,'apps-stack');canvas.width=420;canvas.height=480;canvas.setAttribute('aria-label','Stack game board');
- const status=el('p','','apps-status'),ctx=canvas.getContext('2d');let blocks,x,dir,done,score,raf,last=0;
- function reset(){blocks=[{x:110,w:200}];x=0;dir=1;done=false;score=0;last=0;status.textContent='Score 0';}
- function drop(){if(done){reset();return;}const top=blocks.at(-1),left=Math.max(top.x,x),right=Math.min(top.x+top.w,x+top.w);if(right<=left){done=true;status.textContent='Game over · Score '+score;return;}blocks.push({x:left,w:right-left});score++;x=0;dir=1;status.textContent='Score '+score;}
- function frame(t){if(!area.isConnected)return;const delta=Math.min(35,t-(last||t));last=t;const top=blocks.at(-1);if(!done&&!document.hidden&&!document.querySelector('#root')?.inert){x+=dir*delta*(.17+score*.012);if(x<0||x+top.w>420){dir=-dir;x=Math.max(0,Math.min(420-top.w,x));}}ctx.fillStyle='#111218';ctx.fillRect(0,0,420,480);const start=Math.max(0,blocks.length-16);blocks.slice(start).forEach((b,i)=>{ctx.fillStyle='hsl('+((i+start)*19+190)%360+' 65% 58%)';ctx.fillRect(b.x,446-i*24,b.w,22);});if(!done){ctx.fillStyle='hsl('+((blocks.length*19+190)%360)+' 70% 70%)';ctx.fillRect(x,446-(blocks.length-start)*24,top.w,22);}raf=requestAnimationFrame(frame);}
- const key=e=>{if(e.code==='Space'&&area.isConnected&&!/BUTTON|INPUT|TEXTAREA/.test(e.target.tagName)&&!document.querySelector('#root')?.inert){e.preventDefault();drop();}};window.addEventListener('keydown',key);canvas.onclick=drop;
- area.append(status,canvas,button('Drop / restart',drop),button('New round',reset),el('p','Click, tap or press Space to stack the next block.','apps-hint'));reset();raf=requestAnimationFrame(frame);return ()=>{cancelAnimationFrame(raf);window.removeEventListener('keydown',key);};
 }

@@ -13,7 +13,7 @@ Development branch only. Existing production deployments and data stay untouched
 - Searchable app library and distinct new-game card styles.
 
 ## Additional games and multiplayer
-- Local Blockfall.
+- Local Tetris (formerly Blockfall).
 - Chess and Connect 4 use shared ready-up rooms; Quad Chess and two-player games support unanimous rematch votes.
 - Existing games still need visual and competitive-mode refinements.
 
@@ -33,7 +33,7 @@ Development branch only. Existing production deployments and data stay untouched
 - Multiplayer: public/private lobby discovery, invites, parties, spectator permission, recovery, reliable state sync, matchmaking, rematch vote, ratings, abuse protection.
 - Social: activity details, group invite consent and group management, history pagination UI, multi-account integration tests.
 - Profiles: uploaded avatars and banners, badges, achievements, stats and match history. Moderation, audit history and safe upload validation.
-- Apps: redesign library and existing games, account-synced favorites, cloud saves. Online Blockfall.
+- Apps: redesign library and existing games, account-synced favorites, cloud saves. Online Tetris.
 - Interface: common components, custom context menus, skeleton loading, reduced motion, responsive layouts, sound controls, themes and update center.
 - Extras: seasonal leaderboards, tournaments, achievements, activity summaries.
 - Release: isolated staging database, migrations/backups, multi-account integration tests, mobile/keyboard testing, abuse tests and rollback plan before production rollout.
@@ -43,3 +43,6 @@ Original Chroma Pages project runs the standalone test API with TEST_DB. No prod
 
 ## Release visual preference
 Restore the original Apps heading, card grid, card backgrounds, and original game order. Keep the remaining games and game-specific controls. Remove library search, filters, favorite stars and recent-list UI at the user's request.
+
+## Arcade visual refresh
+Tetris and Stack have dedicated responsive game cabinets, score panels, custom game icons, device-local best scores and end-of-round overlays. Tetris shows the next piece and landing guide; Stack uses shaded tower blocks and animated cutoffs.
