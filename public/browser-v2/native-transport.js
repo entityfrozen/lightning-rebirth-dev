@@ -1,7 +1,7 @@
 import {allowedAddress,BACKEND_BROWSER_ORIGIN} from '../browser-policy.js';
 
 const accepted=new Set(['accept','accept-language','range','if-none-match','if-modified-since','if-range','user-agent','cookie','content-type']);
-const browserHeaders=new Set(['host','connection','accept-encoding','content-length','origin','referer','dnt','upgrade-insecure-requests','priority','cache-control','pragma','sec-fetch-site','sec-fetch-mode','sec-fetch-dest','sec-fetch-user','sec-ch-ua','sec-ch-ua-mobile','sec-ch-ua-platform']);
+const browserHeaders=new Set(['host','connection','accept-encoding','content-length','origin','referer','dnt','upgrade-insecure-requests','priority','cache-control','pragma','sec-fetch-site','sec-fetch-mode','sec-fetch-dest','sec-fetch-user','sec-fetch-storage-access','sec-ch-ua','sec-ch-ua-mobile','sec-ch-ua-platform']);
 const nativeFetch=globalThis.fetch.bind(globalThis);
 
 const MAX_BODY=256*1024;

@@ -108,3 +108,16 @@ test('form submission never automatically retries via Wisp after native failure'
  }});
  await assert.rejects(t.request(new URL('https://example.com/form'),'POST','q=test',[['content-type','application/x-www-form-urlencoded']]),/Form request failed/);
 });
+
+test('cross-site image requests carrying Scramjet storage access metadata use native HTTPS',async()=>{
+ const imageHeaders=[['accept','image/avif,image/webp,image/png,*/*;q=0.8'],['sec-fetch-site','cross-site'],['sec-fetch-mode','no-cors'],['sec-fetch-dest','image'],['sec-fetch-storage-access','none'],['referer','https://example.com/']];
+ const bytes=new Uint8Array([137,80,78,71,13,10,26,10]);
+ const t=new NativeHttpTransport({request:()=>assert.fail('cross-site image unexpectedly fell back to Wisp')},ticket,{send:async(url,options)=>{
+  const input=JSON.parse(options.body);assert.equal(input.method,'GET');assert.deepEqual(input.headers,[imageHeaders[0]]);
+  return new Response(bytes,{headers:{'X-Chroma-HTTP-Meta':encodeURIComponent(JSON.stringify({status:200,statusText:'OK',headers:[['content-type','image/png']]}))}});
+ }});
+ const result=await t.request(new URL('https://cdn.example.com/image.png'),'GET',null,imageHeaders);
+ assert.equal(result.status,200);assert.deepEqual(result.headers,[['content-type','image/png']]);
+ assert.deepEqual(new Uint8Array(await new Response(result.body).arrayBuffer()),bytes);
+ assert.equal(publicRequest(new URL('https://cdn.example.com/image.png'),'GET',null,[...imageHeaders,['authorization','Bearer credential']]),null);
+});
