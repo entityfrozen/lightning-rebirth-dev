@@ -44,7 +44,12 @@ console.log('Chroma app bundle: '+filename+' ('+Buffer.byteLength(code)+' bytes)
 if(process.env.CHROMA_V12_TEST_BUILD==='true'){
  const server=await build({
   configFile:false,publicDir:false,root:fileURLToPath(new URL('../',import.meta.url)),
-  ssr:{noExternal:true, target:'webworker'},
+  ssr:{noExternal:true,target:'webworker'},
+  plugins:[{
+   name:'disable-test-browser-transport',
+   resolveId(id,importer){if(id==='./interstellar-wisp.js'&&importer?.endsWith('/cloudflare/browser-runtime.js'))return '\0test-wisp-disabled';},
+   load(id){if(id==='\0test-wisp-disabled')return "export async function handleWispUpgrade(){return new Response('Browser disabled in testing',{status:503});}";}
+  }],
   build:{ssr:fileURLToPath(new URL('../pages/test-worker.js',import.meta.url)),write:false,minify:false,sourcemap:false,
    rolldownOptions:{external:id=>isBuiltin(id)||id.startsWith('cloudflare:'),output:{codeSplitting:false,format:'es'}}}
  });
