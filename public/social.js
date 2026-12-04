@@ -1,3 +1,4 @@
+import {openMemberProfile} from './profile-ui.js';
 import {mountConnections} from './connections.js';
 import {localDay,groupMessage} from './community-format.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -92,8 +93,9 @@ export function mountChat(stage,api,user,preferences={},account={}){
  }
  function drawMessage(item,data,isInbox=false,grouped=false){
   const own=!isInbox&&item.userId===user.id;const row=el('article',null,'community-message'+(isInbox?' inbox-message':'')+(own?' own':'')+(isInbox&&!item.isRead?' unread':'')+(grouped?' grouped':''));row.dataset.messageId=item.id;
-  const avatar=el('span',(item.username||'?')[0].toUpperCase(),'social-avatar'),wrap=el('div'),meta=el('div',null,'social-meta');
-  const author=button(item.username,'community-author');author.onclick=()=>replyTo(item.username);
+  const showProfile=()=>openMemberProfile(section,api,user,item.username,{onMessage:thread=>{section.remove();mountConnections(stage,api,user,()=>mountChat(stage,api,user,preferences,account),{thread});},onEdit:()=>{section.remove();mountConnections(stage,api,user,()=>mountChat(stage,api,user,preferences,account),{tab:'profile'});}});
+  const avatar=button((item.username||'?')[0].toUpperCase(),'social-avatar pf-chat-avatar'),wrap=el('div'),meta=el('div',null,'social-meta');avatar.setAttribute('aria-label','View '+item.username+' profile');avatar.onclick=showProfile;
+  const author=button(item.username,'community-author');author.onclick=showProfile;
   const time=el('time',new Date(item.createdAt).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}));time.dateTime=item.createdAt;
   meta.append(author);if(item.role!=='user'){const role=el('span',roleName(item.role),'social-role');role.dataset.role=item.role;meta.append(role);}meta.append(time);
   if(isInbox)meta.append(el('span',item.broadcast?'Announcement':'Mention in #'+(item.channelName||roomFor(item.channel).name),'inbox-kind'));

@@ -1,3 +1,4 @@
+import {mountProfileEditor} from './profile-ui.js';
 import {brandAI} from './ai-brand.js';
 import {accountDefaults,normalizeAccountPreferences,normalizeWorkspace,normalizeDrafts} from './account-state.js';
 import {createAccountSync} from './account-sync.js';
@@ -128,9 +129,9 @@ function mountGallery(content){
  api('/api/privacy/gallery').then(gallery=>{if(!area.isConnected)return;draw(gallery);message.textContent='Up to six images. The selected artwork fills the entire tab when the privacy screen activates.';}).catch(e=>{message.textContent=e.message;});
 }
 function renderAccount(){
- const box=empty(user.username,'Account · '+user.role.replaceAll('_',' '));
- const logout=make('button','Sign out','chroma-action');logout.onclick=async()=>{logout.disabled=true;try{await sync?.flush();await api('/api/logout',{});location.reload();}catch(e){logout.disabled=false;box.append(make('p',e.message));}};box.append(logout);
- if(['admin','moderator','community_manager','account_manager'].includes(user.role)){const manage=make('button','Open admin panel','chroma-action secondary');manage.onclick=()=>openScene('admin');box.append(manage);}
+ const box=make('section',null,'c12-shell pf-account-page');stage.append(box);const editor=make('div');box.append(editor);mountProfileEditor(editor,api,user);const actions=make('div',null,'pf-account-actions');box.append(actions);
+ const logout=make('button','Sign out','chroma-action');logout.onclick=async()=>{logout.disabled=true;try{await sync?.flush();await api('/api/logout',{});location.reload();}catch(e){logout.disabled=false;box.append(make('p',e.message));}};actions.append(logout);
+ if(['admin','moderator','community_manager','account_manager'].includes(user.role)){const manage=make('button','Open admin panel','chroma-action secondary');manage.onclick=()=>openScene('admin');actions.append(manage);}
 }
 function updateMotion(){const video=$('#bg-video');if(!preferences.motion||preferences.reducedMotion||matchMedia('(prefers-reduced-motion: reduce)').matches||document.hidden)video.pause();else video.play().catch(()=>{});}
 function authScreen(){

@@ -46,3 +46,6 @@ Restore the original Apps heading, card grid, card backgrounds, and original gam
 
 ## Arcade visual refresh
 Tetris and Stack have dedicated responsive game cabinets, score panels, custom game icons, device-local best scores and end-of-round overlays. Tetris shows the next piece and landing guide; Stack uses shaded tower blocks and animated cutoffs.
+
+## Profile presentation refresh
+Shared profile cards open from public chat, private messages and Friends. Account and My profile expose the same editor with live banner and accent preview, bio length, save/reset controls, presence and visibility settings. Uses the existing profile and relationship API; image uploads are not included.
