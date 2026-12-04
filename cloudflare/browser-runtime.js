@@ -38,11 +38,12 @@ export async function serveBrowserAsset(req,env){
  const headers=new Headers(res.headers);
  headers.delete('X-Frame-Options');headers.delete('Set-Cookie');
  headers.set('Cache-Control','no-store');const isShell=/^\/(?:browser-runtime|browser-v2)\/(?:index\.html)?$/.test(url.pathname);
- // The proxy workers fetch inline data: resources locally to rewrite them.
- // Permit that non-network scheme only on the worker script response.
- // Leave the shell, application and all remote connection rules unchanged.
+ // Scramjet v1 reads inline data URLs in its worker; v2 also reads them
+ // in the controller hosted by the isolated browser shell. Permit local
+ // data fetches there, without adding any remote origins or script sources.
  const isServiceWorker=/^\/(?:browser-runtime|browser-v2)\/sw\.js$/.test(url.pathname);
- const policy=isServiceWorker?shellPolicy.replace("connect-src 'self' wss:","connect-src 'self' wss: data:"):shellPolicy;
+ const isV2ControllerShell=isShell&&url.pathname.startsWith('/browser-v2/');
+ const policy=isServiceWorker||isV2ControllerShell?shellPolicy.replace("connect-src 'self' wss:","connect-src 'self' wss: data:"):shellPolicy;
  headers.set('Content-Security-Policy',framePolicy(policy,[],{runtime:true,publicEmbed:isShell}));
  headers.set('Referrer-Policy','no-referrer');headers.set('X-Content-Type-Options','nosniff');
  if(url.pathname==='/browser-runtime/sw.js')headers.set('Service-Worker-Allowed','/uv/');

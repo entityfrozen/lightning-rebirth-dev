@@ -99,15 +99,15 @@ test('backend ticket verification stays delegated and denied tickets cannot conn
  assert.equal((await backend.fetch(new Request('https://wrong.example.com/'),env)).status,404);
 });
 
-test('inline data fetches are permitted only for isolated browser service workers',async()=>{
+test('inline data fetches are permitted only for isolated browser workers and the v2 controller shell',async()=>{
  const env={AUTH_ENABLED:'true',ASSETS:{fetch:async()=>new Response('asset')}};
- for(const path of ['/browser-runtime/sw.js','/browser-v2/sw.js']){
+ for(const path of ['/browser-runtime/sw.js','/browser-v2/sw.js','/browser-v2/','/browser-v2/index.html']){
   const response=await browserRuntime(new Request(BACKEND_BROWSER_ORIGIN+path),env);
   assert.equal(response.status,200);
   assert.match(response.headers.get('Content-Security-Policy'),/connect-src 'self' wss: data:;/);
   assert.match(response.headers.get('Content-Security-Policy'),/script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval';/);
  }
- for(const path of ['/browser-runtime/','/browser-v2/','/browser-v2/runtime.js','/assets/scramjet/scramjet.all.js']){
+ for(const path of ['/browser-runtime/','/browser-v2/runtime.js','/assets/scramjet/scramjet.all.js']){
   const response=await browserRuntime(new Request(BACKEND_BROWSER_ORIGIN+path),env);
   assert.match(response.headers.get('Content-Security-Policy'),/connect-src 'self' wss:;/);
  }
