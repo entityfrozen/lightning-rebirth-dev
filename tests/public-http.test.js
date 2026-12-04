@@ -183,3 +183,14 @@ test('credentialed REST request does not retry via Wisp on native fetch failure'
  const t=new NativeHttpTransport({request:()=>assert.fail('no credentialed fallback')},ticket,{send:async()=>{throw Error('network failed');}});
  await assert.rejects(t.request(new URL('https://project-example.supabase.co/rest/v1/items'),'GET',null,[['apikey','test-key']]),/network failed/);
 });
+
+test('WebSocket diagnostics identify the remote host without logging keys or URL paths',()=>{
+ const entries=[],errors=[];
+ const transport=new NativeHttpTransport({connect(url,protocols,headers,open,message,close,error){
+  assert.equal(String(url),'wss://project-example.supabase.co/realtime/v1/websocket?apikey=secret');
+  error(new Error('private exception'));return [()=>{},()=>{}];
+ }},ticket,{diagnostic:entry=>entries.push(entry)});
+ transport.connect(new URL('wss://project-example.supabase.co/realtime/v1/websocket?apikey=secret'),[],[],()=>{},()=>{},()=>{},error=>errors.push(error));
+ assert.equal(errors.length,1);
+ assert.deepEqual(entries,[{host:'project-example.supabase.co',type:'websocket',route:'wisp',reason:'handshake-failed'}]);
+});

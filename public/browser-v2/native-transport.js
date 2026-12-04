@@ -43,7 +43,24 @@ export class NativeHttpTransport{
  constructor(inner,ticket,{send=nativeFetch,diagnostic=entry=>console.warn('[Chroma asset]',JSON.stringify(entry))}={}){this.inner=inner;this.ticket=ticket;this.send=send;this.diagnostic=diagnostic;}
  get ready(){return this.inner.ready;}
  init(){return this.inner.init();}
- connect(...args){return this.inner.connect(...args);}
+ connect(url,protocols,requestHeaders,onopen,onmessage,onclose,onerror){
+  let host='unknown';
+  try{host=new URL(url).hostname;}catch{}
+  let reported=false,opened=false;
+  const note=reason=>{
+   if(reported)return;
+   reported=true;
+   // Do not expose query strings, API keys, tokens or raw exception text.
+   try{this.diagnostic({host,type:'websocket',route:'wisp',reason});}catch{}
+  };
+  const fail=error=>{note(opened?'socket-error':'handshake-failed');onerror(error);};
+  try{
+   return this.inner.connect(url,protocols,requestHeaders,(...args)=>{opened=true;onopen(...args);},onmessage,(...args)=>{
+    if(!opened)note('closed-before-handshake');
+    onclose(...args);
+   },fail);
+  }catch(error){note('handshake-failed');throw error;}
+ }
  async request(remote,method,body,headers,signal){
   const dest=(headers||[]).find(([name])=>name.toLowerCase()==='sec-fetch-dest')?.[1];
   const type=['image','font','style','script','audio','video','document','iframe','empty','manifest','worker'].includes(dest)?dest:'other';
