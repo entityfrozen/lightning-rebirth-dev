@@ -218,3 +218,22 @@ test('native realtime uses the supported endpoint and delivers its handshake and
  listeners.get('message')({data:'room event'});assert.deepEqual(received,['room event']);
  send('join room');assert.equal(messages[1],'join room');
 });
+
+test('realtime server validates public DNS and relays only the scoped upgrade',async()=>{
+ const {realtimeUpgrade}=await import('../cloudflare/public-http.js');
+ const mock=()=>{const events=new Map(),sent=[];return {events,sent,accept(){},addEventListener(name,fn){events.set(name,fn);},send(data){sent.push(data);},close(){}};};
+ const local=mock(),upstream=mock(),client={};
+ const url=BACKEND_BROWSER_ORIGIN+'/api/realtime/'+ticket+'/';
+ const response=await realtimeUpgrade(new Request(url,{headers:{origin:BACKEND_BROWSER_ORIGIN,upgrade:'websocket'}}),{authorize:async value=>value===ticket,resolver,pair:()=>({client,local}),upgrade:socket=>({socket}),send:async(target,options)=>{
+  assert.equal(String(target),'https://nyjpzwbbwgycxmnlswze.supabase.co/realtime/v1/websocket?apikey=test');
+  assert.equal(options.headers.get('upgrade'),'websocket');assert.equal(options.headers.get('authorization'),null);assert.equal(options.headers.get('cookie'),null);assert.equal(options.redirect,'manual');
+  return {status:101,webSocket:upstream,headers:new Headers()};
+ }});
+ assert.equal(response.socket,client);
+ try{
+  await local.events.get('message')({data:JSON.stringify({url:'wss://nyjpzwbbwgycxmnlswze.supabase.co/realtime/v1/websocket?apikey=test',protocols:[]})});
+  assert.deepEqual(JSON.parse(local.sent[0]),{ok:true,protocol:''});
+  await local.events.get('message')({data:'join'});assert.deepEqual(upstream.sent,['join']);
+  upstream.events.get('message')({data:'joined'});assert.equal(local.sent[1],'joined');
+ }finally{local.events.get('close')();}
+});
