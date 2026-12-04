@@ -1,0 +1,27 @@
+name: Chroma 1.2 build check
+on:
+  push:
+    branches: [chroma-v1.2]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Run tests and assemble assets
+        run: npm run build
+      - name: Bundle isolated Pages environment
+        run: node scripts/build-test-pages.js
+      - name: Verify generated files
+        run: |
+          test -s pages-dist/index.html
+          test -s pages-dist/_worker.js
+          node --check pages-dist/_worker.js
