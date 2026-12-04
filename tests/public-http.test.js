@@ -85,3 +85,8 @@ test('corroborated CNAME records in address answers still require a public termi
  assert.equal(await publicDns('example.com',{...aliasResolver,resolve4:async host=>host==='example.com'?['edge.example.com.']:[]},undefined,r=>denial=r),false);
  assert.equal(denial,'no-address');
 });
+
+ test('DNS denial names only the affected host and does not reveal the path or query',async()=>{
+ const t=new NativeHttpTransport({request:()=>assert.fail('must not bypass denial')},ticket,{send:async()=>new Response('denied',{status:403,headers:{'X-Chroma-HTTP-Error':'no-address'}})});
+ await assert.rejects(t.request(new URL('https://example.com/private?secret=example'),'GET',null,[]),error=>error.message==='Public HTTP request denied for example.com (no-address).');
+});
