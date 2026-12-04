@@ -7,6 +7,7 @@ import {adminRoute,audit} from './admin.js';
 import {browserRuntime,browserSchema,browserHttpSchema,browserTicketHash,consumeBrowserTicket} from './browser-runtime.js';
 import {APP_ORIGIN,PAGES_APP_ORIGIN,NEW_PAGES_APP_ORIGIN,NETLIFY_BROWSER_ORIGIN,BACKEND_BROWSER_ORIGIN,isBrowserOrigin,versionOrigin} from '../public/browser-policy.js';
 import {socialRoute} from './social.js';
+import {roomsV2Route} from './rooms-v2.js';
 import {gamesRoute} from './games.js';
 import {randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto';
 import {decodeImage} from '../privacy-gallery.js';
@@ -85,6 +86,7 @@ async function route(req,env,url){
  const accountState=await accountStateRoute(req,env,url,u,{reply,fail,body,limited});if(accountState)return accountState;
  const management=await adminRoute(req,env,url,u,{reply,fail,body,limited,id});if(management)return management;
  const social=await socialRoute(req,env,url,u,{reply,fail,body,limited,id});if(social)return social;
+ const rooms=await roomsV2Route(req,env,url,u,{reply,fail,body,limited,id});if(rooms)return rooms;
  const games=await gamesRoute(req,env,url,u,{reply,fail,body,limited,id});if(games)return games;
  if(m==='GET'){
   if(p==='/api/me')return reply(200,{user:publicUser(u)});
