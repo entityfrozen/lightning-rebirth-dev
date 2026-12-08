@@ -17,7 +17,7 @@ export function playQuad(area,api,{roomId,onRoom}={}){
  const resign=button('Resign',()=>{if(!confirm('Resign this player?'))return;if(room)act({action:'resign'});else{state=quadResign(state,state.turn)||state;selected=null;draw();}});
  const copy=button('Copy code',()=>{if(room)navigator.clipboard?.writeText(room.id).catch(()=>{notice.textContent='Select the room code to copy it.';});});
  const rematch=button('Rematch',()=>act({action:'rematch'}));const invite=button('Invite player',()=>openInvitePicker(area,api,{kind:'quad',getRoom:()=>room,options:{mode:mode.input.value,elimination:rule.input.value},onRoom:adopt}));invite.classList.add('apps-invite-button');controls.append(mode.wrap,rule.wrap,local,invite,create,code,join,ready,leave,resign,copy,rematch);
- shell.append(el('p','QUAD CHESS / KING CAPTURE','quad-eyebrow'),controls,players,status,board,promotion,notice,el('p','Capture kings to eliminate players. Opposite colors are allies in teams. Pawns promote on their eighth rank. No check, castling or en passant in this variant.','apps-hint'));area.append(shell);
+ const boardFrame=el('div',null,'quad-board-frame');boardFrame.append(board);shell.append(el('p','QUAD CHESS / KING CAPTURE','quad-eyebrow'),controls,players,status,boardFrame,promotion,notice,el('p','Capture kings to eliminate players. Opposite colors are allies in teams. Pawns promote on their eighth rank. No check, castling or en passant in this variant.','apps-hint'));area.append(shell);
  const started=()=>!room||(room.seats.length===4&&room.seats.every(s=>s.ready));
  function adopt(value){if(disposed)return;if(value&&value.kind!=='quad'){notice.textContent='This room is not Quad Chess.';return;}if(!value){onRoom?.(null);room=null;state=startQuad(mode.input.value,rule.input.value);selected=null;pending=null;draw();return;}if(!room||room.version!==value.version){selected=null;pending=null;}onRoom?.({kind:value.kind,id:value.id});room=value;state=value.state;code.value=room.id;draw();}
  async function act(payload){
@@ -68,7 +68,7 @@ export function playQuad(area,api,{roomId,onRoom}={}){
  const timer=setInterval(async()=>{
   if(disposed||!room||busy||polling||document.hidden)return;
   const current=room.id;polling=true;
-  try{const data=await api('/api/rooms/v2?id='+encodeURIComponent(current));if(!disposed&&!busy&&room?.id===current&&data.room.version>=room.version)adopt(data.room);}
+  try{const data=await api('/api/rooms/v2?id='+encodeURIComponent(current));if(!disposed&&!busy&&room?.id===current&&data.room.version>room.version)adopt(data.room);}
   catch(e){notice.textContent=e.message;}
   finally{polling=false;}
  },1500);

@@ -35,7 +35,7 @@ function messageText(value,username){
 export function mountChat(stage,api,user,preferences={},account={}){
  const {section,head,body}=shell(stage,'Chat','');
  section.classList.add('community-shell');head.replaceChildren();
- const headerIdentity=el('div',null,'community-brand'),headerLogo=el('span',null,'community-brand-icon');headerLogo.append(chatIcon('chat'));headerIdentity.append(headerLogo,el('h1','Chat'));head.append(headerIdentity);const connections=button('Messages & friends','chroma-action');connections.onclick=()=>{section.remove();mountConnections(stage,api,user,()=>mountChat(stage,api,user,preferences,account),{onGame:account.onGame});};head.append(connections);
+ const headerIdentity=el('div',null,'community-brand'),headerLogo=el('span',null,'community-brand-icon');headerLogo.append(chatIcon('chat'));headerIdentity.append(headerLogo,el('h1','Chat'));head.append(headerIdentity);const connections=button('Messages','chroma-action community-dm-link');connections.onclick=()=>{section.remove();mountConnections(stage,api,user,()=>mountChat(stage,api,user,preferences,account),{onGame:account.onGame});};head.append(connections);
  const layout=el('div',null,'community-layout'),nav=el('nav',null,'community-nav'),main=el('div',null,'community-main');
  const roomTitle=el('h2','general'),roomDescription=el('p','General conversation'),roomHeader=el('div',null,'community-room-head'),roomIcon=el('span',null,'community-room-icon'),roomCopy=el('div',null,'community-room-copy');
  roomIcon.append(chatIcon('hash'));roomCopy.append(roomTitle,roomDescription);roomHeader.append(roomIcon,roomCopy);

@@ -56,3 +56,6 @@ Profile refinement: compact popouts beside chat authors, illustrated default ava
 Chat has a member directory and member action menu instead of profile cards. Private invitations use the existing friend-only direct-message and room APIs; joining an invitation opens the game lobby directly. The directory uses bounded existing prefix search, so a crowded directory may be partial. Profile appearance data is retained but no longer displayed or editable; messaging and presence settings remain available.
 
 Game invites now use a dedicated authenticated route for any eligible member, including non-friends. The room must be valid and the sender must belong to it; blocks, mute restrictions, duplicate prevention and rate limits apply. Ordinary DMs remain friends-only.
+
+## Apps+ polish
+Reworked direct messages with grouped messages, conversation search, drafts, an emoji composer, reply/edit shortcuts and compact message actions. Apps+ adds library filtering, consistent game panels, player seats, better chess and Connect 4 boards, 2048 local best score and controls, and Minesweeper difficulty, timer, best time and number chording. Quad Chess ignores unchanged room polling responses to prevent board redraws. Existing games and room protocols are retained.

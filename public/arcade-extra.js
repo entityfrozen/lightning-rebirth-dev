@@ -160,7 +160,7 @@ export function playTetris(area) {
   if(action){event.preventDefault();if(!event.repeat||action!=='drop')control(action);}
  };
  const title=el('div',null,'arcade-console-title');
- title.append(el('span','CHROMA / ARCADE'),el('strong','TETRIS'));
+ title.append(el('span','ARCADE'),el('strong','TETRIS'));
  hud.append(scoreView.box,linesView.box,bestView.box);
  nextPanel.append(el('span','NEXT PIECE'),preview.canvas);
  side.append(hud,nextPanel,status,button('New game',reset),pause);
@@ -189,7 +189,7 @@ export function playStack(area) {
  const status=el('p','Align the next block','arcade-feedback');
  const controls=el('div',null,'arcade-controls');
  const title=el('div',null,'arcade-console-title');
- title.append(el('span','CHROMA / ARCADE'),el('strong','STACK'));
+ title.append(el('span','ARCADE'),el('strong','STACK'));
  hud.append(scoreView.box,bestView.box,streakView.box);
  let blocks,x,dir,done,score,streak,raf,last=0,camera,fragments,flash=0;
  const width=420, step=29, base=447, depth=16, margin=22;
