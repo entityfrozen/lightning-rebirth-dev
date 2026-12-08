@@ -104,7 +104,7 @@ test('inline data fetches are permitted only for isolated browser workers and th
  for(const path of ['/browser-runtime/sw.js','/browser-v2/sw.js','/browser-v2/','/browser-v2/index.html']){
   const response=await browserRuntime(new Request(BACKEND_BROWSER_ORIGIN+path),env);
   assert.equal(response.status,200);
-  assert.match(response.headers.get('Content-Security-Policy'),/connect-src 'self' wss: data:;/);
+  assert.match(response.headers.get('Content-Security-Policy'),path.startsWith('/browser-v2/')&&!path.endsWith('/sw.js')?/connect-src 'self' wss: data: blob:;/:/connect-src 'self' wss: data:;/);
   assert.match(response.headers.get('Content-Security-Policy'),/script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval';/);
  }
  for(const path of ['/browser-runtime/','/browser-v2/runtime.js','/assets/scramjet/scramjet.all.js']){
@@ -112,4 +112,15 @@ test('inline data fetches are permitted only for isolated browser workers and th
   assert.match(response.headers.get('Content-Security-Policy'),/connect-src 'self' wss:;/);
  }
  assert.equal((await browserRuntime(new Request(BACKEND_BROWSER_ORIGIN+'/api/me'),env)).status,404);
+});
+
+test('Blob connections are confined to the v2 controller document',async()=>{
+ const env={AUTH_ENABLED:'true',ASSETS:{fetch:async()=>new Response('asset')}};
+ for(const path of ['/browser-v2/','/browser-v2/index.html','/browser-v2/sw.js','/browser-runtime/','/browser-runtime/sw.js','/assets/scramjet2/controller.api.js']){
+  const response=await browserRuntime(new Request(BACKEND_BROWSER_ORIGIN+path),env);
+  const policy=response.headers.get('Content-Security-Policy');
+  const connect=policy.split(';').find(v=>v.trim().startsWith('connect-src'));
+  assert.equal(connect.includes('blob:'),path==='/browser-v2/'||path==='/browser-v2/index.html',path);
+  assert.doesNotMatch(policy,/script-src[^;]*blob:/);
+ }
 });

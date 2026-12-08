@@ -40,10 +40,12 @@ export async function serveBrowserAsset(req,env){
  headers.set('Cache-Control','no-store');const isShell=/^\/(?:browser-runtime|browser-v2)\/(?:index\.html)?$/.test(url.pathname);
  // Scramjet v1 reads inline data URLs in its worker; v2 also reads them
  // in the controller hosted by the isolated browser shell. Permit local
- // data fetches there, without adding any remote origins or script sources.
+ // data fetches there, plus object URLs in the v2 controller. Keep remote
+ // origins and script permissions unchanged.
  const isServiceWorker=/^\/(?:browser-runtime|browser-v2)\/sw\.js$/.test(url.pathname);
  const isV2ControllerShell=isShell&&url.pathname.startsWith('/browser-v2/');
- const policy=isServiceWorker||isV2ControllerShell?shellPolicy.replace("connect-src 'self' wss:","connect-src 'self' wss: data:"):shellPolicy;
+ const localFetchSources=isV2ControllerShell?' data: blob:':isServiceWorker?' data:':'';
+ const policy=shellPolicy.replace("connect-src 'self' wss:","connect-src 'self' wss:"+localFetchSources);
  headers.set('Content-Security-Policy',framePolicy(policy,[],{runtime:true,publicEmbed:isShell}));
  headers.set('Referrer-Policy','no-referrer');headers.set('X-Content-Type-Options','nosniff');
  if(url.pathname==='/browser-runtime/sw.js')headers.set('Service-Worker-Allowed','/uv/');
