@@ -25,6 +25,67 @@ export function chessChaosAction(row,user,input,started,game){
  if(!Number.isFinite(scale)||scale<0.5||scale>8)return {status:400,error:'Size must be between 0.5 and 8.'};
  return {state:{...row.state,chaos:event(user.username+' used '+input.power+' on '+input.square+'.',{square:input.square,power:input.power,scale})}};
 }
+// Keep matching in the same database as rooms. A conditional insert and
+// assignment run in one D1 batch, so two pollers cannot seat the same player.
+const queueModes={classic:{kind:'chess',size:2,options:{}},quad:{kind:'quad',size:4,options:{mode:'ffa',elimination:'freeze'}},teams:{kind:'quad',size:4,options:{mode:'teams',elimination:'freeze'}}};
+const queueSchema=[
+ 'CREATE TABLE IF NOT EXISTS chess_queue(user_id TEXT PRIMARY KEY,mode TEXT NOT NULL,joined INTEGER NOT NULL,seen INTEGER NOT NULL,room_id TEXT)',
+ 'CREATE INDEX IF NOT EXISTS chess_queue_wait ON chess_queue(mode,room_id,seen,joined)',
+ 'CREATE TABLE IF NOT EXISTS c12_blocks (owner TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,target TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,PRIMARY KEY(owner,target))'
+];
+const queueEligible="coalesce(json_extract(a.record,'$.enabled'),1)=1 AND coalesce(json_extract(a.record,'$.approved'),1)=1 AND coalesce(json_extract(a.record,'$.reviewStatus'),'')!='rejected' AND (json_extract(a.record,'$.expiresAt') IS NULL OR json_extract(a.record,'$.expiresAt')>?)";
+async function chessQueue(db,user,input,now,{reply,fail,id,get,unpack,view}){
+ await db.batch(queueSchema.map(q=>db.prepare(q)));
+ const sql=(q,...args)=>db.prepare(q).bind(...args);
+ const own=()=>sql('SELECT * FROM chess_queue WHERE user_id=?',user.id).first();
+ const cutoff=now-35000;
+ await sql('DELETE FROM chess_queue WHERE (room_id IS NULL AND seen<?) OR (room_id IS NOT NULL AND seen<?)',cutoff,now-600000).run();
+ let entry=await own();
+ const matched=async row=>{
+  if(!row?.room_id)return null;
+  const raw=await get(row.room_id);if(raw){const room=unpack(raw);if(room.seats.some(s=>s.id===user.id))return reply(200,{status:'matched',room:view(room)});}
+  await sql('DELETE FROM chess_queue WHERE user_id=? AND room_id=?',user.id,row.room_id).run();return null;
+ };
+ if(input.action==='queue-ack'){
+  if(typeof input.id!=='string'||!/^[a-f0-9]{24}$/.test(input.id))return fail(400,'Invalid room.');
+  await sql('DELETE FROM chess_queue WHERE user_id=? AND room_id=?',user.id,input.id).run();return reply(200,{status:'idle'});
+ }
+ if(input.action==='queue-cancel'){
+  await sql('DELETE FROM chess_queue WHERE user_id=? AND room_id IS NULL',user.id).run();
+  return await matched(await own())||reply(200,{status:'idle'});
+ }
+ const existing=await matched(entry);if(existing)return existing;
+ if(entry?.room_id)entry=null;
+ if(input.action==='queue-start'){
+  if(!Object.hasOwn(queueModes,input.mode))return fail(400,'Unknown queue.');
+  await sql('INSERT INTO chess_queue(user_id,mode,joined,seen) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET mode=excluded.mode,joined=CASE WHEN chess_queue.mode=excluded.mode THEN chess_queue.joined ELSE excluded.joined END,seen=excluded.seen WHERE chess_queue.room_id IS NULL',user.id,input.mode,now,now).run();
+ }else if(input.action==='queue-poll'){
+  if(!entry)return reply(200,{status:'idle'});
+  await sql('UPDATE chess_queue SET seen=? WHERE user_id=? AND room_id IS NULL',now,user.id).run();
+ }else return fail(400,'Unknown queue action.');
+ entry=await own();const already=await matched(entry);if(already)return already;
+ if(!entry||!Object.hasOwn(queueModes,entry.mode))return reply(200,{status:'idle'});
+ const mode=queueModes[entry.mode];
+ const pool=(await sql("SELECT q.user_id,a.username FROM chess_queue q JOIN accounts a ON a.id=q.user_id WHERE q.mode=? AND q.room_id IS NULL AND q.seen>=? AND "+queueEligible+" ORDER BY q.joined,q.user_id LIMIT 48",entry.mode,cutoff,now).all()).results;
+ const me=pool.find(p=>p.user_id===user.id);
+ if(me&&pool.length>=mode.size){
+  const ids=pool.map(p=>p.user_id),marks=ids.map(()=>'?').join(',');
+  const blocks=(await sql('SELECT owner,target FROM c12_blocks WHERE owner IN ('+marks+') AND target IN ('+marks+')',...ids,...ids).all()).results;
+  const chosen=[me];
+  for(const p of pool){if(p.user_id===me.user_id)continue;if(chosen.some(q=>blocks.some(b=>(b.owner===q.user_id&&b.target===p.user_id)||(b.target===q.user_id&&b.owner===p.user_id))))continue;chosen.push(p);if(chosen.length===mode.size)break;}
+  if(chosen.length===mode.size){
+   // Randomize colors rather than giving the polling client white every time.
+   for(let i=chosen.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[chosen[i],chosen[j]]=[chosen[j],chosen[i]];}
+   const code=id(),users=chosen.map(p=>p.user_id),ph=users.map(()=>'?').join(','),seats=chosen.map(p=>({id:p.user_id,name:p.username,ready:false})),state=games[mode.kind].start(mode.options);
+   const insert=sql("INSERT INTO chroma_rooms_v2(id,kind,owner,seats,state,updated) SELECT ?,?,?,?,?,? WHERE (SELECT count(*) FROM chess_queue q JOIN accounts a ON a.id=q.user_id WHERE q.user_id IN ("+ph+") AND q.mode=? AND q.room_id IS NULL AND q.seen>=? AND "+queueEligible+")=? AND NOT EXISTS(SELECT 1 FROM c12_blocks WHERE owner IN ("+ph+") AND target IN ("+ph+"))",code,mode.kind,seats[0].id,JSON.stringify(seats),JSON.stringify(state),now,...users,entry.mode,cutoff,now,mode.size,...users,...users);
+   const assign=sql('UPDATE chess_queue SET room_id=?,seen=? WHERE user_id IN ('+ph+') AND room_id IS NULL AND EXISTS(SELECT 1 FROM chroma_rooms_v2 WHERE id=?)',code,now,...users,code);
+   await db.batch([insert,assign]);
+   const found=await matched(await own());if(found)return found;
+  }
+ }
+ const count=await sql('SELECT count(*) AS n FROM chess_queue WHERE mode=? AND room_id IS NULL AND seen>=?',entry.mode,cutoff).first();
+ return reply(200,{status:'waiting',mode:entry.mode,waiting:count.n,needed:mode.size,joined:entry.joined});
+}
 export async function roomsV2Route(req,env,url,user,{reply,fail,body,limited,id}){
  if(url.pathname!=='/api/rooms/v2')return null;
  if(!user)return fail(401,'Sign in required.');
@@ -46,6 +107,7 @@ export async function roomsV2Route(req,env,url,user,{reply,fail,body,limited,id}
  if(await limited(db,req,'rooms-v2:'+user.id,120))return fail(429,'Too many room actions.');
  let input;try{input=await body(req,4000);}catch(e){return fail(400,e.message);}
  if(!input||typeof input!=='object')return fail(400,'Invalid action.');
+ if(['queue-start','queue-poll','queue-cancel','queue-ack'].includes(input.action))return chessQueue(db,user,input,now,{reply,fail,id,get,unpack,view});
  if(input.action==='create'){
   if(!Object.hasOwn(games,input.kind))return fail(400,'Unknown game.');
   await db.prepare('DELETE FROM chroma_rooms_v2 WHERE updated<=?').bind(now-ttl).run();

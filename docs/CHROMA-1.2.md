@@ -74,3 +74,6 @@ Reality Override adds Stockfish-assisted white moves and autoplay, real null-mov
 
 ### Piece editor
 Admin bot games have an independent local fairy-chess sandbox, initialized from the live board. The editor supports white/black summons, actual 2×2 colossal knights, cardinal four-way kings, Cirno Fumo (teleport and ice shards), Mahoraga (adaptation and wheel strike), Dragon, and standard pieces. Sandbox win condition is king capture, without check/castling/en passant. Stockfish is queried only for compatible proxy positions and legal moves; a variant-aware heuristic handles incompatible positions. Exit restores the unmodified standard game. Existing online admin features are unchanged.
+
+### Chess studio and matchmaking
+Chess now uses a board-first layout inspired by the provided reference, with bot selection, original avatars, private/local play and public queues. Classic (2), Quad free-for-all (4) and Quad teams (4) use atomic D1 room creation/assignment, blocked-pair filtering, 35-second waiting-ticket expiry and cancelable polling. Matched players enter a room and ready up. Matches are unrated. Continue restores the latest local bot game during the current Apps session.

@@ -12,43 +12,104 @@ const button=(text,fn,cls='apps-button')=>{const b=el('button',text,cls);b.type=
 const games=[["chess","Chess","Classic · Four-player · Bots","♞"],["2048","2048","Puzzle · Solo","2048"],["connect4","Connect 4","Strategy · 1–2 players","●"],["stack","Stack","Arcade · Solo","▰"],["mines","Minesweeper","Puzzle · Solo","✳"],["blockfall","Tetris","Arcade · Solo","▦"]];
 const glyph={w:{k:'♔',q:'♕',r:'♖',b:'♗',n:'♘',p:'♙'},b:{k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'}};
 export function mountApps(stage,{api,user,initial,onRoom=()=>{}}){
- const root=el('section',null,'apps-shell');stage.append(root);let dispose=()=>{};
+ const root=el('section',null,'apps-shell');stage.append(root);let dispose=()=>{},savedBot=null;
  const observer=new MutationObserver(()=>{if(!root.isConnected){dispose();observer.disconnect();}});observer.observe(stage,{childList:true});
- function show(){dispose();onRoom(null);dispose=()=>{};root.replaceChildren();const head=el('header',null,'apps-heading');head.append(el('p','CHROMA ARCADE'),el('h1','Apps+'),el('span','Play solo or challenge someone.'));root.append(head);
+ function show(){dispose();root.classList.remove('chess-wide');onRoom(null);dispose=()=>{};root.replaceChildren();const head=el('header',null,'apps-heading');head.append(el('p','CHROMA ARCADE'),el('h1','Apps+'),el('span','Play solo or challenge someone.'));root.append(head);
  const filters=el('div',null,'apps-library-filters'),search=el('input');search.type='search';search.placeholder='Find a game';search.setAttribute('aria-label','Find a game');let category='all';const grid=el('div',null,'apps-grid');const filterButtons=[];for(const [id,label] of [['all','All games'],['multi','Multiplayer'],['solo','Solo']]){const b=button(label,()=>{category=id;filter();});b.dataset.filter=id;filterButtons.push(b);filters.append(b);}filters.append(search);root.append(filters);for(const [id,title,desc,symbol] of games){const card=button('',()=>id==='chess'?chessHub():launch(id,title),'apps-card');card.dataset.game=id;const icon=el('span',symbol,'apps-symbol');if(id==='stack'||id==='blockfall'){icon.textContent='';icon.setAttribute('aria-hidden','true');icon.append(el('i',null,'arcade-card-art'));}const info=el('div',null,'apps-card-info');info.append(el('strong',title),el('small',desc));card.append(icon,info,el('span','Play ›','apps-card-play'));grid.append(card);}root.append(grid);const empty=el('p','No games match your search.','apps-hint');empty.hidden=true;root.append(empty);function filter(){let count=0;for(const card of grid.children){const multi=['chess','connect4','quad'].includes(card.dataset.game);card.hidden=!(category==='all'||(category==='multi'?multi:!multi))||!card.textContent.toLowerCase().includes(search.value.trim().toLowerCase());if(!card.hidden)count++;}empty.hidden=!!count;for(const b of filterButtons){b.classList.toggle('active',b.dataset.filter===category);b.setAttribute('aria-pressed',String(b.dataset.filter===category));}}search.oninput=filter;filter();}
  function chessHub(){
-  dispose();dispose=()=>{};onRoom(null);root.replaceChildren();
-  const header=el('header',null,'chess-hub-head'),back=button('‹ Apps',show),hero=el('div',null,'chess-hub-hero'),art=el('img');art.src='/assets/games/pieces/wN.svg';art.alt='';hero.append(art);
-  const copy=el('div');copy.append(el('p','CHROMA / CHESS'),el('h1','Chess'),el('span','Classic games, four-player battles, and Stockfish opponents.'));header.append(back,copy,hero);root.append(header);
-  const modes=el('div',null,'chess-mode-grid');
-  for(const [title,desc,icon,run] of [['Classic chess','Local or online · 2 players','wK',()=>launch('chess','Classic Chess')],['Quad Chess','Free-for-all or teams · 4 players','bQ',()=>launch('quad','Quad Chess')],['Play a bot','Five opponents · engine-powered','wN',()=>bots.scrollIntoView({block:'start',behavior:'smooth'})]]){
-   const b=button('',run,'chess-mode');const image=el('img');image.src='/assets/games/pieces/'+icon+'.svg';image.alt='';const label=el('div');label.append(el('strong',title),el('small',desc));b.append(image,label,el('span','›'));modes.append(b);
+  dispose();dispose=()=>{};onRoom(null);root.replaceChildren();root.classList.add('chess-wide');
+  const header=el('header',null,'chess-studio-header');header.append(button('‹ Apps',show),el('h2','Chess'));root.append(header);
+  const layout=el('div',null,'chess-studio'),left=el('div',null,'chess-studio-board'),right=el('section',null,'chess-studio-panel'),top=el('div',null,'studio-player'),bottom=el('div',null,'studio-player'),board=el('div',null,'studio-preview');
+  left.append(top,board,bottom);layout.append(left,right);root.append(layout);
+  const avatar=(bot)=>{const img=el('img',null,'studio-avatar');img.src='/assets/games/bots/'+bot.id+'.svg';img.alt='';return img;};
+  const heading=el('header',null,'studio-panel-title'),tabs=el('div',null,'studio-tabs'),body=el('div',null,'studio-panel-body');right.append(heading,tabs,body);
+  let tab='bots',selected=savedBot?.bot||chessBots[0],rating=savedBot?.bot.id==='stockfish'?savedBot.elo:1500,mode='classic',closed=false,queueing=false,pending=false,startedAt=0,timer=null,clock=null,chain=Promise.resolve(),queueMessage='',waiting=0,need=2;
+  const modes=[['classic','Classic','2 players'],['quad','Quad Chess','4 players · Free for all'],['teams','Quad Teams','4 players · 2v2']];
+  const buttons=new Map();
+  const queueStatus=el('div',null,'studio-queue-status'),queueAction=button('Find match',()=>toggleQueue(),'studio-primary');
+  function paintBoard(){
+   let game=new Chess();if(savedBot?.bot.id===selected.id){try{for(const san of savedBot.moves)game.move(san);}catch{game=new Chess();}}
+   top.replaceChildren(avatar(selected),el('div'));top.lastChild.append(el('strong',tab==='bots'?selected.name:'Opponent'),el('small',tab==='bots'?(selected.id==='stockfish'?rating:selected.elo).toLocaleString()+' Elo':'Waiting for match'));
+   bottom.replaceChildren(el('img',null,'studio-avatar studio-self'),el('div'));bottom.firstChild.src='/assets/games/pieces/wP.svg';bottom.firstChild.alt='';bottom.lastChild.append(el('strong',user?.username||'You'),el('small','White'));
+   board.replaceChildren();for(const [r,row] of game.board().entries())for(const [c,piece] of row.entries()){
+    const square=el('div',null,'studio-square');square.classList.toggle('dark',(r+c)%2===1);if(piece){const image=el('img');image.src='/assets/games/pieces/'+piece.color+piece.type.toUpperCase()+'.svg';image.alt='';square.append(image);}if(c===0)square.append(el('small',String(8-r),'rank'));if(r===7)square.append(el('small','abcdefgh'[c],'file'));board.append(square);
+   }
   }
-  root.append(modes);
-  const bots=el('section',null,'chess-bot-section');bots.append(el('h2','Choose your opponent'),el('p','Character ratings are difficulty labels; Stockfish uses its native rating range where supported.','apps-hint'));
-  const grid=el('div',null,'chess-bot-grid');
-  for(const bot of chessBots){
-   const card=el('article',null,'chess-bot-card');card.dataset.bot=bot.id;
-   const avatar=el('div',bot.icon,'chess-bot-avatar'),name=el('div',null,'chess-bot-name');name.append(el('strong',bot.name),el('span',bot.id==='stockfish'?'Custom Elo':bot.elo.toLocaleString()+' Elo'));
-   card.append(avatar,name,el('p',bot.tag));let input=null;
-   if(bot.id==='stockfish'){input=el('input');input.type='number';input.min='1';input.max='25000';input.step='1';input.value='1500';input.required=true;input.setAttribute('aria-label','Target Elo');card.append(input);}
-   const play=button('Play',()=>{const rating=input?Number(input.value):bot.elo;if(!Number.isInteger(rating)||rating<1||rating>25000){input?.reportValidity();return;}launch('chess',bot.name+' · '+rating.toLocaleString(),null,{bot,elo:rating});},'apps-button bot-play');card.append(play);grid.append(card);
+  function enqueue(payload){const result=chain.then(()=>api('/api/rooms/v2',payload));chain=result.catch(()=>{});return result;}
+  function clearQueue(){clearInterval(timer);timer=null;clearInterval(clock);clock=null;}
+  function paintQueue(){
+   if(closed||tab!=='online')return;
+   const elapsed=Math.max(0,Math.floor((Date.now()-startedAt)/1000));
+   queueStatus.replaceChildren(el('strong',queueMessage||(queueing?'Searching for players…':'Ready to find a match')),el('span',queueing?Math.floor(elapsed/60)+':'+String(elapsed%60).padStart(2,'0')+' · '+waiting+' in queue · '+need+' needed':'Unrated · Members only'));
+   queueAction.textContent=pending?'Please wait…':queueing?'Cancel search':'Find match';queueAction.disabled=pending;queueAction.classList.toggle('cancel',queueing);
+   for(const b of body.querySelectorAll('.studio-mode'))b.disabled=queueing||pending;
   }
-  bots.append(grid,el('small','Stockfish 19 Lite · Ratings outside its native range are simulated or maximum strength.','chess-engine-credit'));root.append(bots);
+  function found(room){
+   queueing=false;pending=false;clearQueue();if(closed)return;
+   launch(room.kind,room.kind==='quad'?'Quad Chess':'Classic Chess',room.id);
+  }
+  function accept(data){
+   if(closed)return;if(data.status==='matched'&&data.room){found(data.room);return;}
+   if(data.status==='waiting'){queueing=true;waiting=data.waiting;need=data.needed;startedAt=data.joined||startedAt;queueMessage='';}
+   else{queueing=false;clearQueue();queueMessage='Search ended. You can queue again.';}
+   paintQueue();
+  }
+  async function poll(){
+   if(closed||!queueing||pending||document.hidden)return;pending=true;
+   try{accept(await enqueue({action:'queue-poll'}));}catch(e){queueMessage=e.message;}finally{pending=false;paintQueue();}
+  }
+  async function toggleQueue(){
+   if(pending||closed)return;
+   pending=true;paintQueue();
+   try{
+    if(queueing){const data=await enqueue({action:'queue-cancel'});accept(data);if(data.status!=='matched')queueMessage='Search canceled.';}
+    else{startedAt=Date.now();queueMessage='Joining queue…';accept(await enqueue({action:'queue-start',mode}));if(queueing){clearQueue();timer=setInterval(poll,3000);clock=setInterval(paintQueue,1000);}}
+   }catch(e){queueMessage=e.message;}finally{pending=false;paintQueue();}
+  }
+  function paint(){
+   for(const [key,b] of buttons){b.classList.toggle('active',key===tab);b.setAttribute('aria-selected',String(key===tab));}
+   heading.textContent=tab==='bots'?'Play Bots':tab==='online'?'Play Online':'Private & Local';
+   body.replaceChildren();paintBoard();
+   if(tab==='bots'){
+    const hero=el('div',null,'studio-bot-profile');hero.append(avatar(selected),el('div'));hero.lastChild.append(el('h3',selected.name),el('p',selected.tag),el('small',(selected.id==='stockfish'?rating:selected.elo).toLocaleString()+' Elo'));
+    body.append(hero);
+    const list=el('div',null,'studio-bot-list');for(const bot of chessBots){
+     const row=button('',()=>{selected=bot;paint();},'studio-bot-row');row.classList.toggle('active',selected.id===bot.id);row.append(avatar(bot),el('strong',bot.name),el('span',bot.id==='stockfish'?'Custom Elo':bot.elo.toLocaleString()),el('small','›'));list.append(row);
+    }
+    body.append(list);
+    if(selected.id==='stockfish'){const label=el('label',null,'studio-rating'),input=el('input');input.type='number';input.min='1';input.max='25000';input.step='1';input.value=rating;input.oninput=()=>{rating=Number(input.value);};label.append(el('span','Target Elo'),input);body.append(label);}
+    const footer=el('div',null,'studio-footer'),newGame=button('New Game',()=>{const elo=selected.id==='stockfish'?rating:selected.elo;if(!Number.isInteger(elo)||elo<1||elo>25000){const field=body.querySelector('input');field?.reportValidity();return;}launch('chess',selected.name+' · '+elo.toLocaleString(),null,{bot:selected,elo});},'studio-primary');
+    const resume=button('Continue',()=>{if(!savedBot||savedBot.bot.id!==selected.id)return;launch('chess',savedBot.bot.name+' · '+savedBot.elo.toLocaleString(),null,savedBot);},'studio-secondary');
+    resume.disabled=!savedBot||savedBot.bot.id!==selected.id;if(!resume.disabled){newGame.className='studio-secondary';resume.className='studio-primary';}footer.append(newGame,resume);body.append(footer,el('p','Stockfish 19 Lite · Character Elo labels are not calibrated ratings.','studio-footnote'));
+   }else if(tab==='online'){
+    body.append(el('h3','Find a match'),el('p','Choose a queue. You will enter the lobby as soon as enough compatible players join.','studio-footnote'));
+    const list=el('div',null,'studio-bot-list');for(const [id,title,desc] of modes){const b=button('',()=>{mode=id;need=id==='classic'?2:4;paint();},'studio-bot-row studio-mode');b.classList.toggle('active',mode===id);const icon=el('img');icon.src='/assets/games/pieces/'+(id==='classic'?'wK':'bQ')+'.svg';icon.alt='';const text=el('div');text.append(el('strong',title),el('small',desc));b.append(icon,text,el('span','›'));list.append(b);}
+    body.append(list,queueStatus,queueAction);paintQueue();
+   }else{
+    const list=el('div',null,'studio-bot-list');
+    for(const [title,desc,icon,run] of [['Classic Chess','Local game or private room','wK',()=>launch('chess','Classic Chess')],['Quad Chess','Free for all or teams','bQ',()=>launch('quad','Quad Chess')]]){
+     const b=button('',run,'studio-bot-row');const image=el('img');image.src='/assets/games/pieces/'+icon+'.svg';image.alt='';const copy=el('div');copy.append(el('strong',title),el('small',desc));b.append(image,copy,el('span','›'));list.append(b);}
+    body.append(list,el('p','Invite friends or join using a room code.','studio-footnote'));
+   }
+  }
+  for(const [id,label] of [['bots','Bots'],['online','Online'],['private','Private / Local']]){const b=button(label,()=>{if((queueing||pending)&&id!=='online')return;tab=id;paint();},'studio-tab');buttons.set(id,b);tabs.append(b);}
+  dispose=()=>{closed=true;clearQueue();if(queueing||pending)enqueue({action:'queue-cancel'}).catch(()=>{});};
+  paint();
  }
- function launch(kind,title,roomId=null,botConfig=null){dispose();root.replaceChildren();const header=el('header',null,'apps-game-header'),area=el('div',null,'apps-game-area');header.append(button(kind==='chess'||kind==='quad'?'‹ Chess':'‹ Apps',kind==='chess'||kind==='quad'?chessHub:show),el('h2',title));root.append(header,area);dispose=kind==='blockfall'?playTetris(area):kind==='mines'?playMines(area):kind==='quad'?playQuad(area,api,{roomId,onRoom}):kind==='2048'?play2048(area):kind==='stack'?playStack(area):playMatch(area,kind,api,{roomId,onRoom,user,botConfig});}
+ function launch(kind,title,roomId=null,botConfig=null){dispose();root.classList.toggle('chess-wide',kind==='chess'||kind==='quad');root.replaceChildren();const header=el('header',null,'apps-game-header'),area=el('div',null,'apps-game-area');header.append(button(kind==='chess'||kind==='quad'?'‹ Chess':'‹ Apps',kind==='chess'||kind==='quad'?chessHub:show),el('h2',title));root.append(header,area);dispose=kind==='blockfall'?playTetris(area):kind==='mines'?playMines(area):kind==='quad'?playQuad(area,api,{roomId,onRoom}):kind==='2048'?play2048(area):kind==='stack'?playStack(area):playMatch(area,kind,api,{roomId,onRoom,user,botConfig,onSave:config=>{savedBot=config;}});}
  const game=initial&&games.find(g=>g[0]===initial.kind);if(initial?.kind==='quad')launch('quad','Quad Chess',initial.id);else if(game)launch(game[0],game[1],initial.id);else show();
 }
-function playMatch(area,kind,api,{roomId,onRoom,user,botConfig}={}){
+function playMatch(area,kind,api,{roomId,onRoom,user,botConfig,onSave}={}){
  const toolbar=el('div',null,'apps-toolbar'),status=el('p','','apps-status'),board=el('div',null,kind==='chess'?'apps-chess':'apps-connect'),lobby=el('div',null,'apps-lobby'),code=el('input'),share=el('p','','apps-room-code');code.placeholder='Room code';code.setAttribute('aria-label','Multiplayer room code');code.maxLength=24;
  let room=null,chess=new Chess(),cells=Array(42).fill(0),turn=1,selected=null,busy=false,disposed=false,polling=false,computer=!!botConfig,aiTimer,pending=null,replay=null,flipped=false;
+ if(kind==='chess'&&botConfig?.moves){try{for(const san of botConfig.moves)chess.move(san);}catch{chess=new Chess();}}
  const history=el('div',null,'chess-history'),promo=el('div',null,'chess-promotion'),seats=el('div',null,'match-seats'),match=el('div',null,'match-surface'),boardWrap=el('div',null,'match-board-wrap');let lastColumn=null,activeBot=botConfig?.bot||chessBots[4],botElo=botConfig?.elo||1500,botJob=null,reviewJob=null,reviewKey='',lastReview=null,engineError='',localEffect=null,localEvent='',botPaused=false,ownerJob=null,autoPilot=false,autoTimer=null,weakBot=false,boardStyle='normal',effectMap=new Map(),ownerLog=[],armoryDispose=null;const chaosNotice=el('p','','chaos-notice'),ownerPanel=el('details',null,'chess-owner-panel'),ownerBody=el('div',null,'chess-owner-body');ownerPanel.append(el('summary','♛ Owner Panel'),ownerBody);ownerPanel.hidden=true;chaosNotice.hidden=true;match.prepend(chaosNotice);
  function cancelEngine(){clearTimeout(autoTimer);autoTimer=null;ownerJob?.abort();ownerJob=null;botJob?.abort();botJob=null;reviewJob?.abort();reviewJob=null;reviewKey='';lastReview=null;engineError='';}
  function reset(){localEffect=null;localEvent='';botPaused=false;autoPilot=false;weakBot=false;boardStyle='normal';effectMap.clear();ownerLog=[];cancelEngine();if(kind==='chess'&&computer)warmStockfish();clearTimeout(aiTimer);room=null;chess=new Chess();cells=Array(42).fill(0);turn=1;selected=null;pending=null;replay=null;lastColumn=null;draw();}
  toolbar.append(button('Local game',()=>{if(!busy&&!room){computer=false;reset();}}),button(kind==='chess'?'New bot game':'Vs computer',()=>{if(!busy&&!room){computer=true;reset();}}));
  const create=button('Create online room',()=>roomAction({action:'create',kind})),join=button('Join room',()=>roomAction({action:'join',kind,id:code.value.trim().toLowerCase()})),ready=button('Ready',()=>roomAction({action:'ready'})),leave=button('Leave lobby',()=>roomAction({action:'leave'})),resign=button('Resign',()=>{if(confirm('Resign this match?'))roomAction({action:'resign'});}),rematch=button('Vote rematch',()=>roomAction({action:'rematch'})),copy=button('Copy room code',()=>{if(room)navigator.clipboard.writeText(room.id).catch(()=>{status.textContent='Select and copy the room code.';});});
- const invite=button('Invite player',()=>openInvitePicker(area,api,{kind,getRoom:()=>room,onRoom:adopt}));invite.classList.add('apps-invite-button');const advanced=el('details',null,'match-advanced');advanced.append(el('summary','Room code & more'),create,code,join,copy);lobby.append(invite,ready,leave,resign,rematch,advanced,share);boardWrap.append(board,promo);match.append(seats,status,boardWrap);const analysis=el('section',null,'chess-review'),reviewTitle=el('h3','Move review'),reviewContent=el('div',null,'chess-review-content'),reviewButton=button('Analyze move',()=>{reviewKey='';analyze(model(),replay??model().history().length);});analysis.append(reviewTitle,reviewContent,reviewButton);
- if(kind==='chess'){area.classList.add('chess-match-area');const workspace=el('div',null,'chess-workspace'),side=el('aside',null,'chess-match-side');side.append(ownerPanel,analysis,history);workspace.append(match,side);area.append(toolbar,lobby,workspace);}else{area.append(toolbar,lobby,match);}
+ const invite=button('Invite player',()=>openInvitePicker(area,api,{kind,getRoom:()=>room,onRoom:adopt}));invite.classList.add('apps-invite-button');const advanced=el('details',null,'match-advanced');advanced.append(el('summary','Room code & more'),create,code,join,copy);lobby.append(invite,ready,leave,resign,rematch,advanced,share);boardWrap.append(board,promo);const upperSeat=el('div',null,'studio-match-player'),lowerSeat=el('div',null,'studio-match-player');if(kind==='chess')match.append(upperSeat,boardWrap,lowerSeat,status);else match.append(seats,status,boardWrap);const analysis=el('section',null,'chess-review'),reviewTitle=el('h3','Move review'),reviewContent=el('div',null,'chess-review-content'),reviewButton=button('Analyze move',()=>{reviewKey='';analyze(model(),replay??model().history().length);});analysis.append(reviewTitle,reviewContent,reviewButton);
+ if(kind==='chess'){area.classList.add('chess-match-area');const workspace=el('div',null,'chess-workspace'),side=el('aside',null,'chess-match-side');const panelHead=el('header',roomId?'Online chess':botConfig?'Play Bots':'Classic Chess','studio-panel-title'),gameControls=el('div',null,'studio-game-controls');gameControls.append(toolbar,lobby);side.append(panelHead,gameControls,ownerPanel,history,analysis);workspace.append(match,side);area.append(workspace);}else{area.append(toolbar,lobby,match);}
  if(kind==='chess'){toolbar.append(button('Flip board',()=>{flipped=!flipped;draw();}),button('Copy PGN',()=>{navigator.clipboard?.writeText(model().pgn()).catch(()=>{status.textContent='Clipboard unavailable.';});}),button('Undo local',()=>{if(room||busy)return;cancelEngine();clearTimeout(aiTimer);chess.undo();if(computer&&chess.turn()==='b')chess.undo();selected=null;pending=null;replay=null;draw();if(chess.history().length)analyze(chess,chess.history().length);}));}
  function adopt(value){if(disposed)return;if(botJob||reviewJob||ownerJob||autoTimer)cancelEngine();autoPilot=false;botPaused=false;weakBot=false;effectMap.clear();boardStyle='normal';if(!value){onRoom?.(null);reset();return;}if(value.kind!==kind){status.textContent='This room is for a different game.';return;}onRoom?.({kind:value.kind,id:value.id});const changed=!room||room.version!==value.version;room={...value,host:value.seats[0]?.name,guest:value.seats[1]?.name,player:value.player+1,state:{...value.state,turn:value.state.turn+1}};computer=false;if(changed){selected=null;pending=null;replay=null;draw();}}
  async function roomAction(payload){if(busy||disposed)return;busy=true;clearTimeout(aiTimer);try{const data=await api('/api/rooms/v2',{...(room?{id:room.id,version:room.version}:{}),...payload});if(!disposed)adopt(data.room);}catch(e){status.textContent=e.message;}finally{busy=false;}}
@@ -135,7 +196,7 @@ function playMatch(area,kind,api,{roomId,onRoom,user,botConfig}={}){
   const result=room?room.state.result:kind==='chess'?(game.isCheckmate()?3-player:game.isDraw()?3:0):connectWinner(game);
   const canMove=replay===null&&!pending&&!result&&!ownerJob&&(!room?(!computer||player===1):room.started&&room.player===player),name=n=>kind==='chess'?(n===1?'White':'Black'):(n===1?'Coral':'Gold');
   status.textContent=result===3?'Draw':result?name(result)+' wins':room&&!room.started?'Waiting for both players to ready up…':name(player)+' to move'+(room?' · You are '+name(room.player):computer&&player===2?' · '+(kind==='chess'?activeBot.name:'Computer')+' thinking…':'');
-  share.textContent=room?'Room '+room.id:'';seats.replaceChildren();for(let n=1;n<=2;n++){const seat=el('div',null,'match-seat');seat.dataset.player=n;seat.classList.toggle('active',!result&&player===n&&(!room||room.started));const dot=el('span',kind==='chess'?(n===1?'♔':'♚'):'●','match-seat-icon'),copy=el('div');copy.append(el('strong',room?.seats[n-1]?.name||(!room?(computer&&n===2?(kind==='chess'?activeBot.name:'Computer'):name(n)):'Open seat')),el('small',room?(room.seats[n-1]?.ready?'Ready':room.seats[n-1]?'Not ready':'Waiting for player'):computer&&n===2&&kind==='chess'?botElo.toLocaleString()+' Elo':name(n)));seat.append(dot,copy);seats.append(seat);}advanced.hidden=!!room&&room.started;copy.hidden=!room;ready.hidden=!room||room.started;ready.textContent=room?.seats[room.player-1]?.ready?'Not ready':'Ready';leave.hidden=!room||room.started;resign.hidden=!room||!room.started||!!result;rematch.hidden=!room||!result;rematch.textContent=room?.seats[room.player-1]?.rematch?'Cancel rematch vote':'Vote rematch';create.disabled=join.disabled=!!room;invite.hidden=!!room&&(room.started||room.seats.length>=2);board.replaceChildren();
+  share.textContent=room?'Room '+room.id:'';seats.replaceChildren();for(let n=1;n<=2;n++){const seat=el('div',null,'match-seat');seat.dataset.player=n;seat.classList.toggle('active',!result&&player===n&&(!room||room.started));const dot=el('span',kind==='chess'?(n===1?'♔':'♚'):'●','match-seat-icon'),copy=el('div');copy.append(el('strong',room?.seats[n-1]?.name||(!room?(computer&&n===2?(kind==='chess'?activeBot.name:'Computer'):computer&&n===1?(user?.username||'You'):name(n)):'Open seat')),el('small',room?(room.seats[n-1]?.ready?'Ready':room.seats[n-1]?'Not ready':'Waiting for player'):computer&&n===2&&kind==='chess'?botElo.toLocaleString()+' Elo':name(n)));seat.append(dot,copy);if(kind==='chess'){const img=el('img',null,'studio-avatar');img.src=!room&&computer&&n===2?'/assets/games/bots/'+activeBot.id+'.svg':'/assets/games/pieces/'+(n===1?'wK':'bK')+'.svg';img.alt='';seat.replaceChild(img,dot);const captured=game.history({verbose:true}).filter(m=>m.color===(n===1?'w':'b')&&m.captured);const take=el('div',null,'studio-captures');for(const m of captured){const icon=el('img');icon.src='/assets/games/pieces/'+(n===1?'b':'w')+m.captured.toUpperCase()+'.svg';icon.alt='';take.append(icon);}copy.append(take);const reversed=!!(room?.player===2)!==flipped;(n===(reversed?1:2)?upperSeat:lowerSeat).replaceChildren(seat);}else seats.append(seat);}advanced.hidden=!!room&&room.started;copy.hidden=!room;ready.hidden=!room||room.started;ready.textContent=room?.seats[room.player-1]?.ready?'Not ready':'Ready';leave.hidden=!room||room.started;resign.hidden=!room||!room.started||!!result;rematch.hidden=!room||!result;rematch.textContent=room?.seats[room.player-1]?.rematch?'Cancel rematch vote':'Vote rematch';create.disabled=join.disabled=!!room;invite.hidden=!!room&&(room.started||room.seats.length>=2);board.replaceChildren();
   if(kind==='chess'){
    drawOwner(game,result);renderReview();board.dataset.skin=sandbox()?boardStyle:'normal';if(ownerJob)status.textContent='Stockfish is calculating your move…';else if(sandbox()&&botPaused&&player===1&&!result)status.textContent='Your turn · opponent frozen';
    const moves=game.history(),position=replay===null?game:new Chess();if(replay!==null)for(const san of moves.slice(0,replay))position.move(san);
@@ -165,7 +226,7 @@ function playMatch(area,kind,api,{roomId,onRoom,user,botConfig}={}){
  }
  const columnKey=e=>{if(kind!=='connect4'||disposed||!area.isConnected||document.getElementById('root')?.inert||/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target?.tagName||'')||e.target?.isContentEditable)return;const n=Number(e.key);if(n>=1&&n<=7){const target=board.querySelector('[data-column="'+(n-1)+'"]');if(target){e.preventDefault();target.click();}}};window.addEventListener('keydown',columnKey);
  const timer=setInterval(async()=>{if(disposed||!room||busy||polling||document.hidden)return;const current=room.id;polling=true;try{const data=await api('/api/rooms/v2?id='+encodeURIComponent(current));if(room?.id===current&&!busy&&data.room.version>room.version)adopt(data.room);}catch(e){status.textContent=e.message;}finally{polling=false;}},1500);
- if(kind==='chess'&&computer){warmStockfish();if(user?.role==='admin')ownerPanel.open=true;}draw();if(roomId)api('/api/rooms/v2?id='+encodeURIComponent(roomId)).then(data=>adopt(data.room)).catch(e=>{if(!disposed){status.textContent=e.message;onRoom?.(null);}});return ()=>{disposed=true;armoryDispose?.();cancelEngine();clearInterval(timer);clearTimeout(aiTimer);window.removeEventListener('keydown',columnKey);};
+ if(kind==='chess'&&computer){warmStockfish();}draw();if(roomId)api('/api/rooms/v2?id='+encodeURIComponent(roomId)).then(data=>{adopt(data.room);if(!disposed)api('/api/rooms/v2',{action:'queue-ack',id:roomId}).catch(()=>{});}).catch(e=>{if(!disposed){status.textContent=e.message;onRoom?.(null);}});return ()=>{if(kind==='chess'&&!room&&computer)onSave?.({bot:activeBot,elo:botElo,moves:chess.history()});disposed=true;armoryDispose?.();cancelEngine();clearInterval(timer);clearTimeout(aiTimer);window.removeEventListener('keydown',columnKey);};
 }
 function play2048(area){
  let cells,score,previous=null,touch,finished=false;

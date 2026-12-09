@@ -72,5 +72,5 @@ export function playQuad(area,api,{roomId,onRoom}={}){
   catch(e){notice.textContent=e.message;}
   finally{polling=false;}
  },1500);
- draw();if(roomId)api('/api/rooms/v2?id='+encodeURIComponent(roomId)).then(data=>adopt(data.room)).catch(e=>{if(!disposed){notice.textContent=e.message;onRoom?.(null);}});return ()=>{disposed=true;clearInterval(timer);};
+ draw();if(roomId)api('/api/rooms/v2?id='+encodeURIComponent(roomId)).then(data=>{adopt(data.room);if(!disposed)api('/api/rooms/v2',{action:'queue-ack',id:roomId}).catch(()=>{});}).catch(e=>{if(!disposed){notice.textContent=e.message;onRoom?.(null);}});return ()=>{disposed=true;clearInterval(timer);};
 }
