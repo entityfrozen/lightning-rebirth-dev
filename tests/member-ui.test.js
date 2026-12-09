@@ -16,6 +16,8 @@ test('invites are sent through private threads, not public chat',async()=>{
  assert.deepEqual(calls[0].data,{username:'friend',kind:'quad',roomId:'1234567890abcdef12345678'});
 });
 test('member directory deduplicates and marks failed requests partial',async()=>{
- const result=await loadMemberDirectory(async path=>{if(path.endsWith('=z'))throw Error('failed');return {members:path.endsWith('=a')?['Alice','alice']:[]};});
+ const result=await loadMemberDirectory(async path=>{if(path.startsWith('/api/connections/directory'))throw Object.assign(Error('Not found'),{status:404});if(path.endsWith('=z'))throw Error('failed');return {members:path.endsWith('=a')?['Alice','alice']:[]};});
  assert.deepEqual(result.names,['alice']);assert.equal(result.partial,true);
 });
+
+test('member directory uses paginated presence records',async()=>{const calls=[];const result=await loadMemberDirectory(async path=>{calls.push(path);return calls.length===1?{members:[{username:'Alice',online:true}],next:'Alice'}:{members:[{username:'Bob',online:false}],next:null};});assert.deepEqual(result.names,['Alice','Bob']);assert.deepEqual(result.records.map(m=>m.online),[true,false]);assert.equal(result.partial,false);assert.equal(calls.length,2);});

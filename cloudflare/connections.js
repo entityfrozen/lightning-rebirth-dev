@@ -41,6 +41,12 @@ export async function connectionsRoute(req,env,url,u,{reply,fail,body,limited,id
  const threadId=value=>typeof value==='string'&&/^[a-f0-9]{24}$/.test(value);
  const messageAccess=async mid=>threadId(mid)?first('SELECT m.* FROM c12_messages m JOIN c12_members x ON x.thread=m.thread AND x.user_id=? WHERE m.id=?',u.id,mid):null;
  if(req.method==='GET'){
+  if(path==='directory'){
+   const cursor=url.searchParams.get('after')||'';
+   if(cursor&&!/^[a-zA-Z0-9_]{3,20}$/.test(cursor))return fail(400,'Invalid directory cursor.');
+   const rows=await all("SELECT a.username, CASE WHEN coalesce(p.presence,1)=1 AND s.seen>? AND (a.id=? OR coalesce(p.visibility,'members')='members' OR (p.visibility='friends' AND EXISTS(SELECT 1 FROM c12_friends f WHERE f.a=min(a.id,?) AND f.b=max(a.id,?) AND f.accepted=1))) THEN 1 ELSE 0 END AS online FROM accounts a LEFT JOIN c12_profiles p ON p.user_id=a.id LEFT JOIN c12_presence s ON s.user_id=a.id WHERE a.username>? COLLATE NOCASE AND "+enabled+" AND NOT EXISTS(SELECT 1 FROM c12_blocks b WHERE (b.owner=? AND b.target=a.id) OR (b.target=? AND b.owner=a.id)) ORDER BY a.username COLLATE NOCASE LIMIT 201",now-90000,u.id,u.id,u.id,cursor,now,u.id,u.id);
+   return reply(200,{members:rows.slice(0,200).map(r=>({username:r.username,online:!!r.online})),next:rows.length>200?rows[199].username:null});
+  }
   if(path==='profile'){
    const name=url.searchParams.get('name'),person=name?await target(name):{id:u.id,username:u.username};
    if(!person||await blocked(u.id,person.id))return fail(404,'Profile unavailable.');

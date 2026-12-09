@@ -1,4 +1,4 @@
-import {localDay} from './community-format.js';
+import {localDay,messageText} from './community-format.js';
 import {openMemberActions,parseGameInvite,inviteCard} from './member-ui.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(text,fn)=>{const b=el('button',text,'c12-button');b.type='button';b.onclick=fn;return b;};
@@ -98,7 +98,7 @@ export function mountConnections(stage,api,user,back,initial={}){
     if(!grouped)content.append(meta);else article.setAttribute('aria-label',m.username+' · '+time.textContent);
     if(m.replyTo){const quoted=byId.get(m.replyTo);const quote=button('↳ '+(quoted?quoted.username+': '+quoted.text.slice(0,100):'Earlier message'),()=>{const target=[...log.querySelectorAll('.dm-message')].find(n=>n.dataset.messageId===m.replyTo);if(target){target.scrollIntoView({block:'center'});target.classList.add('dm-highlight');setTimeout(()=>target.classList.remove('dm-highlight'),1200);}});quote.className='dm-quote';content.append(quote);}
     const invitation=parseGameInvite(m.text);
-    if(invitation&&initial.onGame)content.append(inviteCard(invitation,m.mine,api,initial.onGame));else{const body=el('p',m.text,'dm-text');if(m.edited)body.append(el('small',' (edited)','dm-edited'));content.append(body);}
+    if(invitation&&initial.onGame)content.append(inviteCard(invitation,m.mine,api,initial.onGame));else{const body=messageText(m.text,user.username);body.className='dm-text';if(!m.mine&&body.querySelector('.mention-me'))article.classList.add('mentioned-me');if(m.edited)body.append(el('small',' (edited)','dm-edited'));content.append(body);}
     const reactions=el('div',null,'dm-reactions');
     const react=emoji=>action(async()=>{const r=m.reactions?.find(x=>x.emoji===emoji);await request('message',{id:m.id,action:'react',emoji,remove:!!r?.mine});await load();});
     for(const r of m.reactions||[]){const b=button(r.emoji+' '+r.count,()=>react(r.emoji));b.className='dm-reaction'+(r.mine?' active':'');b.setAttribute('aria-pressed',String(!!r.mine));reactions.append(b);}

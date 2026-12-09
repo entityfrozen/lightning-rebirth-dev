@@ -1,6 +1,6 @@
-import {mountMembers,openMemberActions} from './member-ui.js';
+import {mountMembers,openMemberActions,openQuickInvite,memberAvatar} from './member-ui.js';
 import {mountConnections} from './connections.js';
-import {localDay,groupMessage} from './community-format.js';
+import {localDay,groupMessage,messageText} from './community-format.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(text,cls='chroma-action')=>{const b=el('button',text,cls);b.type='button';return b;};
 const roleName=r=>({user:'Member',admin:'Admin',moderator:'Moderator',community_manager:'Community manager',account_manager:'Account manager',support_agent:'Support'})[r]||'Member';
@@ -28,10 +28,6 @@ const roomInfo={general:{title:'general',icon:'hash',description:'General conver
 const channelNames=['general','announcements','help','off-topic'];
 const seedRooms=()=>channelNames.map((id,i)=>({id,name:id,description:roomInfo[id].description,icon:roomInfo[id].icon,color:'neutral',staffOnly:id==='announcements',broadcast:id==='announcements',position:(i+1)*10}));
 const staffRoles=new Set(['moderator','community_manager','admin']);
-function messageText(value,username){
- const p=el('p'),pattern=/(^|[^a-zA-Z0-9_@])(@[a-zA-Z0-9_]{3,20})(?![a-zA-Z0-9_])/g;
- let last=0;for(const match of value.matchAll(pattern)){const start=match.index+match[1].length;p.append(document.createTextNode(value.slice(last,start)));const tag=el('span',match[2],'mention'+(match[2].slice(1).toLowerCase()===username.toLowerCase()?' mention-me':''));p.append(tag);last=start+match[2].length;}p.append(document.createTextNode(value.slice(last)));return p;
-}
 export function mountChat(stage,api,user,preferences={},account={}){
  const {section,head,body}=shell(stage,'Chat','');
  section.classList.add('community-shell');head.replaceChildren();
@@ -57,6 +53,7 @@ export function mountChat(stage,api,user,preferences={},account={}){
  const footer=el('div',null,'community-footer');const jump=button('↓ Latest messages','community-jump');jump.hidden=true;jump.onclick=()=>{log.scrollTop=log.scrollHeight;jump.hidden=true;};footer.append(jump,suggestions,notice,context,form);log.addEventListener('scroll',()=>{jump.hidden=log.scrollHeight-log.scrollTop-log.clientHeight<100;});main.append(roomHeader,tools,log,footer);layout.append(main);head.append(nav);body.append(layout);
  const openDM=thread=>{section.remove();mountConnections(stage,api,user,()=>mountChat(stage,api,user,preferences,account),{thread,onGame:account.onGame});};
  const memberPanel=mountMembers(layout,api,user,{onMessage:openDM,onGame:account.onGame});
+ const quickInvite=iconButton('Invite to a game','game','community-icon-action chat-invite');quickInvite.onclick=()=>openQuickInvite(section,api,account.onGame);quickInvite.hidden=!account.onGame;roomHeader.append(quickInvite);
  const memberToggle=button('Members','chat-qol-button chat-member-toggle');memberToggle.setAttribute('aria-expanded','false');memberToggle.onclick=()=>{const visible=layout.classList.toggle('members-open');memberToggle.setAttribute('aria-expanded',String(visible));};roomHeader.append(memberToggle);
  let memberHeartbeat=Date.now();api('/api/connections/presence',{}).catch(()=>{});
  function resizeInput(){input.style.height='auto';input.style.height=Math.min(input.scrollHeight,132)+'px';}
@@ -96,14 +93,14 @@ export function mountChat(stage,api,user,preferences={},account={}){
   card.append(foot);bubble.append(card);
  }
  function drawMessage(item,data,isInbox=false,grouped=false){
-  const own=!isInbox&&item.userId===user.id;const row=el('article',null,'community-message'+(isInbox?' inbox-message':'')+(own?' own':'')+(isInbox&&!item.isRead?' unread':'')+(grouped?' grouped':''));row.dataset.messageId=item.id;
+  const own=!isInbox&&item.userId===user.id;const row=el('article',null,'community-message'+(isInbox?' inbox-message':'')+(own?' own':'')+(isInbox&&!item.isRead?' unread':'')+(grouped?' grouped':''));row.dataset.messageId=item.id;const renderedText=messageText(item.text,user.username);if(renderedText.querySelector('.mention-me')&&!own)row.classList.add('mentioned-me');
   const showMember=()=>openMemberActions(section,api,user,item.username,{onMessage:openDM,onGame:account.onGame,onChange:memberPanel.refreshFriends});
-  const avatar=button((item.username||'?')[0].toUpperCase(),'social-avatar pf-chat-avatar'),wrap=el('div'),meta=el('div',null,'social-meta');avatar.setAttribute('aria-label','Actions for '+item.username);avatar.onclick=showMember;
+  const avatar=button((item.username||'?')[0].toUpperCase(),'social-avatar pf-chat-avatar'),wrap=el('div'),meta=el('div',null,'social-meta');avatar.setAttribute('aria-label','Actions for '+item.username);avatar.onclick=showMember;avatar.dataset.memberName=item.username;avatar.replaceChildren(memberAvatar(item.username,memberPanel.isOnline(item.username)));
   const author=button(item.username,'community-author');author.onclick=showMember;
   const time=el('time',new Date(item.createdAt).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}));time.dateTime=item.createdAt;
   meta.append(author);if(item.role!=='user'){const role=el('span',roleName(item.role),'social-role');role.dataset.role=item.role;meta.append(role);}meta.append(time);
   if(isInbox)meta.append(el('span',item.broadcast?'Announcement':'Mention in #'+(item.channelName||roomFor(item.channel).name),'inbox-kind'));
-  wrap.className='community-message-body';const bubble=el('div',null,'community-bubble');if(item.reply&&!isInbox){const quote=button(item.reply.username+(item.reply.text?' · '+item.reply.text:''),'chat-reply-quote');quote.onclick=()=>{const target=[...log.children].find(n=>n.dataset.messageId===item.reply.id);if(target){target.classList.add('message-focus');target.scrollIntoView({block:'center'});}else notice.textContent='The original message is not in this view.';};bubble.append(quote);}bubble.append(messageText(item.text,user.username));if(item.editedAt)bubble.append(el('small','(edited)','chat-edited'));if(item.pinnedAt)bubble.append(el('small','Pinned','chat-edited'));if(item.poll&&!isInbox)drawPoll(item,bubble,data);if(!grouped)wrap.append(meta);else{row.setAttribute('aria-label',item.username+' · '+time.textContent);}
+  wrap.className='community-message-body';const bubble=el('div',null,'community-bubble');if(item.reply&&!isInbox){const quote=button(item.reply.username+(item.reply.text?' · '+item.reply.text:''),'chat-reply-quote');quote.onclick=()=>{const target=[...log.children].find(n=>n.dataset.messageId===item.reply.id);if(target){target.classList.add('message-focus');target.scrollIntoView({block:'center'});}else notice.textContent='The original message is not in this view.';};bubble.append(quote);}bubble.append(renderedText);if(item.editedAt)bubble.append(el('small','(edited)','chat-edited'));if(item.pinnedAt)bubble.append(el('small','Pinned','chat-edited'));if(item.poll&&!isInbox)drawPoll(item,bubble,data);if(!grouped)wrap.append(meta);else{row.setAttribute('aria-label',item.username+' · '+time.textContent);}
   wrap.append(bubble);row.append(avatar,wrap);const actions=el('div',null,'community-message-actions');
   if(isInbox){const open=iconButton('Open message','arrow');open.onclick=async()=>{await read(item);if(section.isConnected){try{await loadRooms();}catch{}if(rooms.some(r=>r.id===item.channel))pick(item.channel,item.id);else notice.textContent='This channel is no longer available.';}};actions.append(open);if(!item.isRead){const done=iconButton('Mark read','check');done.onclick=async()=>{await read(item);refresh();};actions.append(done);}}
   else {
@@ -223,6 +220,6 @@ export function mountChat(stage,api,user,preferences={},account={}){
  };
 
  renderRooms(rooms,false);pick(account.initial==='inbox'?'inbox':channelNames.includes(preferences.chatChannel)?preferences.chatChannel:'general');loadRooms().catch(e=>{if(section.isConnected)notice.textContent=e.message;});refreshInboxCount();
- const timer=setInterval(()=>{if(!section.isConnected){clearInterval(timer);clearTimeout(typingTimer);clearTimeout(readTimer);return;}if(!document.hidden&&Date.now()-memberHeartbeat>30000){memberHeartbeat=Date.now();api('/api/connections/presence',{}).catch(()=>{});memberPanel.refreshFriends();}refresh();if(channel!=='inbox')refreshInboxCount();else loadRooms().catch(()=>{});scheduleRead();},5000);
+ const timer=setInterval(()=>{if(!section.isConnected){clearInterval(timer);clearTimeout(typingTimer);clearTimeout(readTimer);return;}if(!document.hidden&&Date.now()-memberHeartbeat>30000){memberHeartbeat=Date.now();api('/api/connections/presence',{}).catch(()=>{});memberPanel.refreshFriends().then(()=>{if(!section.isConnected)return;for(const avatar of log.querySelectorAll('[data-member-name]')){const name=avatar.dataset.memberName;avatar.replaceChildren(memberAvatar(name,memberPanel.isOnline(name)));}});}refresh();if(channel!=='inbox')refreshInboxCount();else loadRooms().catch(()=>{});scheduleRead();},5000);
 
 }

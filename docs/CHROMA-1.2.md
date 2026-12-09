@@ -59,3 +59,6 @@ Game invites now use a dedicated authenticated route for any eligible member, in
 
 ## Apps+ polish
 Reworked direct messages with grouped messages, conversation search, drafts, an emoji composer, reply/edit shortcuts and compact message actions. Apps+ adds library filtering, consistent game panels, player seats, better chess and Connect 4 boards, 2048 local best score and controls, and Minesweeper difficulty, timer, best time and number chording. Quad Chess ignores unchanged room polling responses to prevent board redraws. Existing games and room protocols are retained.
+
+## Chat polish and Chaos Chess
+Public chat shares the DM row style, highlights direct mentions, shows mention previews in notifications, and includes a quick game invite picker. The paginated member directory exposes online status only under existing privacy rules. Admins may create explicitly labeled Chaos Chess rooms with synchronized temporary piece resize, flip, glow, reset and legal opponent-move controls. Normal rooms are unaffected, and admin privileges are verified on the server.

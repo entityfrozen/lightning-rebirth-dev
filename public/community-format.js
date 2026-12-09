@@ -7,3 +7,8 @@ export function groupMessage(previous,item){
  const elapsed=Date.parse(item.createdAt)-Date.parse(previous.createdAt);
  return elapsed>=0&&elapsed<=300000;
 }
+
+export function messageText(value,username){
+ const p=document.createElement('p'),pattern=/(^|[^a-zA-Z0-9_@])(@[a-zA-Z0-9_]{3,20})(?![a-zA-Z0-9_])/g;
+ let last=0;for(const match of value.matchAll(pattern)){const start=match.index+match[1].length;p.append(document.createTextNode(value.slice(last,start)));const tag=document.createElement('span');tag.textContent=match[2];tag.className='mention'+(match[2].slice(1).toLowerCase()===username.toLowerCase()?' mention-me':'');p.append(tag);last=start+match[2].length;}p.append(document.createTextNode(value.slice(last)));return p;
+}

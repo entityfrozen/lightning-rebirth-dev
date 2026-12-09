@@ -22,7 +22,7 @@ export async function createInvitedRoom(api,kind,username,options={}){
  catch(e){try{await api('/api/rooms/v2',{action:'leave',id:room.id,version:room.version});}catch{}throw e;}
 }
 export function inviteCard(invite,mine,api,openGame){
- const card=el('div',null,'game-invite-card'),art=el('span',invite.kind==='connect4'?'●':'♞','game-invite-art');
+ const card=el('div',null,'game-invite-card'),art=el('span',invite.kind==='connect4'?'●':invite.kind==='quad'?'♛':'♞','game-invite-art');card.dataset.game=invite.kind;
  const copy=el('div',null,'game-invite-copy'),feedback=el('p','','game-invite-feedback');
  copy.append(el('small','GAME INVITATION'),el('strong',multiplayerGames[invite.kind]),el('span',mine?'Invitation sent':'You have been invited to play'));
  const join=button(mine?'Open lobby':'Join game',async()=>{
@@ -30,11 +30,12 @@ export function inviteCard(invite,mine,api,openGame){
   try{const {room}=await api('/api/rooms/v2',{action:'join',kind:invite.kind,id:invite.id});openGame(room);}
   catch(e){feedback.textContent=e.message;join.disabled=false;}
  },'member-action primary');
- card.append(art,copy,join,feedback);return card;
+ const hero=el('div',null,'invite-hero');hero.append(art,copy);card.append(hero,join,feedback);return card;
 }
 // The current server exposes a prefix search rather than a directory. Walk only
 // saturated prefixes, with bounded concurrency and an explicit partial result.
 export async function loadMemberDirectory(api,{limit=180,isActive=()=>true}={}){
+ try{const records=[];let after='';for(let page=0;page<25&&isActive();page++){const data=await api('/api/connections/directory'+(after?'?after='+encodeURIComponent(after):''));if(!Array.isArray(data.members)||data.members.some(m=>!m||typeof m.username!=='string'))throw Error('Invalid member directory response.');records.push(...data.members);after=data.next;if(!after)return {names:records.map(r=>r.username),records,partial:false};}return {names:records.map(r=>r.username),records,partial:!!after};}catch(error){if(error.status!==404)throw error;}
  const names=new Map(),queue=[...alphabet];let used=0,partial=false;
  while(queue.length&&used<limit&&isActive()){
   const batch=queue.splice(0,Math.min(5,limit-used));used+=batch.length;
@@ -58,11 +59,11 @@ function dialog(host,title){
  node.addEventListener('keydown',e=>{if(e.key==='Escape')node.close();});close.focus();
  return {node,body,notice,close:()=>node.close()};
 }
-function memberAvatar(name,online){
+export function memberAvatar(name,online){
  const box=el('span',name.slice(0,2).toUpperCase(),'member-avatar');
  let hash=0;for(const c of name.toLowerCase())hash=(hash*31+c.charCodeAt(0))>>>0;
  box.dataset.tone=String(hash%5);
- if(online){const dot=el('i',null,'member-online');dot.title='Online';box.append(dot);}
+ const dot=el('i',null,'member-online');dot.dataset.online=String(!!online);dot.title=online?'Online':'Offline or hidden';box.append(dot);
  return box;
 }
 export function openMemberActions(host,api,user,username,{onMessage,onGame,onChange}={}){
@@ -94,15 +95,16 @@ export function openMemberActions(host,api,user,username,{onMessage,onGame,onCha
    d.body.append(button('Add friend',()=>run(()=>change('request')),'member-action primary'));
   }
    if(onGame){
-    const label=el('p','Invite to a game','member-section-label');d.body.append(label);
+    const label=el('p','Play together','member-section-label'),choices=el('div',null,'member-game-grid');d.body.append(label,choices);
     for(const [kind,name] of Object.entries(multiplayerGames)){
-     d.body.append(button(name+'  ›',()=>run(async()=>{const room=await createInvitedRoom(api,kind,data.username);d.close();onGame(room);}), 'member-action game-choice'));
+     const choice=button('',()=>run(async()=>{const room=await createInvitedRoom(api,kind,data.username);d.close();onGame(room);}), 'member-action game-choice');choice.append(el('span',kind==='connect4'?'●':kind==='quad'?'♛':'♞'),el('strong',name),el('small','Invite ›'));choices.append(choice);
     }
    }
   d.body.append(button('Block',()=>{if(confirm('Block '+data.username+'?'))run(async()=>{await api('/api/connections/block',{username:data.username,action:'add'});await onChange?.();d.close();});},'member-action danger'));
  }
  load().catch(e=>{if(d.node.isConnected)d.notice.textContent=e.message;});
 }
+export function openQuickInvite(host,api,onRoom){const d=dialog(host,'Play together'),grid=el('div',null,'member-game-grid');d.body.append(el('p','Choose a game, then a member to invite.','member-notice'),grid);for(const [kind,name] of Object.entries(multiplayerGames)){const b=button('',()=>{d.close();openInvitePicker(host,api,{kind,getRoom:()=>null,onRoom:room=>{onRoom(room);}});},'member-action game-choice');b.append(el('span',kind==='connect4'?'●':kind==='quad'?'♛':'♞'),el('strong',name));grid.append(b);}}
 export function openInvitePicker(host,api,{kind,getRoom,options={},onRoom}){
  const d=dialog(host,'Invite to '+multiplayerGames[kind]),search=el('input'),list=el('div',null,'member-invite-list');
  search.type='search';search.placeholder='Find a member';search.setAttribute('aria-label','Find a member');
@@ -127,35 +129,35 @@ export function openInvitePicker(host,api,{kind,getRoom,options={},onRoom}){
   if(!list.children.length)list.append(el('p','No matching members.','member-notice'));
  }
  search.oninput=draw;
- Promise.all([loadMemberDirectory(api,{isActive:()=>d.node.isConnected}),api('/api/connections/people'),api('/api/connections/profile')]).then(([directory,data,self])=>{if(!d.node.isConnected)return;const excluded=new Set([self.username,...data.blocks.map(b=>b.username)].map(n=>n.toLowerCase()));const known=new Map(data.friends.map(f=>[f.username.toLowerCase(),f]));friends=[...new Map([...directory.names,...data.friends.map(f=>f.username)].map(n=>[n.toLowerCase(),n])).values()].filter(n=>!excluded.has(n.toLowerCase())).map(username=>({username,online:!!known.get(username.toLowerCase())?.online})).sort((a,b)=>Number(b.online)-Number(a.online)||a.username.localeCompare(b.username));d.notice.textContent=directory.partial?'Some members may be missing.':'';draw();}).catch(e=>{if(d.node.isConnected)d.notice.textContent=e.message;});
+ Promise.all([loadMemberDirectory(api,{isActive:()=>d.node.isConnected}),api('/api/connections/people'),api('/api/connections/profile')]).then(([directory,data,self])=>{if(!d.node.isConnected)return;const excluded=new Set([self.username,...data.blocks.map(b=>b.username)].map(n=>n.toLowerCase()));const known=new Map(data.friends.map(f=>[f.username.toLowerCase(),f]));friends=[...new Map([...directory.names,...data.friends.map(f=>f.username)].map(n=>[n.toLowerCase(),n])).values()].filter(n=>!excluded.has(n.toLowerCase())).map(username=>({username,online:!!(directory.records?.find(r=>r.username.toLowerCase()===username.toLowerCase())?.online??known.get(username.toLowerCase())?.online)})).sort((a,b)=>Number(b.online)-Number(a.online)||a.username.localeCompare(b.username));d.notice.textContent=directory.partial?'Some members may be missing.':'';draw();}).catch(e=>{if(d.node.isConnected)d.notice.textContent=e.message;});
 }
 export function mountMembers(host,api,user,actions){
  const aside=el('aside',null,'chat-members'),head=el('header',null,'chat-members-head'),title=el('h3','Members'),count=el('span','…'),refresh=button('↻',()=>load(),'member-refresh');
  refresh.setAttribute('aria-label','Refresh member list');head.append(title,count,refresh);
  const search=el('input');search.type='search';search.placeholder='Find a member';search.setAttribute('aria-label','Find a member');
  const list=el('div',null,'chat-members-list'),status=el('p','Loading members…','member-notice');aside.append(head,search,list,status);host.append(aside);
- let names=[],friends=[],blocks=new Set(),busy=false,partial=false;
+ let names=[],friends=[],blocks=new Set(),online=new Set(),busy=false,partial=false;
  const draw=()=>{
   if(!aside.isConnected)return;
   list.replaceChildren();const query=search.value.trim().toLowerCase();
   const relation=new Map(friends.map(f=>[f.username.toLowerCase(),f]));
   const visible=names.filter(n=>!blocks.has(n.toLowerCase())&&n.toLowerCase().includes(query));
   count.textContent=String(names.filter(n=>!blocks.has(n.toLowerCase())).length)+(partial?'+':'');
-  const groups=[['Online friends',visible.filter(n=>relation.get(n.toLowerCase())?.accepted&&relation.get(n.toLowerCase())?.online)],['Members',visible.filter(n=>!(relation.get(n.toLowerCase())?.accepted&&relation.get(n.toLowerCase())?.online))]];
+  const groups=[['Online',visible.filter(n=>online.has(n.toLowerCase()))],['Offline / hidden',visible.filter(n=>!online.has(n.toLowerCase()))]];
   for(const [label,items] of groups){if(!items.length)continue;list.append(el('h4',label+' — '+items.length));for(const name of items){
    const self=name.toLowerCase()===user.username.toLowerCase(),f=relation.get(name.toLowerCase()),row=button('',()=>openMemberActions(aside,api,user,name,{...actions,onChange:refreshFriends}),'chat-member-row');
-   row.disabled=self;row.append(memberAvatar(name,f?.accepted&&f.online),el('span',name),el('small',self?'You':f?.accepted?'Friend':''));list.append(row);
+   row.disabled=self;row.append(memberAvatar(name,online.has(name.toLowerCase())),el('span',name),el('small',self?'You':f?.accepted?'Friend':''));list.append(row);
   }}
   if(!visible.length)list.append(el('p',busy?'Loading…':'No matching members.','member-notice'));
  };
- async function refreshFriends(){try{const data=await api('/api/connections/people');friends=data.friends;blocks=new Set(data.blocks.map(b=>b.username.toLowerCase()));draw();}catch{}}
+ async function refreshFriends(){if(busy)return;await load();}
  async function load(){
   if(busy||!aside.isConnected)return;busy=true;refresh.disabled=true;status.textContent='Loading members…';
-  try{const data=await loadMemberDirectory(api,{isActive:()=>aside.isConnected});if(!aside.isConnected)return;names=[...new Map([...data.names,user.username].map(n=>[n.toLowerCase(),n])).values()].sort((a,b)=>a.localeCompare(b));partial=data.partial;status.textContent=partial?'Some members may be missing. Refresh to retry.':'';await refreshFriends();}
+  try{const data=await loadMemberDirectory(api,{isActive:()=>aside.isConnected});if(!aside.isConnected)return;names=[...new Map([...data.names,user.username].map(n=>[n.toLowerCase(),n])).values()].sort((a,b)=>a.localeCompare(b));partial=data.partial;online=new Set((data.records||[]).filter(r=>r.online).map(r=>r.username.toLowerCase()));const people=await api('/api/connections/people');friends=people.friends;blocks=new Set(people.blocks.map(b=>b.username.toLowerCase()));if(!data.records)for(const f of friends)if(f.online)online.add(f.username.toLowerCase());status.textContent=partial?'Some members may be missing. Refresh to retry.':'';}
   catch(e){status.textContent=e.message;}finally{busy=false;refresh.disabled=false;draw();}
  }
  search.oninput=draw;load();
- return {aside,refreshFriends};
+ return {aside,refreshFriends,isOnline:name=>online.has(name.toLowerCase())};
 }
 export async function mountMessagePrivacy(host,api){
  const box=el('section',null,'member-privacy'),notice=el('p','','member-notice');host.append(box);
