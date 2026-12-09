@@ -43,7 +43,7 @@ export function engineSearch(fen,{elo=null,depth=null,ms=700,multi=1,only=null,s
      if(elo!==null&&elo>=min&&elo<=max)send('setoption name UCI_Elo value '+Math.round(elo));
      send('isready');
     }else if(line==='readyok'&&phase==='ready'){
-     phase='search';send('position fen '+fen);send('go '+(only?'searchmoves '+only+' ':'')+(depth?'depth '+depth:'movetime '+ms));
+     phase='search';send('position fen '+fen);send('go '+(depth?'depth '+depth:'movetime '+ms)+(only?' searchmoves '+only:''));
     }else if(phase==='search'){
      const info=parseEngineInfo(line);if(info){const old=positions.get(info.rank);if(!old||old.depth<=info.depth)positions.set(info.rank,info);}
      const best=/^bestmove (\S+)/.exec(line);if(best){finish(null,{move:best[1],lines:[...positions.values()].sort((a,b)=>a.rank-b.rank),min,max});return;}
