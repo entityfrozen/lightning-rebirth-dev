@@ -65,3 +65,6 @@ Public chat shares the DM row style, highlights direct mentions, shows mention p
 
 ## Chess hub
 Classic, Quad Chess, and five bot choices share the Chess hub. Stockfish.js 19.0.1 lite single-threaded runs in a local Web Worker with pinned asset checksums. Beginner character Elo is a difficulty label and uses deliberately weak engine-ranked moves; Amare uses unrestricted engine strength. Move-review labels are estimated centipawn-loss categories, not Chess.com classifications. Live online analysis unlocks only after the game ends. The Owner Panel is available to seated admins in ordinary classic multiplayer rooms, and applied actions appear to both players. Former Chaos rooms remain compatible.
+
+### Faster Stockfish and bot owner controls
+Bot and review searches use separate reusable workers, prewarm the bot engine, and use short bounded search times. Amare's unrestricted search is intentionally capped at 650 ms per move for responsiveness (actual speed depends on the device). Admins can resize, flip, glow, pause and force legal replies in local bot matches; ordinary accounts do not receive these controls. Online owner powers still use the authenticated server route.
