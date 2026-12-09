@@ -149,7 +149,7 @@ function playMatch(area,kind,api,{roomId,onRoom,user,botConfig,onSave}={}){
   ownerPanel.classList.toggle('sandbox-console',!room);
   const banner=el('div',null,'owner-banner');banner.append(el('span','♛','owner-crown'),el('div'));banner.lastChild.append(el('strong',room?'Match operator':'Reality override'),el('small',room?'ONLINE · SERVER AUTHORIZED':'LOCAL SANDBOX · ADMIN EXCLUSIVE'));
   ownerBody.replaceChildren();
-  if(!room){const editor=button('Piece editor',openArmory,'owner-editor-entry');const icon=el('img');icon.src='/assets/games/armory/cirno.svg';icon.alt='';const label=el('div');label.append(el('strong','Summon pieces'),el('small','Custom pieces, teleport, remove, play'));editor.replaceChildren(icon,label,el('span','›'));ownerBody.append(editor);}
+  if(!room){const editor=button('Piece editor',openArmory,'owner-editor-entry');const icon=el('img');icon.src='/assets/games/armory/cirno.svg';icon.alt='';const label=el('div');label.append(el('strong','Summon pieces'),el('small','Custom pieces, teleport, remove, play'));editor.replaceChildren(icon,label,el('span','›'));ownerBody.append(editor);
    const brain=section('01 / GRANDMASTER','Stockfish plays your side'),grid=el('div',null,'owner-grid');
    const best=powerButton(ownerJob?'Calculating…':'Magnus move','Play the engine’s best move',()=>{replay=null;magnusMove();});best.disabled=!enabled||game.turn()!=='w'||!!ownerJob||!!pending;
    const auto=powerButton(autoPilot?'Autopilot ON':'Autopilot','Let Stockfish play every white turn',()=>{autoPilot=!autoPilot;if(!autoPilot){clearTimeout(autoTimer);autoTimer=null;ownerJob?.abort();ownerJob=null;}replay=null;draw();},autoPilot);auto.disabled=!enabled;

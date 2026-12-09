@@ -6,6 +6,8 @@ import {build} from 'vite';
 import {execFileSync} from 'node:child_process';
 import './assemble-media.js';
 import './assemble-games.js';
+// Catch unbalanced browser modules before the bundler runs.
+for(const path of ['public/apps.js','public/owner-armory.js','public/armory-rules.js','public/stockfish-engine.js','public/quad.js','cloudflare/rooms-v2.js'])execFileSync(process.execPath,['--check',fileURLToPath(new URL('../'+path,import.meta.url))],{stdio:'inherit'});
 const output=new URL('../pages-dist/',import.meta.url);
 await rm(output,{recursive:true,force:true});
 await mkdir(output,{recursive:true});
