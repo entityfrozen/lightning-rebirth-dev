@@ -97,6 +97,7 @@ export async function botMove(game,bot,elo,signal){
  result=await engineSearch(game.fen(),{elo:rating>=3200?null:rating,ms:bot.id==='amare'?650:rating>=3200?500:220,signal,lane:'bot'});
  const move=legal.find(m=>uciMove(m)===result.move);if(!move)throw Error('Stockfish did not return a legal move.');return move;
 }
+export async function ownerBestMove(game,signal){const result=await engineSearch(game.fen(),{ms:450,signal,lane:'owner'});const legal=game.moves({verbose:true});const move=legal.find(m=>uciMove(m)===result.move);if(!move)throw Error('No legal engine move found.');return move;}
 export async function reviewChessMove(fen,played,signal){
  const best=await engineSearch(fen,{ms:220,signal}),top=best.lines.find(l=>l.rank===1);
  if(!top)throw Error('Analysis unavailable.');

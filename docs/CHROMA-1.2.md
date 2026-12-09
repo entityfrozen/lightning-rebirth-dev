@@ -68,3 +68,6 @@ Classic, Quad Chess, and five bot choices share the Chess hub. Stockfish.js 19.0
 
 ### Faster Stockfish and bot owner controls
 Bot and review searches use separate reusable workers, prewarm the bot engine, and use short bounded search times. Amare's unrestricted search is intentionally capped at 650 ms per move for responsiveness (actual speed depends on the device). Admins can resize, flip, glow, pause and force legal replies in local bot matches; ordinary accounts do not receive these controls. Online owner powers still use the authenticated server route.
+
+### Admin bot sandbox
+Reality Override adds Stockfish-assisted white moves and autoplay, real null-move skips while the opponent is not in check, weak-move mode, rewind, persistent per-piece visuals and board skins. Null moves are recorded in history; the bot must escape checks normally to keep valid positions. All new engine and skip powers are local bot-only controls; existing online owner effects remain unchanged.
