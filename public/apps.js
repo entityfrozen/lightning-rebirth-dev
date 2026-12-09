@@ -1,5 +1,6 @@
 import {openInvitePicker} from './member-ui.js';
 import {chessBots,botMove,reviewChessMove,uciMove,warmStockfish,ownerBestMove} from './stockfish-engine.js';
+import {mountArmory} from './owner-armory.js';
 import {skipBotTurn,rewindBotTurn,weakestLegalMove} from './chess-sandbox.js';
 import {playTetris,playStack} from './arcade-extra.js';
 import {playMines} from './arcade-v2.js';
@@ -41,7 +42,7 @@ export function mountApps(stage,{api,user,initial,onRoom=()=>{}}){
 function playMatch(area,kind,api,{roomId,onRoom,user,botConfig}={}){
  const toolbar=el('div',null,'apps-toolbar'),status=el('p','','apps-status'),board=el('div',null,kind==='chess'?'apps-chess':'apps-connect'),lobby=el('div',null,'apps-lobby'),code=el('input'),share=el('p','','apps-room-code');code.placeholder='Room code';code.setAttribute('aria-label','Multiplayer room code');code.maxLength=24;
  let room=null,chess=new Chess(),cells=Array(42).fill(0),turn=1,selected=null,busy=false,disposed=false,polling=false,computer=!!botConfig,aiTimer,pending=null,replay=null,flipped=false;
- const history=el('div',null,'chess-history'),promo=el('div',null,'chess-promotion'),seats=el('div',null,'match-seats'),match=el('div',null,'match-surface'),boardWrap=el('div',null,'match-board-wrap');let lastColumn=null,activeBot=botConfig?.bot||chessBots[4],botElo=botConfig?.elo||1500,botJob=null,reviewJob=null,reviewKey='',lastReview=null,engineError='',localEffect=null,localEvent='',botPaused=false,ownerJob=null,autoPilot=false,autoTimer=null,weakBot=false,boardStyle='normal',effectMap=new Map(),ownerLog=[];const chaosNotice=el('p','','chaos-notice'),ownerPanel=el('details',null,'chess-owner-panel'),ownerBody=el('div',null,'chess-owner-body');ownerPanel.append(el('summary','♛ Owner Panel'),ownerBody);ownerPanel.hidden=true;chaosNotice.hidden=true;match.prepend(chaosNotice);
+ const history=el('div',null,'chess-history'),promo=el('div',null,'chess-promotion'),seats=el('div',null,'match-seats'),match=el('div',null,'match-surface'),boardWrap=el('div',null,'match-board-wrap');let lastColumn=null,activeBot=botConfig?.bot||chessBots[4],botElo=botConfig?.elo||1500,botJob=null,reviewJob=null,reviewKey='',lastReview=null,engineError='',localEffect=null,localEvent='',botPaused=false,ownerJob=null,autoPilot=false,autoTimer=null,weakBot=false,boardStyle='normal',effectMap=new Map(),ownerLog=[],armoryDispose=null;const chaosNotice=el('p','','chaos-notice'),ownerPanel=el('details',null,'chess-owner-panel'),ownerBody=el('div',null,'chess-owner-body');ownerPanel.append(el('summary','♛ Owner Panel'),ownerBody);ownerPanel.hidden=true;chaosNotice.hidden=true;match.prepend(chaosNotice);
  function cancelEngine(){clearTimeout(autoTimer);autoTimer=null;ownerJob?.abort();ownerJob=null;botJob?.abort();botJob=null;reviewJob?.abort();reviewJob=null;reviewKey='';lastReview=null;engineError='';}
  function reset(){localEffect=null;localEvent='';botPaused=false;autoPilot=false;weakBot=false;boardStyle='normal';effectMap.clear();ownerLog=[];cancelEngine();if(kind==='chess'&&computer)warmStockfish();clearTimeout(aiTimer);room=null;chess=new Chess();cells=Array(42).fill(0);turn=1;selected=null;pending=null;replay=null;lastColumn=null;draw();}
  toolbar.append(button('Local game',()=>{if(!busy&&!room){computer=false;reset();}}),button(kind==='chess'?'New bot game':'Vs computer',()=>{if(!busy&&!room){computer=true;reset();}}));
@@ -54,6 +55,7 @@ function playMatch(area,kind,api,{roomId,onRoom,user,botConfig}={}){
  function model(){if(room){if(kind==='chess'){const game=new Chess();for(const move of room.state.moves)game.move(move);return game;}return room.state.board;}return kind==='chess'?chess:cells;}
  let chosenSquare='b1',chosenMove='',size=5;
  const sandbox=()=>kind==='chess'&&!room&&computer&&user?.role==='admin';
+ function openArmory(){if(!sandbox()||armoryDispose)return;cancelEngine();autoPilot=false;const children=[...area.children];for(const child of children)child.hidden=true;armoryDispose=mountArmory(area,{game:chess,bot:activeBot,elo:botElo,onExit:()=>{armoryDispose=null;for(const child of children)child.hidden=false;draw();}});}
  function ownerEvent(text){localEvent=text;ownerLog.unshift(text);ownerLog=ownerLog.slice(0,5);}
  function stopBot(){botJob?.abort();botJob=null;engineError='';}
  function freezeTurn(){if(!sandbox()||!botPaused||chess.turn()!=='b')return false;if(!skipBotTurn(chess))return false;stopBot();ownerEvent(activeBot.name+' lost their turn.');return true;}
@@ -85,8 +87,8 @@ function playMatch(area,kind,api,{roomId,onRoom,user,botConfig}={}){
   const powerButton=(title,description,fn,active=false)=>{const b=button('',fn,'owner-power');b.append(el('strong',title),el('small',description));b.classList.toggle('active',active);return b;};
   ownerPanel.classList.toggle('sandbox-console',!room);
   const banner=el('div',null,'owner-banner');banner.append(el('span','♛','owner-crown'),el('div'));banner.lastChild.append(el('strong',room?'Match operator':'Reality override'),el('small',room?'ONLINE · SERVER AUTHORIZED':'LOCAL SANDBOX · ADMIN EXCLUSIVE'));
-  ownerBody.replaceChildren(banner);
-  if(!room){
+  ownerBody.replaceChildren();
+  if(!room){const editor=button('Piece editor',openArmory,'owner-editor-entry');const icon=el('img');icon.src='/assets/games/armory/cirno.svg';icon.alt='';const label=el('div');label.append(el('strong','Summon pieces'),el('small','Custom pieces, teleport, remove, play'));editor.replaceChildren(icon,label,el('span','›'));ownerBody.append(editor);}
    const brain=section('01 / GRANDMASTER','Stockfish plays your side'),grid=el('div',null,'owner-grid');
    const best=powerButton(ownerJob?'Calculating…':'Magnus move','Play the engine’s best move',()=>{replay=null;magnusMove();});best.disabled=!enabled||game.turn()!=='w'||!!ownerJob||!!pending;
    const auto=powerButton(autoPilot?'Autopilot ON':'Autopilot','Let Stockfish play every white turn',()=>{autoPilot=!autoPilot;if(!autoPilot){clearTimeout(autoTimer);autoTimer=null;ownerJob?.abort();ownerJob=null;}replay=null;draw();},autoPilot);auto.disabled=!enabled;
@@ -129,7 +131,7 @@ function playMatch(area,kind,api,{roomId,onRoom,user,botConfig}={}){
   finally{if(reviewJob===job){reviewJob=null;if(!disposed)renderReview();}}
  }
  function draw(){
-  if(disposed)return;if(sandbox()&&botPaused&&chess.turn()==='b')freezeTurn();const game=model(),player=room?room.state.turn:kind==='chess'?(game.turn()==='w'?1:2):turn;
+  if(disposed||armoryDispose)return;if(sandbox()&&botPaused&&chess.turn()==='b')freezeTurn();const game=model(),player=room?room.state.turn:kind==='chess'?(game.turn()==='w'?1:2):turn;
   const result=room?room.state.result:kind==='chess'?(game.isCheckmate()?3-player:game.isDraw()?3:0):connectWinner(game);
   const canMove=replay===null&&!pending&&!result&&!ownerJob&&(!room?(!computer||player===1):room.started&&room.player===player),name=n=>kind==='chess'?(n===1?'White':'Black'):(n===1?'Coral':'Gold');
   status.textContent=result===3?'Draw':result?name(result)+' wins':room&&!room.started?'Waiting for both players to ready up…':name(player)+' to move'+(room?' · You are '+name(room.player):computer&&player===2?' · '+(kind==='chess'?activeBot.name:'Computer')+' thinking…':'');
@@ -163,7 +165,7 @@ function playMatch(area,kind,api,{roomId,onRoom,user,botConfig}={}){
  }
  const columnKey=e=>{if(kind!=='connect4'||disposed||!area.isConnected||document.getElementById('root')?.inert||/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target?.tagName||'')||e.target?.isContentEditable)return;const n=Number(e.key);if(n>=1&&n<=7){const target=board.querySelector('[data-column="'+(n-1)+'"]');if(target){e.preventDefault();target.click();}}};window.addEventListener('keydown',columnKey);
  const timer=setInterval(async()=>{if(disposed||!room||busy||polling||document.hidden)return;const current=room.id;polling=true;try{const data=await api('/api/rooms/v2?id='+encodeURIComponent(current));if(room?.id===current&&!busy&&data.room.version>room.version)adopt(data.room);}catch(e){status.textContent=e.message;}finally{polling=false;}},1500);
- if(kind==='chess'&&computer){warmStockfish();if(user?.role==='admin')ownerPanel.open=true;}draw();if(roomId)api('/api/rooms/v2?id='+encodeURIComponent(roomId)).then(data=>adopt(data.room)).catch(e=>{if(!disposed){status.textContent=e.message;onRoom?.(null);}});return ()=>{disposed=true;cancelEngine();clearInterval(timer);clearTimeout(aiTimer);window.removeEventListener('keydown',columnKey);};
+ if(kind==='chess'&&computer){warmStockfish();if(user?.role==='admin')ownerPanel.open=true;}draw();if(roomId)api('/api/rooms/v2?id='+encodeURIComponent(roomId)).then(data=>adopt(data.room)).catch(e=>{if(!disposed){status.textContent=e.message;onRoom?.(null);}});return ()=>{disposed=true;armoryDispose?.();cancelEngine();clearInterval(timer);clearTimeout(aiTimer);window.removeEventListener('keydown',columnKey);};
 }
 function play2048(area){
  let cells,score,previous=null,touch,finished=false;

@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Chess} from 'chess.js';
+import {fromChess,footprint,occupant,summon,moveTargets,applyMove,special,proxyFen} from '../public/armory-rules.js';
+const empty=()=>({pieces:[],nextId:1,turn:'w',winner:null,log:[]});
+test('giant owns four distinct squares and rejects edge or occupied summons',()=>{let s=summon(empty(),'giant','w',18).state;assert.deepEqual(footprint('giant',18),[18,19,26,27]);assert.equal(occupant(s,27).id,1);assert.equal(summon(s,'p','b',27),null);assert.equal(summon(s,'giant','w',7),null);});
+test('giant jumps and captures across its entire footprint',()=>{let s=summon(empty(),'giant','w',18).state;s=summon(s,'p','b',35).state;s=summon(s,'p','b',44).state;const next=applyMove(s,1,35).state;assert.equal(next.pieces.length,1);assert.equal(next.pieces[0].at,35);});
+test('cross king is cardinal, Cirno teleports and makes shards',()=>{let s=summon(empty(),'cross','w',27).state;assert.deepEqual(new Set(moveTargets(s,s.pieces[0])),new Set([19,26,28,35]));s=summon(s,'cirno','w',40).state;assert.ok(moveTargets(s,s.pieces[1]).includes(0));assert.equal(special(s,2).state.pieces.filter(p=>p.type==='shard').length,2);});
+test('Mahoraga survives first attack and resists same type',()=>{let s=summon(empty(),'mahoraga','b',27).state;s=summon(s,'r','w',24).state;const n=applyMove(s,2,27).state;assert.equal(occupant(n,27).adapted,'r');assert.equal(occupant(n,24).type,'r');});
+test('standard starting board converts and projects without overlap',()=>{const s=fromChess(new Chess());assert.equal(s.pieces.length,32);assert.equal(proxyFen(s).split(' ')[0],new Chess().fen().split(' ')[0]);});

@@ -1,0 +1,161 @@
+// The armory is deliberately independent of chess.js: fairy pieces do not
+// fit standard FEN or standard check rules. Squares use normal a8 = 0 indexing.
+export const catalog=[
+ {id:'p',name:'Pawn',description:'One step forward; diagonal captures.',value:1},
+ {id:'n',name:'Knight',description:'L-shaped jump.',value:3},
+ {id:'b',name:'Bishop',description:'Diagonal slide.',value:3},
+ {id:'r',name:'Rook',description:'Orthogonal slide.',value:5},
+ {id:'q',name:'Queen',description:'Eight-direction slide.',value:9},
+ {id:'cross',name:'Four-way king',description:'One square in any cardinal direction. Not royal.',value:4},
+ {id:'giant',name:'Colossal knight',description:'A 2 × 2 knight. Jumps in an L and crushes enemies under all four tiles.',value:13},
+ {id:'cirno',name:'Cirno Fumo',description:'Teleports to any free or enemy square. Summons two ice shards.',value:20},
+ {id:'mahoraga',name:'Mahoraga',description:'Queen + knight movement. Adapts to the first attacker type; immune to that type.',value:25},
+ {id:'shard',name:'Ice shard',description:'One diagonal step, including captures.',value:2},
+ {id:'dragon',name:'Dragon',description:'Rook movement plus knight jumps.',value:11}
+];
+const types=new Set([...catalog.map(p=>p.id),'k']);
+const values=Object.fromEntries([...catalog.map(p=>[p.id,p.value]),['k',1000]]);
+const orth=[[1,0],[-1,0],[0,1],[0,-1]],diag=[[1,1],[1,-1],[-1,1],[-1,-1]],all=[...orth,...diag],knight=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+const inside=(r,c)=>r>=0&&r<8&&c>=0&&c<8;
+export const squareName=i=>'abcdefgh'[i%8]+(8-Math.floor(i/8));
+export const squareIndex=s=>/^[a-h][1-8]$/.test(s)?(8-Number(s[1]))*8+'abcdefgh'.indexOf(s[0]):-1;
+export const title=t=>t==='k'?'King':catalog.find(p=>p.id===t)?.name||t;
+export function footprint(type,at){
+ if(!Number.isInteger(at)||at<0||at>63)return [];
+ if(type!=='giant')return [at];
+ return at%8<7&&at<56?[at,at+1,at+8,at+9]:[];
+}
+export function occupant(state,at){return state.pieces.find(p=>footprint(p.type,p.at).includes(at))||null;}
+export function fromChess(game){
+ const pieces=[];let id=0;
+ for(const row of game.board())for(const p of row)if(p)pieces.push({id:++id,type:p.type,side:p.color,at:squareIndex(p.square),adapted:null});
+ return {pieces,nextId:id+1,turn:game.turn(),winner:null,log:[]};
+}
+const clone=s=>({...s,pieces:s.pieces.map(p=>({...p})),log:[...s.log]});
+function record(s,text){s.log.push(text);if(s.log.length>80)s.log.shift();}
+function result(s,text){return {state:s,text};}
+export function summon(state,type,side,at){
+ if(!types.has(type)||type==='k'||!['w','b'].includes(side))return null;
+ const tiles=footprint(type,at);
+ if(!tiles.length||tiles.some(i=>occupant(state,i))||(type==='p'&&[0,7].includes(Math.floor(at/8))))return null;
+ const s=clone(state);s.pieces.push({id:s.nextId++,type,side,at,adapted:null});
+ const text=title(type)+' summoned at '+squareName(at);record(s,text);return result(s,text);
+}
+export function removePiece(state,id){
+ const p=state.pieces.find(p=>p.id===id);if(!p||p.type==='k')return null;
+ const s=clone(state);s.pieces=s.pieces.filter(x=>x.id!==id);
+ const text=title(p.type)+' removed';record(s,text);return result(s,text);
+}
+export function teleport(state,id,at){
+ const p=state.pieces.find(p=>p.id===id),tiles=p?footprint(p.type,at):[];
+ if(!p||!tiles.length||at===p.at||tiles.some(i=>{const other=occupant(state,i);return other&&other.id!==id;}))return null;
+ const s=clone(state),q=s.pieces.find(x=>x.id===id);q.at=at;if(q.type==='p'&&[0,7].includes(Math.floor(at/8)))q.type='q';
+ const text=title(q.type)+' teleported to '+squareName(at);record(s,text);return result(s,text);
+}
+export function changeSide(state,id){
+ const p=state.pieces.find(p=>p.id===id);if(!p||p.type==='k')return null;
+ const s=clone(state),q=s.pieces.find(p=>p.id===id);q.side=q.side==='w'?'b':'w';
+ const text=title(q.type)+' switched sides';record(s,text);return result(s,text);
+}
+export function moveTargets(state,p){
+ if(!p||!state.pieces.some(q=>q.id===p.id))return [];
+ const r=Math.floor(p.at/8),c=p.at%8,out=new Set();
+ const landing=(nr,nc)=>{
+  if(!inside(nr,nc))return false;
+  const at=nr*8+nc,tiles=footprint(p.type,at);
+  if(!tiles.length)return false;
+  const others=tiles.map(i=>occupant(state,i)).filter(q=>q&&q.id!==p.id);
+  if(others.some(q=>q.side===p.side))return false;
+  out.add(at);return !others.length;
+ };
+ const step=dirs=>{for(const [dr,dc] of dirs)landing(r+dr,c+dc);};
+ const slide=dirs=>{for(const [dr,dc] of dirs)for(let i=1;i<8;i++)if(!landing(r+dr*i,c+dc*i))break;};
+ switch(p.type){
+  case 'p':{const d=p.side==='w'?-1:1;
+   if(inside(r+d,c)&&!occupant(state,(r+d)*8+c)){landing(r+d,c);if(r===(p.side==='w'?6:1)&&!occupant(state,(r+2*d)*8+c))landing(r+2*d,c);}
+   for(const dc of [-1,1])if(inside(r+d,c+dc)&&occupant(state,(r+d)*8+c+dc)?.side!==p.side&&occupant(state,(r+d)*8+c+dc))landing(r+d,c+dc);
+   break;}
+  case 'n':case 'giant':step(knight);break;
+  case 'b':slide(diag);break;
+  case 'r':slide(orth);break;
+  case 'q':slide(all);break;
+  case 'k':step(all);break;
+  case 'cross':step(orth);break;
+  case 'shard':step(diag);break;
+  case 'dragon':slide(orth);step(knight);break;
+  case 'mahoraga':slide(all);step(knight);break;
+  case 'cirno':for(let i=0;i<64;i++)if(i!==p.at)landing(Math.floor(i/8),i%8);break;
+ }
+ out.delete(p.at);return [...out];
+}
+export function legalMoves(state,side=state.turn){
+ if(state.winner)return [];
+ return state.pieces.filter(p=>p.side===side).flatMap(p=>moveTargets(state,p).map(to=>({id:p.id,from:p.at,to})));
+}
+export function applyMove(state,id,to){
+ if(state.winner)return null;
+ const p=state.pieces.find(x=>x.id===id);
+ if(!p||p.side!==state.turn||!moveTargets(state,p).includes(to))return null;
+ const s=clone(state),piece=s.pieces.find(x=>x.id===id),victims=[...new Set(footprint(piece.type,to).map(i=>occupant(s,i)).filter(q=>q&&q.id!==id))];
+ const guard=victims.find(q=>q.type==='mahoraga'&&(q.adapted===null||q.adapted===piece.type));
+ let text;
+ if(guard){
+  const first=guard.adapted===null;guard.adapted=piece.type;
+  text=first?'Mahoraga adapted to '+title(piece.type):'Mahoraga resisted '+title(piece.type);
+ }else{
+  const captured=new Set(victims.map(q=>q.id));s.pieces=s.pieces.filter(q=>!captured.has(q.id));
+  piece.at=to;if(piece.type==='p'&&[0,7].includes(Math.floor(to/8)))piece.type='q';
+  if(victims.some(q=>q.type==='k'))s.winner=piece.side;
+  text=title(p.type)+' '+squareName(p.at)+' → '+squareName(to)+(victims.length?' · captured '+victims.map(q=>title(q.type)).join(', '):'');
+ }
+ s.turn=state.turn==='w'?'b':'w';record(s,text);return result(s,text);
+}
+export function special(state,id){
+ if(state.winner)return null;
+ const p=state.pieces.find(p=>p.id===id);if(!p||p.side!==state.turn)return null;
+ const s=clone(state),q=s.pieces.find(x=>x.id===id);
+ let text;
+ if(p.type==='cirno'){
+  const r=Math.floor(p.at/8),c=p.at%8;let count=0;
+  for(const [dr,dc] of all){if(count===2)break;const nr=r+dr,nc=c+dc,at=nr*8+nc;
+   if(inside(nr,nc)&&!occupant(s,at)){s.pieces.push({id:s.nextId++,type:'shard',side:p.side,at,adapted:null});count++;}}
+  if(!count)return null;text='Cirno summoned '+count+' ice shard'+(count===1?'':'s');
+ }else if(p.type==='mahoraga'){
+  const r=Math.floor(p.at/8),c=p.at%8,ids=new Set();
+  for(const [dr,dc] of all){if(!inside(r+dr,c+dc))continue;const enemy=occupant(s,(r+dr)*8+c+dc);if(enemy&&enemy.side!==p.side&&enemy.type!=='k'&&enemy.type!=='mahoraga')ids.add(enemy.id);}
+  if(!ids.size&&q.adapted===null)return null;s.pieces=s.pieces.filter(x=>!ids.has(x.id));q.adapted=null;text='Wheel strike · '+ids.size+' enemies removed; adaptation reset';
+ }else return null;
+ s.turn=state.turn==='w'?'b':'w';record(s,text);return result(s,text);
+}
+export function pass(state){
+ if(state.winner)return state;const s=clone(state);s.turn=s.turn==='w'?'b':'w';record(s,'Turn skipped');return s;
+}
+export function chooseVariantMove(state,rating=1500){
+ const moves=legalMoves(state);if(!moves.length)return null;
+ const scored=moves.map(m=>{
+  const p=state.pieces.find(q=>q.id===m.id),victims=[...new Set(footprint(p.type,m.to).map(i=>occupant(state,i)).filter(q=>q&&q.id!==p.id))];
+  const blocked=victims.some(q=>q.type==='mahoraga'&&(q.adapted===null||q.adapted===p.type));
+  const capture=blocked?0:victims.reduce((sum,q)=>sum+(values[q.type]||0),0);
+  const center=7-Math.abs(Math.floor(m.to/8)-3.5)-Math.abs(m.to%8-3.5);
+  return {...m,score:capture*2+center*.07+Math.random()*.03};
+ }).sort((a,b)=>b.score-a.score);
+ if(rating<500)return scored[Math.round((scored.length-1)*(1-rating/550))];
+ // Bound tactical lookahead when the owner fills the board with teleporters.
+ const shortlist=scored.slice(0,24);
+ for(const m of shortlist){
+  const after=applyMove(state,m.id,m.to).state;if(after.winner){m.score+=10000;continue;}
+  const piece=after.pieces.find(p=>p.id===m.id),tiles=footprint(piece.type,piece.at);
+  const threatened=after.pieces.some(p=>p.side===after.turn&&moveTargets(after,p).some(to=>footprint(p.type,to).some(i=>tiles.includes(i))));
+  if(threatened)m.score-=(values[piece.type]||0)*.6;
+ }
+ return shortlist.sort((a,b)=>b.score-a.score)[0];
+}
+// A standard proxy is only an aid to ordinary moves, never the fairy-rule
+// authority. Nonstandard footprints get mapped onto occupied proxy squares.
+export function proxyFen(state){
+ const proxy={cross:'r',giant:'n',cirno:'q',mahoraga:'q',shard:'b',dragon:'r'};
+ const rows=[];for(let r=0;r<8;r++){let row='',empty=0;for(let c=0;c<8;c++){const p=occupant(state,r*8+c);if(!p){empty++;continue;}if(empty){row+=empty;empty=0;}
+  let type=proxy[p.type]||p.type;if(type==='p'&&(r===0||r===7))type='q';row+=p.side==='w'?type.toUpperCase():type;
+ }if(empty)row+=empty;rows.push(row);}
+ return rows.join('/')+' '+state.turn+' - - 0 1';
+}

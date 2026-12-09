@@ -71,3 +71,6 @@ Bot and review searches use separate reusable workers, prewarm the bot engine, a
 
 ### Admin bot sandbox
 Reality Override adds Stockfish-assisted white moves and autoplay, real null-move skips while the opponent is not in check, weak-move mode, rewind, persistent per-piece visuals and board skins. Null moves are recorded in history; the bot must escape checks normally to keep valid positions. All new engine and skip powers are local bot-only controls; existing online owner effects remain unchanged.
+
+### Piece editor
+Admin bot games have an independent local fairy-chess sandbox, initialized from the live board. The editor supports white/black summons, actual 2×2 colossal knights, cardinal four-way kings, Cirno Fumo (teleport and ice shards), Mahoraga (adaptation and wheel strike), Dragon, and standard pieces. Sandbox win condition is king capture, without check/castling/en passant. Stockfish is queried only for compatible proxy positions and legal moves; a variant-aware heuristic handles incompatible positions. Exit restores the unmodified standard game. Existing online admin features are unchanged.
