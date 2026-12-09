@@ -60,7 +60,7 @@ export function playQuad(area,api,{roomId,onRoom}={}){
    cell.classList.toggle('dark',(r+c)%2===1);cell.classList.toggle('selected',selected===i);cell.classList.toggle('target',targets.includes(i));cell.classList.toggle('last',state.last?.includes(i));
    if(piece){cell.dataset.color=piece.p;cell.classList.toggle('frozen',!state.alive[piece.p]);}
    cell.setAttribute('aria-label',String.fromCharCode(97+c)+(14-r)+(piece?' '+colors[piece.p]+' '+piece.t:''));
-   board.append(cell);
+   if(piece){const image=el('img',null,'quad-piece-image');image.src='/assets/games/pieces/b'+piece.t.toUpperCase()+'.svg';image.alt='';image.draggable=false;cell.replaceChildren(image);}board.append(cell);
   }
   promotion.replaceChildren();
   if(pending){promotion.append(el('span','Promote to:'));for(const [p,name] of [['q','Queen'],['r','Rook'],['b','Bishop'],['n','Knight']])promotion.append(button(name,()=>send({...pending,promotion:p})));promotion.append(button('Cancel',()=>{pending=null;draw();}));}

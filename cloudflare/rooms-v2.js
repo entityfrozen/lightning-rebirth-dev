@@ -4,11 +4,11 @@ import {startQuad,quadMove,quadResign} from '../public/quad-rules.js';
 const twoPlayer=kind=>({seats:2,start:()=>({...initialGame(kind),turn:0,winner:null}),move:(state,move)=>{if(state.winner!==null)return null;const next=applyGameMove(kind,{...state,turn:state.turn+1},move);return next?{...next,turn:next.turn-1,winner:next.result===3?[]:next.result?[next.result-1]:null}:null;},resign:(state,p)=>state.winner===null?{...state,result:2-p,winner:[1-p]}:null});
 const games={quad:{seats:4,start:options=>startQuad(options.mode,options.elimination),move:quadMove,resign:quadResign},chess:twoPlayer('chess'),connect4:twoPlayer('connect4')};
 const ttl=86400000;
-// Chaos rooms are explicitly labeled, and the server alone authorizes owner effects.
+// Classic chess owner powers are authorized on the server.
 export function chessChaosAction(row,user,input,started,game){
- if(user.role!=='admin'||row.kind!=='chess'||!row.state.chaos)return {status:403,error:'Owner controls require an admin in a Chaos Chess room.'};
+ if(user.role!=='admin'||row.kind!=='chess'||!row.seats.some(s=>s.id===user.id))return {status:403,error:'Owner controls require a seated admin in a chess room.'};
  if(!started||row.state.winner!==null)return {status:409,error:'Start an active match first.'};
- const chaos=row.state.chaos;
+ const chaos=row.state.chaos||{effect:null,serial:0};
  const event=(text,effect=chaos.effect)=>({...chaos,effect,event:text,serial:(chaos.serial||0)+1});
  if(input.power==='clear')return {state:{...row.state,chaos:event(user.username+' restored the board.',null)}};
  if(input.power==='force'){
@@ -51,9 +51,7 @@ export async function roomsV2Route(req,env,url,user,{reply,fail,body,limited,id}
   await db.prepare('DELETE FROM chroma_rooms_v2 WHERE updated<=?').bind(now-ttl).run();
   const count=await db.prepare('SELECT count(*) AS n FROM chroma_rooms_v2 WHERE owner=? AND updated>?').bind(user.id,now-ttl).first();
   if(count.n>=20)return fail(429,'Room limit reached.');
-  if(input.chaos===true&&(input.kind!=='chess'||user.role!=='admin'))return fail(403,'Only admins can create Chaos Chess rooms.');
   const code=id(),seats=[{id:user.id,name:user.username,ready:false}],state=games[input.kind].start(input);
-  if(input.chaos===true)state.chaos={effect:null,event:'Chaos Chess — admin powers enabled.',serial:0};
   await db.prepare('INSERT INTO chroma_rooms_v2(id,kind,owner,seats,state,updated) VALUES(?,?,?,?,?,?)').bind(code,input.kind,user.id,JSON.stringify(seats),JSON.stringify(state),now).run();
   return reply(201,{room:view(unpack(await get(code)))});
  }
@@ -72,7 +70,7 @@ export async function roomsV2Route(req,env,url,user,{reply,fail,body,limited,id}
   if(input.action==='rematch'){
    if(!started||row.state.winner===null)return fail(409,'Finish the current match first.');
    row.seats[p].rematch=!row.seats[p].rematch;
-   if(row.seats.every(s=>s.rematch)){const chaos=row.state.chaos;row.state=game.start(row.state);if(chaos)row.state.chaos={effect:null,event:'New Chaos Chess round.',serial:chaos.serial+1};row.seats.forEach(s=>{delete s.rematch;});}
+   if(row.seats.every(s=>s.rematch)){const chaos=row.state.chaos;row.state=game.start(row.state);if(chaos)row.state.chaos={effect:null,event:'',serial:chaos.serial+1};row.seats.forEach(s=>{delete s.rematch;});}
   }else if(input.action==='ready'){
    if(started)return fail(409,'Match already started.');
    row.seats[p].ready=!row.seats[p].ready;
