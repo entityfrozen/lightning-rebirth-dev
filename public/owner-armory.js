@@ -5,7 +5,7 @@ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.te
 const button=(text,fn,cls='apps-button')=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;};
 function pieceImage(type,side='w'){
  const img=el('img');img.alt='';img.draggable=false;
- img.src=type.length===1?'/assets/games/pieces/'+side+type.toUpperCase()+'.svg':'/assets/games/armory/'+type+'.svg';return img;
+ img.src=type.length===1?'/assets/games/staunton/'+side+type.toUpperCase()+'.svg':'/assets/games/armory/'+type+'.svg';return img;
 }
 function field(label,control){const wrap=el('label',null,'armory-field');wrap.append(el('span',label),control);return wrap;}
 function select(options){const s=el('select');for(const [value,name] of options){const o=el('option',name);o.value=value;s.append(o);}return s;}

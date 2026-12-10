@@ -77,3 +77,6 @@ Admin bot games have an independent local fairy-chess sandbox, initialized from 
 
 ### Chess studio and matchmaking
 Chess now uses a board-first layout inspired by the provided reference, with bot selection, original avatars, private/local play and public queues. Classic (2), Quad free-for-all (4) and Quad teams (4) use atomic D1 room creation/assignment, blocked-pair filtering, 35-second waiting-ticket expiry and cancelable polling. Matched players enter a room and ready up. Matches are unrated. Continue restores the latest local bot game during the current Apps session.
+
+### Chess 2.0
+Board-first interface without a secondary navigation rail. Original shaded ivory/ebony Staunton SVGs and textured maple/walnut squares are the default, with tournament green and slate alternatives. Bot selection, public matchmaking, and private/local play are shown together. Player portraits remain TBD. Classic chess supports click or pointer drag, legal move markers, captured pieces, and elapsed local time (not countdown time controls). Online matches remain unrated and untimed. The armory uses the same new standard-piece artwork; all custom rules remain unchanged.
