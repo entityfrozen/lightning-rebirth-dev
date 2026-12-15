@@ -40,8 +40,13 @@ export function displayTabTitle(value){
  const title=normalizeTabTitle(value);
  return /^[ \u00a0]+$/.test(title)?BLANK_TAB_TITLE:title;
 }
+export function applyTabIcon(value,doc=document,origin=''){
+ let link=doc.getElementById?.('chroma-tab-icon');
+ if(!link){if(!doc.head||!doc.createElement)return false;link=doc.createElement('link');link.id='chroma-tab-icon';link.rel='icon';doc.head.append(link);}
+ const icon=normalizeTabIcon(value),path=icon||DEFAULT_TAB_ICON,href=path.startsWith('data:')?path:origin+path;
+ if((link.getAttribute?.('href')??link.href)!==href){link.type=path.startsWith('data:')?'image/png':'image/svg+xml';if(link.setAttribute)link.setAttribute('href',href);else link.href=href;}
+ return true;
+}
 export function applyTabAppearance(p,doc=document){
- doc.title=displayTabTitle(p.tabTitle);
- const link=doc.getElementById('chroma-tab-icon');
- if(link){const icon=normalizeTabIcon(p.tabIcon);const href=icon||DEFAULT_TAB_ICON;if(link.getAttribute('href')!==href){link.type=icon.startsWith('data:')?'image/png':'image/svg+xml';link.setAttribute('href',href);}}
+ doc.title=displayTabTitle(p.tabTitle);applyTabIcon(p.tabIcon,doc);
 }

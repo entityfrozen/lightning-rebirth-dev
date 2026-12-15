@@ -77,6 +77,19 @@ export async function accountStateRoute(req,env,url,user,{reply,fail,body,limite
   if(req.method!=='POST')return fail(405,'Method not allowed');
   let input;try{input=await body(req,1024);}catch(e){return fail(400,e.message);}
   if(await limited(db,req,'ai-chats:'+user.id,120))return fail(429,'Too many chat changes');
+  if(input.action==='delete'){
+   const chat=input.chat,thread=await readChat(db,user.id,chat);
+   if(!thread)return fail(404,'Chat not found');
+   if(input.revision!==thread.revision)return fail(409,'Conversation changed on another device. Reopen Prism and try again.');
+   if(chat==='ai'){
+    if(!await writeSlot(db,user.id,chat,[],thread.revision))return fail(409,'Conversation changed. Try again.');
+   }else{
+    const result=await db.prepare('DELETE FROM chroma_account_state WHERE user_id=? AND slot=? AND revision=?').bind(user.id,chat,thread.revision).run();
+    if(!result.meta.changes)return fail(409,'Conversation changed. Try again.');
+   }
+   await selectChat(db,user.id,'ai');
+   return reply(200,await chatView(db,user.id,'ai'));
+  }
   if(input.action==='create'){
    const chat='ai:'+crypto.randomUUID();
    const result=await db.prepare("INSERT INTO chroma_account_state(user_id,slot,value) SELECT ?,?,'[]' WHERE (SELECT count(*) FROM chroma_account_state WHERE user_id=? AND slot LIKE 'ai:%')<29").bind(user.id,chat,user.id).run();

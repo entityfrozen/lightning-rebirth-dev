@@ -16,5 +16,8 @@ test('chat selection preserves legacy conversation and separates accounts',async
  assert.equal((await (await call('a',{action:'select',chat:'ai'})).json()).messages[0].content,'Original');
  assert.equal(await readChat(db,'b',fresh.chat),null);assert.equal((await call('b',{action:'select',chat:fresh.chat})).status,404);
  assert.deepEqual(normalizeDrafts({[fresh.chat]:'draft',ai:'old',bad:'no'}),{ai:'old',[fresh.chat]:'draft'});
+ const stale=await call('a',{action:'delete',chat:fresh.chat,revision:fresh.revision});assert.equal(stale.status,409);
+ const latest=await readChat(db,'a',fresh.chat);assert.equal((await call('b',{action:'delete',chat:fresh.chat,revision:latest.revision})).status,404);
+ const removed=await (await call('a',{action:'delete',chat:fresh.chat,revision:latest.revision})).json();assert.equal(removed.chat,'ai');assert.equal(await readChat(db,'a',fresh.chat),null);assert.equal(removed.messages[0].content,'Original');
  sqlite.close();
 });

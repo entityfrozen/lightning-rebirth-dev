@@ -4,7 +4,7 @@ import {accountDefaults,normalizeAccountPreferences,normalizeWorkspace,normalize
 import {createAccountSync} from './account-sync.js';
 import {mountSettings} from './settings.js';
 import {applyTabAppearance} from './tab-appearance.js';
-import {syncEmbeddedTitle} from './embedded-tab.js';
+import {syncEmbeddedAppearance} from './embedded-tab.js';
 import {isExternalEmbed} from './embed-context.js';
 import {readPreferences,applyPreferences} from './preferences.js';
 import {mountAdmin} from './admin.js';
@@ -55,12 +55,12 @@ const syncNotice=make('div',null,'account-sync-notice');syncNotice.hidden=true;s
 function syncStatus(state,error){syncNotice.hidden=state!=='error';if(state==='error'){syncNotice.replaceChildren(make('span','Account sync failed: '+error.message));const retry=make('button','Retry','chroma-action secondary');retry.onclick=()=>sync?.flush().catch(()=>{});syncNotice.append(retry);}}
 function saveWorkspace(){if(ready)sync.enqueue('workspace',normalizeWorkspace({tabs,active:current.id}));}
 function saveDraft(name,value){accountDrafts[name]=value;if(ready)sync.enqueue('drafts',{[name]:value});}
-function applyAccount(next){preferences=normalizeAccountPreferences(next);applyPreferences(preferences);applyTabAppearance(preferences);syncEmbeddedTitle(preferences.tabTitle);privacyEnabled=resolvePrivacy(preferences.privacyMode,privacyPolicyState);privacyCover.setEnabled(privacyEnabled);privacyCover.setImage(resolveArtwork(privacyGallery),resolveDefaultArtwork(privacyGallery));updateMotion();}
+function applyAccount(next){preferences=normalizeAccountPreferences(next);applyPreferences(preferences);applyTabAppearance(preferences);syncEmbeddedAppearance(preferences);privacyEnabled=resolvePrivacy(preferences.privacyMode,privacyPolicyState);privacyCover.setEnabled(privacyEnabled);privacyCover.setImage(resolveArtwork(privacyGallery),resolveDefaultArtwork(privacyGallery));updateMotion();}
 
 function applyGallery(gallery){privacyGallery=gallery;privacyPolicyState=gallery.policy||privacyPolicyState;if(!ready)return;privacyEnabled=resolvePrivacy(preferences.privacyMode,privacyPolicyState);privacyCover.setEnabled(privacyEnabled);privacyCover.setImage(resolveArtwork(gallery),resolveDefaultArtwork(gallery));}
 async function refreshGallery(){try{applyGallery(await api('/api/privacy/gallery',undefined,8000));}catch{/* Retain the last known privacy policy and artwork when offline. */}}
 const scenes={apps:'Apps',ai:'Prism',chat:'Chat',cloaker:'Cloaker',inbox:'Inbox',settings:'Settings',account:'Account',admin:'Admin'};
-async function updatePreferences(next,immediate=true){const patch={};for(const [key,value] of Object.entries(next))if(value!==preferences[key])patch[key]=value;applyAccount({...preferences,...patch});if(!Object.keys(patch).length)return true;try{return await sync.enqueue('preferences',patch,immediate);}catch{return false;}}
+async function updatePreferences(next,immediate=true){const patch={};for(const [key,value] of Object.entries(next))if(value!==preferences[key])patch[key]=value;applyAccount({...preferences,...patch});try{if(!Object.keys(patch).length)return immediate?await sync.flush():true;return await sync.enqueue('preferences',patch,immediate);}catch{return false;}}
 async function updatePersonalArtwork(payload){const result=await api('/api/privacy/personal',payload);applyGallery({...privacyGallery,personal:result.personal});return true;}
 function updatePrivacy(mode){const value=typeof mode==='boolean'?(mode?'on':'off'):mode;return updatePreferences({privacyMode:value,privacy:value==='on'});}
 function updateEngine(value){for(const tab of tabs)disposeBrowser(tab);return updatePreferences({engine:value});}

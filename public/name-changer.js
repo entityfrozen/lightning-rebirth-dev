@@ -157,16 +157,16 @@ export function mountNameChanger(parent,{api,getPreferences,updatePreferences,us
   for(const [key,,panel] of methods){panel.hidden=key!==id;methodButtons.get(key).setAttribute('aria-pressed',String(key===id));}
  }
  editor.append(iconTabs,iconPanels);selectMethod('search');
- const actions=el('div',null,'name-actions name-save-actions'),reset=button('Reset to Chroma',()=>{name.value='Chroma';selected='';result.hidden=true;draw();persist({tabTitle:'Chroma',tabIcon:''});});actions.append(reset);editor.append(actions);
+ const actions=el('div',null,'name-actions name-save-actions'),reset=button('Reset to Chroma',()=>{name.value='Chroma';selected='';result.hidden=true;draw();persist({tabTitle:'Chroma',tabIcon:''});});const applyNow=button('Apply & sync',()=>persist({tabTitle:normalizeTabTitle(name.value),tabIcon:selected}));actions.append(applyNow,reset);editor.append(actions);
  const status=el('p',null,'name-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');actions.prepend(status);
  function note(message,error=false){status.textContent=message;status.classList.toggle('error',error);}
  function draw(){img.src=selected||DEFAULT_TAB_ICON;title.textContent=displayTabTitle(name.value);faviconPreview.src=selected||DEFAULT_TAB_ICON;paintSaved();paintShared();}
- function lock(value){busy=value;saveButton.disabled=value;publishButton.disabled=value||sharedBusy||!sharedReady;for(const node of [domain,find,uploadButton,clear,reset])node.disabled=value;for(const node of result.querySelectorAll('button'))node.disabled=value;}
+ function lock(value){busy=value;saveButton.disabled=value;publishButton.disabled=value||sharedBusy||!sharedReady;for(const node of [domain,find,uploadButton,clear,reset,applyNow])node.disabled=value;for(const node of result.querySelectorAll('button'))node.disabled=value;}
  // updatePreferences applies the browser title/icon before its first await.
  // Typing uses the shared debounced account sync, even if the settings view closes.
  async function persist(patch,immediate=true){
   const version=++saveVersion;note(immediate?'Saving…':'Changes pending');
-  try{const ok=await updatePreferences(patch,immediate);if(version===saveVersion)note(immediate?(ok?'Saved':'Sync pending · retrying with account sync'):'Autosave queued',immediate&&!ok);}
+  try{const ok=await updatePreferences(patch,immediate);if(version===saveVersion)note(immediate?(ok?'Saved to your account':'Sync pending · use Retry if needed'):'Autosave queued',immediate&&!ok);}
   catch(e){if(version===saveVersion)note(e.message,true);}
  }
  name.oninput=()=>{draw();persist({tabTitle:normalizeTabTitle(name.value)},false);};
