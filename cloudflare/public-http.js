@@ -195,6 +195,14 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns,c
   if(meta.length>MAX_METADATA){await response.body?.cancel();return failed('header-metadata');}
   const envelopeHeaders={'X-Chroma-HTTP-Meta':meta,'Content-Type':'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"};
   const length=response.headers.get('content-length');
+  // Rewriters require complete source files, not a partially transferred script.
+  // Keep the existing 8 MiB ceiling and verify the declared identity length.
+  const script=/^(?:application|text)\/(?:javascript|ecmascript|x-javascript)(?:\s*;|$)/i.test(contentType);
+  if(script&&response.status===200&&response.body){
+   const bytes=await readBounded(response.body,MAX_RESPONSE);
+   if(identityLength&&bytes.byteLength!==Number(declaredLength))return failed('script-length');
+   return new Response(bytes,{headers:{...envelopeHeaders,'Content-Length':String(bytes.byteLength)}});
+  }
   // Cache only complete, verified, anonymous, small identity-encoded files.
   // Large or compressed transfers remain bounded streams to protect memory.
   if(gameAsset&&response.status===200&&response.body&&

@@ -410,3 +410,22 @@ test('native request rejection identifies the exact validation limit without dis
  assert.equal(diagnostics[0].reason,'request-rejected-header-size-limit');
  assert.ok(!JSON.stringify(diagnostics).includes('secret'));
 });
+
+
+test('external JavaScript reaches the rewriter as a complete buffer',async()=>{
+ const source=new TextEncoder().encode('const message = "complete script";');
+ const url='https://example.com/app.js';
+ const res=await publicHttpRequest(request(url),{authorize:async()=>true,resolver,send:async()=>new Response(source,{headers:{'content-type':'application/javascript; charset=utf-8','content-length':String(source.length)}})});
+ assert.equal(res.status,200);
+ const transport=new NativeHttpTransport({request:()=>assert.fail('unexpected fallback')},ticket,{send:async()=>res});
+ const result=await transport.request(new URL(url),'GET',null,[]);
+ assert.ok(result.body instanceof ArrayBuffer);
+ assert.deepEqual(new Uint8Array(result.body),source);
+});
+
+test('incomplete identity JavaScript fails before reaching the parser',async()=>{
+ const url='https://example.com/app.js';
+ const res=await publicHttpRequest(request(url),{authorize:async()=>true,resolver,send:async()=>new Response('const x="',{headers:{'content-type':'text/javascript','content-length':'100'}})});
+ assert.equal(res.status,502);
+ assert.equal(res.headers.get('X-Chroma-HTTP-Error'),'script-length');
+});

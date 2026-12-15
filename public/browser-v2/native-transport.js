@@ -134,6 +134,14 @@ export class NativeHttpTransport{
       headers.push(['content-length',String(bytes.byteLength)]);
       return {...meta,headers,body:bytes};
      }
+     const script=meta.status===200&&meta.headers.some(([name,value])=>name.toLowerCase()==='content-type'&&/^(?:application|text)\/(?:javascript|ecmascript|x-javascript)(?:\s*;|$)/i.test(value));
+     if(script){
+      // Avoid partial stream reconstruction between the controller and rewriter.
+      const bytes=await response.arrayBuffer();
+      const length=meta.headers.find(([name])=>name.toLowerCase()==='content-length')?.[1];
+      if(bytes.byteLength>8*1024*1024||length!==undefined&&Number(length)!==bytes.byteLength){note('native','script-length');throw Error('Incomplete or oversized JavaScript response for '+host+'.');}
+      return {...meta,body:bytes};
+     }
      return {...meta,body:response.body||new Uint8Array().buffer};
     }
     // A denied destination or expired ticket must not silently fall back.
@@ -155,7 +163,7 @@ export class NativeHttpTransport{
      throw Error('Public HTTP request denied for '+host+(known.includes(reason)?' ('+reason+')':'')+'.');
     }
     if(status===400)throw Error('Invalid public HTTP request for '+host+' ('+badRequestReason+').');
-    if(status===502)throw Error('Cloudflare HTTPS failed ('+(['dns','upstream','response','unsupported-encoding','range-encoding','cookie-metadata','header-metadata','api-redirect','asset-integrity'].includes(reason)?reason:'unknown')+').');
+    if(status===502)throw Error('Cloudflare HTTPS failed ('+(['dns','upstream','response','unsupported-encoding','range-encoding','cookie-metadata','header-metadata','api-redirect','asset-integrity','script-length'].includes(reason)?reason:'unknown')+').');
     if(method==='POST')throw Error('Form request failed ('+status+'); submit again only if needed.');
     if(credentialedApi)throw Error('API request failed ('+status+').');
     if(![503,413].includes(status))throw Error('Invalid public HTTP request');
