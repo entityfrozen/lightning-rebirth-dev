@@ -1,4 +1,4 @@
-import {DEFAULT_TAB_ICON,normalizeTabTitle,normalizeTabIcon,faviconDomain,TAB_PRESETS} from './tab-appearance.js';
+import {DEFAULT_TAB_ICON,normalizeTabTitle,normalizeTabIcon,faviconDomain} from './tab-appearance.js';
 const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node;};
 function button(text,action){const b=el('button',text,'pref-button');b.type='button';b.onclick=action;return b;}
 async function pngFromFile(file){
@@ -17,7 +17,6 @@ export function mountNameChanger(parent,{api,getPreferences,updatePreferences}){
  const preview=el('div',null,'name-preview'),tab=el('div',null,'name-preview-tab'),img=el('img'),title=el('span'),close=el('span','×','name-preview-close');img.alt='';tab.append(img,title,close);preview.append(tab);wrap.append(el('p','TAB PREVIEW','name-caption'),preview);
  const name=el('input',null,'name-input');name.type='text';name.maxLength=80;name.value=p.tabTitle??'Chroma';name.placeholder='Chroma';name.setAttribute('aria-label','Tab title');
  const nameLabel=el('label',null,'name-field');nameLabel.append(el('span','Tab title'),name);wrap.append(nameLabel);nameLabel.append(el('small','A space displays as a Hangul filler (ㅤ).','name-autosave'));
- const presets=el('section',null,'name-presets'),presetHeading=el('h4','Website presets'),presetSearch=el('input',null,'name-input'),presetList=el('div',null,'name-preset-list');presetSearch.type='search';presetSearch.placeholder='Filter presets';presetSearch.setAttribute('aria-label','Filter website presets');presetList.setAttribute('aria-label','Website presets');presets.append(presetHeading,el('p','Choose a title and icon together, or edit the title above.'),presetSearch,presetList);wrap.append(presets);
  const library=el('section',null,'name-finder name-library'),libraryHeading=el('h4','Favicon picker'),libraryForm=el('form',null,'name-finder-form'),query=el('input',null,'name-input'),category=el('select',null,'pref-select'),searchIcons=el('button','Search','pref-button');
  query.type='search';query.placeholder='Search brands or icons';query.maxLength=80;query.setAttribute('aria-label','Search icon library');
  for(const [value,label] of [['brands','Brand logos'],['all','All icons']]){const o=el('option',label);o.value=value;category.append(o);}category.setAttribute('aria-label','Icon category');searchIcons.type='submit';libraryForm.append(query,category,searchIcons);
@@ -53,21 +52,8 @@ export function mountNameChanger(parent,{api,getPreferences,updatePreferences}){
  const actions=el('div',null,'name-actions name-save-actions'),reset=button('Reset to Chroma',()=>{name.value='Chroma';selected='';result.hidden=true;draw();persist({tabTitle:'Chroma',tabIcon:''});});actions.append(reset,el('span','Changes apply instantly and sync automatically.','name-autosave'));wrap.append(actions);
  const status=el('p',null,'name-status');status.setAttribute('role','status');wrap.append(status);
  function note(message,error=false){status.textContent=message;status.classList.toggle('error',error);}
- function draw(){img.src=selected||DEFAULT_TAB_ICON;title.textContent=normalizeTabTitle(name.value);for(const b of presetList.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.icon===selected&&b.dataset.title===normalizeTabTitle(name.value)));}
- function drawPresets(){
-  const filter=presetSearch.value.trim().toLowerCase();presetList.replaceChildren();
-  for(const preset of [{title:'Chroma',domain:'Default appearance',icon:''},...TAB_PRESETS]){
-   if(![preset.title,preset.domain].some(s=>s.toLowerCase().includes(filter)))continue;
-   const b=button('',()=>{if(busy)return;name.value=preset.title;selected=preset.icon;result.hidden=true;draw();persist({tabTitle:preset.title,tabIcon:selected});});
-   b.className='name-preset';b.dataset.icon=preset.icon;b.dataset.title=preset.title;b.disabled=busy;
-   const thumbnail=el('img');thumbnail.src=preset.icon||DEFAULT_TAB_ICON;thumbnail.alt='';
-   const copy=el('span',null,'name-preset-copy');copy.append(el('strong',preset.title),el('small',preset.domain));
-   b.append(thumbnail,copy,el('span','✓','name-preset-check'));presetList.append(b);
-  }
-  if(!presetList.children.length)presetList.append(el('p','No matching presets. Try the favicon finder below.','name-status'));
-  draw();
- }
- function lock(value){busy=value;for(const node of [domain,find,uploadButton,clear,reset])node.disabled=value;for(const node of [...result.querySelectorAll('button'),...presetList.querySelectorAll('button')])node.disabled=value;}
+ function draw(){img.src=selected||DEFAULT_TAB_ICON;title.textContent=normalizeTabTitle(name.value);}
+ function lock(value){busy=value;for(const node of [domain,find,uploadButton,clear,reset])node.disabled=value;for(const node of result.querySelectorAll('button'))node.disabled=value;}
  // updatePreferences applies the browser title/icon before its first await.
  // Typing uses the shared debounced account sync, even if the settings view closes.
  async function persist(patch,immediate=true){
@@ -76,7 +62,6 @@ export function mountNameChanger(parent,{api,getPreferences,updatePreferences}){
   catch(e){if(version===saveVersion)note(e.message,true);}
  }
  name.oninput=()=>{draw();persist({tabTitle:normalizeTabTitle(name.value)},false);};
- presetSearch.oninput=drawPresets;
  finder.onsubmit=async e=>{
   e.preventDefault();if(busy)return;const host=faviconDomain(domain.value);if(!host){note('Enter a public website domain or URL.',true);return;}
   lock(true);result.hidden=true;note('Finding favicon…');
@@ -85,6 +70,5 @@ export function mountNameChanger(parent,{api,getPreferences,updatePreferences}){
   }catch(e){note(e.message,true);}finally{lock(false);}
  };
  upload.onchange=async()=>{const file=upload.files?.[0];if(!file||busy)return;lock(true);try{selected=await pngFromFile(file);result.hidden=true;draw();persist({tabIcon:selected});}catch(e){note(e.message,true);}finally{upload.value='';lock(false);}};
- drawPresets();
- if(parent.isConnected)loadLibrary(true);
+ draw();
 }
