@@ -140,7 +140,9 @@ export class NativeHttpTransport{
     const status=response.status;
     const reason=response.headers.get('X-Chroma-HTTP-Error');
     await response.body?.cancel();
-    note('native','transport-http-status',status);
+    const badRequestReasons=['invalid-envelope','unsupported-request','url-limit','unsupported-destination','header-count-limit','https-required','invalid-body','unexpected-body','unsupported-header','header-size-limit','invalid-destination-header','invalid-header','unsupported-content-type'];
+    const badRequestReason=badRequestReasons.includes(reason)?reason:'unknown';
+    note('native',status===400?'request-rejected-'+badRequestReason:'transport-http-status',status);
     fallback='native-http-'+status;
     if(status===401){
      if(!this.sessionExpired){this.sessionExpired=true;try{this.onSessionExpired();}catch{}}
@@ -152,6 +154,7 @@ export class NativeHttpTransport{
      const host=new URL(remote).hostname;
      throw Error('Public HTTP request denied for '+host+(known.includes(reason)?' ('+reason+')':'')+'.');
     }
+    if(status===400)throw Error('Invalid public HTTP request for '+host+' ('+badRequestReason+').');
     if(status===502)throw Error('Cloudflare HTTPS failed ('+(['dns','upstream','response','unsupported-encoding','range-encoding','cookie-metadata','header-metadata','api-redirect','asset-integrity'].includes(reason)?reason:'unknown')+').');
     if(method==='POST')throw Error('Form request failed ('+status+'); submit again only if needed.');
     if(credentialedApi)throw Error('API request failed ('+status+').');

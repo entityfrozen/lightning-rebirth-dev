@@ -392,3 +392,21 @@ test('media range allowance stays bounded and does not apply to ordinary files',
   assert.equal(res.status,413);
  }
 });
+
+
+test('native request rejection identifies the exact validation limit without disclosing credentials',async()=>{
+ const send=()=>assert.fail('invalid input must not contact origin');
+ const options={authorize:async()=>true,resolver,send};
+ const longUrl='https://example.com/?q='+'x'.repeat(4000);
+ const checks=[[longUrl,[],'url-limit'],['https://example.com/',Array.from({length:17},()=>['accept','*/*']),'header-count-limit'],['https://example.com/',[['cookie','x'.repeat(8193)]],'header-size-limit']];
+ for(const [url,headers,reason] of checks){
+  const res=await publicHttpRequest(request(url,headers),options);
+  assert.equal(res.status,400);
+  assert.equal(res.headers.get('X-Chroma-HTTP-Error'),reason);
+ }
+ const diagnostics=[];
+ const transport=new NativeHttpTransport({request:()=>assert.fail('must not bypass validation')},ticket,{send:async()=>new Response(null,{status:400,headers:{'X-Chroma-HTTP-Error':'header-size-limit'}}),diagnostic:entry=>diagnostics.push(entry)});
+ await assert.rejects(transport.request(new URL('https://example.com/private?secret=example'),'GET',null,[]),/example.com \\(header-size-limit\\)/);
+ assert.equal(diagnostics[0].reason,'request-rejected-header-size-limit');
+ assert.ok(!JSON.stringify(diagnostics).includes('secret'));
+});

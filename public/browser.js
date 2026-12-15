@@ -18,7 +18,7 @@ export function mountBrowser(stage,tab,{api,account,engine:preferredEngine,onNav
  const reconnect=document.createElement('button');reconnect.type='button';reconnect.textContent='Reconnect';reconnect.hidden=true;
  const row=document.createElement('div');row.className='browser-status-row';row.append(status,reconnect,copy,external);shell.append(row);stage.append(shell);
  if(!allowedAddress(tab.url)){status.textContent='This address is not a supported public website. Use a public HTTP or HTTPS domain.';return ()=>{};}
- function makeFrame(){const f=document.createElement('iframe');f.title='Browser tab';f.className='browser-view';f.referrerPolicy='no-referrer';f.setAttribute('allow','fullscreen; autoplay');f.allowFullscreen=true;f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation');return f;}
+ function makeFrame(){const f=document.createElement('iframe');f.title='Browser tab';f.className='browser-view';f.referrerPolicy='no-referrer';f.setAttribute('allow','fullscreen; autoplay');f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation');return f;}
  let iframe=makeFrame();shell.append(iframe);
  const engine=normalizeEngine(preferredEngine??browserEngine(account));
  let disposed=false,origin='',timer,started=false,session=null,lastPopup=0;

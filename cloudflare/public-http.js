@@ -108,27 +108,31 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns,c
  const ticket=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.get('authorization')||'')?.[1];
  if(!ticket)return deny(401,'Browser session required');
  let input;
- try{input=JSON.parse(new TextDecoder().decode(await readBounded(req.body,MAX_INPUT)));}catch{return deny(400,'Invalid HTTP request');}
- if(!input||typeof input.url!=='string'||input.url.length>4000||!allowedAddress(input.url)||!['GET','HEAD','POST'].includes(input.method)||!Array.isArray(input.headers)||input.headers.length>16)return deny(400,'Unsupported HTTP request');
+ try{input=JSON.parse(new TextDecoder().decode(await readBounded(req.body,MAX_INPUT)));}catch{return deny(400,'Invalid HTTP request','invalid-envelope');}
+ if(!input||typeof input.url!=='string'||!['GET','HEAD','POST'].includes(input.method)||!Array.isArray(input.headers))return deny(400,'Unsupported HTTP request','unsupported-request');
+ if(input.url.length>4000)return deny(400,'Destination URL exceeds limit','url-limit');
+ if(!allowedAddress(input.url))return deny(400,'Unsupported destination','unsupported-destination');
+ if(input.headers.length>16)return deny(400,'Too many request headers','header-count-limit');
  const url=new URL(input.url);
- if(url.protocol!=='https:')return deny(400,'Public HTTPS only');
+ if(url.protocol!=='https:')return deny(400,'Public HTTPS only','https-required');
  url.hash='';
  let requestBody;
  if(input.method==='POST'){
-  if(typeof input.body!=='string'||input.body.length>Math.ceil(MAX_BODY/3)*4||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(input.body))return deny(400,'Invalid request body');
-  try{requestBody=Uint8Array.from(atob(input.body),ch=>ch.charCodeAt(0));}catch{return deny(400,'Invalid request body');}
+  if(typeof input.body!=='string'||input.body.length>Math.ceil(MAX_BODY/3)*4||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(input.body))return deny(400,'Invalid request body','invalid-body');
+  try{requestBody=Uint8Array.from(atob(input.body),ch=>ch.charCodeAt(0));}catch{return deny(400,'Invalid request body','invalid-body');}
   if(requestBody.byteLength>MAX_BODY)return deny(413,'Request body too large');
- }else if(input.body!=null)return deny(400,'Unexpected request body');
+ }else if(input.body!=null)return deny(400,'Unexpected request body','unexpected-body');
  const headers=new Headers();
  try{
   for(const pair of input.headers){
-   if(!Array.isArray(pair)||pair.length!==2||typeof pair[0]!=='string'||typeof pair[1]!=='string'||!(inputHeaders.has(pair[0].toLowerCase())||restRequestHeader(url,pair[0]))||pair[1].length>(['cookie','authorization','apikey'].includes(pair[0].toLowerCase())?8192:2048))return deny(400,'Unsupported header');
+   if(!Array.isArray(pair)||pair.length!==2||typeof pair[0]!=='string'||typeof pair[1]!=='string'||!(inputHeaders.has(pair[0].toLowerCase())||restRequestHeader(url,pair[0])))return deny(400,'Unsupported header','unsupported-header');
+   if(pair[1].length>(['cookie','authorization','apikey'].includes(pair[0].toLowerCase())?8192:2048))return deny(400,'Header exceeds limit','header-size-limit');
    // Never send the outer browser ticket to a destination in an inner header.
-   if(pair[1].includes(ticket))return deny(400,'Invalid destination header');
+   if(pair[1].includes(ticket))return deny(400,'Invalid destination header','invalid-destination-header');
    headers.append(pair[0],pair[1]);
   }
- }catch{return deny(400,'Invalid header');}
- if(input.method==='POST'&&!/^(?:application\/x-www-form-urlencoded|application\/json|text\/plain)(?:\s*;|$)/i.test(headers.get('content-type')||''))return deny(400,'Unsupported form content type');
+ }catch{return deny(400,'Invalid header','invalid-header');}
+ if(input.method==='POST'&&!/^(?:application\/x-www-form-urlencoded|application\/json|text\/plain)(?:\s*;|$)/i.test(headers.get('content-type')||''))return deny(400,'Unsupported form content type','unsupported-content-type');
  const gameAsset=publicGameAsset(url,input.method,headers);
  if(!await authorize(ticket,gameAsset))return deny(401,'Browser session expired or HTTP allowance exhausted');
  // HEAD describes a resource without transferring it. The byte ceiling is
