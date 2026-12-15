@@ -36,9 +36,12 @@ export function faviconDomain(value){
   return url.hostname.toLowerCase().replace(/\.$/,'');
  }catch{return null;}
 }
+export function displayTabTitle(value){
+ const title=normalizeTabTitle(value);
+ return /^[ \u00a0]+$/.test(title)?BLANK_TAB_TITLE:title;
+}
 export function applyTabAppearance(p,doc=document){
- const title=normalizeTabTitle(p.tabTitle);
- doc.title=/^[ \u00a0]+$/.test(title)?BLANK_TAB_TITLE:title;
+ doc.title=displayTabTitle(p.tabTitle);
  const link=doc.getElementById('chroma-tab-icon');
  if(link){const icon=normalizeTabIcon(p.tabIcon);const href=icon||DEFAULT_TAB_ICON;if(link.getAttribute('href')!==href){link.type=icon.startsWith('data:')?'image/png':'image/svg+xml';link.setAttribute('href',href);}}
 }
