@@ -8,7 +8,7 @@ test('admins publish shared presets; members can only read; concurrent edits are
  const args={reply:(status,data)=>Response.json(data,{status}),fail:(status,error)=>Response.json({error},{status}),limited:async()=>false,body:req=>req.json()};
  const admin={id:'a',role:'admin'},member={id:'b',role:'user'},url=new URL('https://chroma.test/api/account/state?cloaker=shared');
  const read=user=>accountStateRoute(new Request(url),{DB},url,user,args);
- const write=(user,revision,presets)=>accountStateRoute(new Request(url,{method:'POST',headers:{origin:url.origin},body:JSON.stringify({slot:'shared-cloaker',value:{revision,presets}}})}),{DB},url,user,args);
+ const write=(user,revision,presets)=>accountStateRoute(new Request(url,{method:'POST',headers:{origin:url.origin},body:JSON.stringify({slot:'shared-cloaker',value:{revision,presets}})}),{DB},url,user,args);
  const presets=[{id:'one',name:'Example',tabTitle:'Example',tabIcon:''}];
  assert.equal((await write(member,0,presets)).status,403);
  assert.equal((await write(admin,0,presets)).status,200);
