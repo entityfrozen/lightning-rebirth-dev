@@ -429,3 +429,36 @@ test('incomplete identity JavaScript fails before reaching the parser',async()=>
  assert.equal(res.status,502);
  assert.equal(res.headers.get('X-Chroma-HTTP-Error'),'script-length');
 });
+
+
+test('large JavaScript bundles stream to the controller above the ordinary 8 MiB limit',async()=>{
+ const length=9*1024*1024;
+ const source=new Uint8Array(length);source[0]=65;source[length-1]=90;
+ const url='https://example.com/s/js/bundle';
+ for(const compressed of [false,true]){
+  const res=await publicHttpRequest(request(url),{authorize:async()=>true,resolver,send:async(_url,init)=>{
+   assert.equal(init.headers.get('accept-encoding'),'identity');
+   return new Response(source,{headers:{'content-type':'application/javascript','content-length':String(compressed?100:length),...(compressed?{'content-encoding':'gzip'}:{})}});
+  }});
+  assert.equal(res.status,200);
+  const transport=new NativeHttpTransport({request:()=>assert.fail('unexpected fallback')},ticket,{send:async()=>res});
+  const result=await transport.request(new URL(url),'GET',null,[]);
+  assert.ok(result.body instanceof ArrayBuffer);
+  assert.deepEqual(new Uint8Array(result.body),source);
+ }
+});
+
+test('oversized scripts retain a hard cap and non-script downloads keep their original cap',async()=>{
+ for(const [type,length] of [['application/javascript',25*1024*1024],['application/octet-stream',9*1024*1024]]){
+  const res=await publicHttpRequest(request('https://example.com/download'),{authorize:async()=>true,resolver,send:async()=>new Response(new Uint8Array(1),{headers:{'content-type':type,'content-length':String(length)}})});
+  assert.equal(res.status,413);
+  if(type==='application/javascript')assert.equal(res.headers.get('X-Chroma-HTTP-Error'),'script-size-limit');
+ }
+});
+
+test('large interrupted scripts never return a successful buffer to the rewriter',async()=>{
+ const url='https://example.com/app.js';
+ const res=await publicHttpRequest(request(url),{authorize:async()=>true,resolver,send:async()=>new Response('const x="',{headers:{'content-type':'text/javascript','content-length':String(9*1024*1024)}})});
+ const transport=new NativeHttpTransport({request:()=>assert.fail('unexpected fallback')},ticket,{send:async()=>res,diagnostic:()=>{}});
+ await assert.rejects(transport.request(new URL(url),'GET',null,[]),error=>error.message==='JavaScript download failed for example.com.');
+});

@@ -5,6 +5,25 @@ const browserHeaders=new Set(['host','connection','accept-encoding','content-len
 const nativeFetch=globalThis.fetch.bind(globalThis);
 
 const MAX_BODY=256*1024;
+const MAX_SCRIPT_RESPONSE=24*1024*1024;
+
+async function readScriptBytes(response){
+ if(!response.body)return new ArrayBuffer(0);
+ const reader=response.body.getReader(),chunks=[];
+ let size=0;
+ try{
+  for(;;){
+   const {done,value}=await reader.read();
+   if(done)break;
+   size+=value.byteLength;
+   if(size>MAX_SCRIPT_RESPONSE){await reader.cancel();throw Error('Script size limit exceeded');}
+   chunks.push(value);
+  }
+ }finally{reader.releaseLock();}
+ const bytes=new Uint8Array(size);let offset=0;
+ for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+ return bytes.buffer;
+}
 export function publicRequest(remote,method,body,headers,onFallback=()=>{}){
  const skip=(reason,header)=>{onFallback(reason,header);return null;};
  if(!['GET','HEAD','POST'].includes(method))return skip('unsupported-method');
@@ -134,12 +153,13 @@ export class NativeHttpTransport{
       headers.push(['content-length',String(bytes.byteLength)]);
       return {...meta,headers,body:bytes};
      }
-     const script=meta.status===200&&meta.headers.some(([name,value])=>name.toLowerCase()==='content-type'&&/^(?:application|text)\/(?:javascript|ecmascript|x-javascript)(?:\s*;|$)/i.test(value));
+     const script=method==='GET'&&meta.status===200&&meta.headers.some(([name,value])=>name.toLowerCase()==='content-type'&&/^(?:application|text)\/(?:javascript|ecmascript|x-javascript)(?:\s*;|$)/i.test(value));
      if(script){
       // Avoid partial stream reconstruction between the controller and rewriter.
-      const bytes=await response.arrayBuffer();
+      let bytes;
+      try{bytes=await readScriptBytes(response);}catch(error){note('native',error.message==='Script size limit exceeded'?'script-size-limit':'script-read');throw Error('JavaScript download failed for '+host+'.');}
       const length=meta.headers.find(([name])=>name.toLowerCase()==='content-length')?.[1];
-      if(bytes.byteLength>8*1024*1024||length!==undefined&&Number(length)!==bytes.byteLength){note('native','script-length');throw Error('Incomplete or oversized JavaScript response for '+host+'.');}
+      if(length!==undefined&&Number(length)!==bytes.byteLength){note('native','script-length');throw Error('Incomplete JavaScript response for '+host+'.');}
       return {...meta,body:bytes};
      }
      return {...meta,body:response.body||new Uint8Array().buffer};
@@ -163,7 +183,8 @@ export class NativeHttpTransport{
      throw Error('Public HTTP request denied for '+host+(known.includes(reason)?' ('+reason+')':'')+'.');
     }
     if(status===400)throw Error('Invalid public HTTP request for '+host+' ('+badRequestReason+').');
-    if(status===502)throw Error('Cloudflare HTTPS failed ('+(['dns','upstream','response','unsupported-encoding','range-encoding','cookie-metadata','header-metadata','api-redirect','asset-integrity','script-length'].includes(reason)?reason:'unknown')+').');
+    if(status===502)throw Error('Cloudflare HTTPS failed ('+(['dns','upstream','response','unsupported-encoding','range-encoding','cookie-metadata','header-metadata','api-redirect','asset-integrity','script-length','script-read'].includes(reason)?reason:'unknown')+').');
+    if(status===413&&reason==='script-size-limit')throw Error('JavaScript response exceeds the 24 MiB allowance for '+host+'.');
     if(method==='POST')throw Error('Form request failed ('+status+'); submit again only if needed.');
     if(credentialedApi)throw Error('API request failed ('+status+').');
     if(![503,413].includes(status))throw Error('Invalid public HTTP request');

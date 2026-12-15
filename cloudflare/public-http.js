@@ -3,6 +3,7 @@ import {promises as dns} from 'node:dns';
 import {allowedAddress,allowedHost,BACKEND_BROWSER_ORIGIN,isSupabaseRest,restRequestHeader,isSupportedRealtime} from '../public/browser-policy.js';
 
 const MAX_RESPONSE=8*1024*1024;
+const MAX_SCRIPT_RESPONSE=24*1024*1024;
 const MAX_MEDIA_RESPONSE=32*1024*1024;
 // Keep the encoded metadata bounded, with headroom below the Workers
 // 128 KiB total response-header limit. Preserve upstream header semantics.
@@ -138,7 +139,10 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns,c
  // HEAD describes a resource without transferring it. The byte ceiling is
  // applied to actual bodies, not to the advertised size of a media file.
  const rangeRequest=input.method==='GET'&&headers.has('range');
- const signal=AbortSignal.timeout(gameAsset||rangeRequest?60000:15000);
+ // Large bundles often use extensionless /js/ paths. Give these transfers
+ // enough time without raising the deadline for unrelated requests.
+ const scriptHint=input.method==='GET'&&(/(?:\/js\/|\.m?js$)/i.test(url.pathname)||/\b(?:javascript|ecmascript)\b/i.test(headers.get('accept')||''));
+ const signal=AbortSignal.timeout(gameAsset||rangeRequest||scriptHint?60000:15000);
  let stage='dns';
  try{
   let denial='destination-denied';
@@ -160,7 +164,7 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns,c
   stage='upstream';
   // Hashes identify decoded files, not compressed HTTP representations.
   // Ask the origin for identity bytes on these anonymous binary requests.
-  if(gameAsset||rangeRequest)headers.set('Accept-Encoding','identity');
+  if(gameAsset||rangeRequest||scriptHint)headers.set('Accept-Encoding','identity');
   // Scramjet supplies destination-scoped site cookies, never the outer
   // Chroma cookie or bearer ticket. Redirects are returned to the browser
   // engine so that credentials are not forwarded automatically across hosts.
@@ -178,10 +182,11 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns,c
   if(response.status===206&&encoding&&encoding!=='identity'){await response.body?.cancel();return failed('range-encoding');}
   const contentType=response.headers.get('content-type')||'';
   const mediaRange=rangeRequest&&response.status===206&&/^(?:audio|video)\//i.test(contentType);
-  const responseLimit=gameAsset||mediaRange?MAX_MEDIA_RESPONSE:MAX_RESPONSE;
+  const script=input.method==='GET'&&response.status===200&&/^(?:application|text)\/(?:javascript|ecmascript|x-javascript)(?:\s*;|$)/i.test(contentType);
+  const responseLimit=gameAsset||mediaRange?MAX_MEDIA_RESPONSE:script?MAX_SCRIPT_RESPONSE:MAX_RESPONSE;
   const declaredLength=response.headers.get('content-length');
   const identityLength=(!encoding||encoding==='identity')&&declaredLength!==null&&/^\d+$/.test(declaredLength)&&Number.isSafeInteger(Number(declaredLength));
-  if(response.body&&Number(declaredLength)>responseLimit){await response.body.cancel();return deny(413,'Origin response exceeds HTTP allowance');}
+  if(response.body&&Number(declaredLength)>responseLimit){await response.body.cancel();return deny(413,'Origin response exceeds HTTP allowance',script?'script-size-limit':undefined);}
   const raw=[...response.headers].filter(([key])=>!hopHeaders.has(key.toLowerCase())&&key.toLowerCase()!=='set-cookie');
   // Preserve the original length only when it describes the bytes actually
   // delivered (or the representation described by a bodyless HEAD/304).
@@ -195,12 +200,12 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns,c
   if(meta.length>MAX_METADATA){await response.body?.cancel();return failed('header-metadata');}
   const envelopeHeaders={'X-Chroma-HTTP-Meta':meta,'Content-Type':'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"};
   const length=response.headers.get('content-length');
-  // Rewriters require complete source files, not a partially transferred script.
-  // Keep the existing 8 MiB ceiling and verify the declared identity length.
-  const script=/^(?:application|text)\/(?:javascript|ecmascript|x-javascript)(?:\s*;|$)/i.test(contentType);
-  if(script&&response.status===200&&response.body){
-   const bytes=await readBounded(response.body,MAX_RESPONSE);
-   if(identityLength&&bytes.byteLength!==Number(declaredLength))return failed('script-length');
+  // Buffer small, known-length scripts only. Large scripts stream through
+  // the Worker and are assembled and checked once in the browser controller.
+  if(script&&response.body&&identityLength&&Number(declaredLength)<=2*1024*1024){
+   let bytes;
+   try{bytes=await readBounded(response.body,2*1024*1024);}catch{return failed('script-read');}
+   if(bytes.byteLength!==Number(declaredLength))return failed('script-length');
    return new Response(bytes,{headers:{...envelopeHeaders,'Content-Length':String(bytes.byteLength)}});
   }
   // Cache only complete, verified, anonymous, small identity-encoded files.
@@ -226,7 +231,7 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns,c
   const expected=response.body&&(!encoding||encoding==='identity')&&declared!==null&&/^\d+$/.test(declared)?Number(declared):null;
   // Use Workers' native fixed-length binary stream when the origin has
   // supplied a trustworthy identity length. No JS chunk reassembly.
-  if((gameAsset||mediaRange)&&expected!==null&&typeof FixedLengthStream==='function'){
+  if((gameAsset||mediaRange||script)&&expected!==null&&typeof FixedLengthStream==='function'){
    const stream=new FixedLengthStream(expected);
    const transfer=response.body.pipeTo(stream.writable);
    // Returning the readable end lets backpressure flow to the origin.
@@ -235,7 +240,7 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns,c
   }
   const responseBody=response.body?.pipeThrough(new TransformStream({transform(chunk,controller){
    size+=chunk.byteLength;
-   if(size>responseLimit||expected!==null&&size>expected){controller.error(Error('Origin response exceeds expected length'));return;}
+   if(size>responseLimit||expected!==null&&size>expected){if(script)console.info('Script transfer rejected',{reason:size>responseLimit?'script-size-limit':'script-length',receivedBytes:size});controller.error(Error('Origin response exceeds expected length'));return;}
    controller.enqueue(chunk);
   },flush(controller){if(expected!==null&&size!==expected)controller.error(Error('Incomplete origin response'));}}))||null;
   return new Response(responseBody,{headers:envelopeHeaders});
