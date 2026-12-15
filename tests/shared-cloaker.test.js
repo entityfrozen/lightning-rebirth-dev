@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {accountStateRoute} from '../cloudflare/account-state.js';
+test('admins publish shared presets; members can only read; concurrent edits are rejected',async()=>{
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec('CREATE TABLE accounts(id TEXT PRIMARY KEY)');
+ const DB={prepare(sql){const q=sqlite.prepare(sql);const make=(args=[])=>({bind:(...next)=>make(next),run:async()=>({meta:{changes:Number(q.run(...args).changes)}}),first:async()=>q.get(...args)||null});return make();}};
+ const args={reply:(status,data)=>Response.json(data,{status}),fail:(status,error)=>Response.json({error},{status}),limited:async()=>false,body:req=>req.json()};
+ const admin={id:'a',role:'admin'},member={id:'b',role:'user'},url=new URL('https://chroma.test/api/account/state?cloaker=shared');
+ const read=user=>accountStateRoute(new Request(url),{DB},url,user,args);
+ const write=(user,revision,presets)=>accountStateRoute(new Request(url,{method:'POST',headers:{origin:url.origin},body:JSON.stringify({slot:'shared-cloaker',value:{revision,presets}}})}),{DB},url,user,args);
+ const presets=[{id:'one',name:'Example',tabTitle:'Example',tabIcon:''}];
+ assert.equal((await write(member,0,presets)).status,403);
+ assert.equal((await write(admin,0,presets)).status,200);
+ assert.deepEqual((await (await read(member)).json()).presets,presets);
+ assert.equal((await write(admin,0,[])).status,409);
+ assert.equal((await write(admin,1,[])).status,200);
+ assert.deepEqual((await (await read(member)).json()).presets,[]);
+ sqlite.close();
+});

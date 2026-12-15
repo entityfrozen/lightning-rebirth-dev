@@ -1,4 +1,4 @@
-import {normalizeAccountPreferences,normalizeWorkspace,normalizeDrafts,initialWorkspace} from '../public/account-state.js';
+import {normalizeAccountPreferences,normalizeCloakerPresets,normalizeWorkspace,normalizeDrafts,initialWorkspace} from '../public/account-state.js';
 const table="CREATE TABLE IF NOT EXISTS chroma_account_state (user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,slot TEXT NOT NULL,value TEXT NOT NULL CHECK(json_valid(value)),revision INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,slot))";
 export async function ensureState(db){await db.prepare(table).run();}
 export async function readSlot(db,userId,slot,fallback){
@@ -45,12 +45,32 @@ async function mergeSlot(db,userId,slot,patch,normalize){
  }
  return null;
 }
+// Global presets are separate from personal account preferences.
+export async function sharedCloaker(db,user,req,{reply,fail,limited},value){
+ const writing=req.method==='POST';
+ if(writing&&user.role!=='admin')return fail(403,'Only admins can publish shared presets.');
+ if(writing&&await limited(db,req,'shared-cloaker:'+user.id,60))return fail(429,'Too many preset changes.');
+ if(writing&&(!value||!Array.isArray(value.presets)||!Number.isSafeInteger(value.revision)||value.revision<0))return fail(400,'Invalid shared presets.');
+ await db.prepare("CREATE TABLE IF NOT EXISTS chroma_shared_cloaker (id INTEGER PRIMARY KEY CHECK(id=1),value TEXT NOT NULL CHECK(json_valid(value)),revision INTEGER NOT NULL DEFAULT 0)").run();
+ if(writing){
+  const presets=normalizeCloakerPresets(value.presets);
+  if(presets.length!==value.presets.length)return fail(400,'Invalid presets or storage limit reached.');
+  const json=JSON.stringify(presets);
+  const result=value.revision===0
+   ?await db.prepare("INSERT OR IGNORE INTO chroma_shared_cloaker(id,value,revision) VALUES(1,?,1)").bind(json).run()
+   :await db.prepare("UPDATE chroma_shared_cloaker SET value=?,revision=revision+1 WHERE id=1 AND revision=?").bind(json,value.revision).run();
+  if(!result.meta.changes)return fail(409,'Shared presets changed. Refresh and try again.');
+ }
+ const row=await db.prepare("SELECT value,revision FROM chroma_shared_cloaker WHERE id=1").first();
+ return reply(200,{presets:row?normalizeCloakerPresets(JSON.parse(row.value)):[],revision:row?.revision||0});
+}
 export async function accountStateRoute(req,env,url,user,{reply,fail,body,limited}){
  const path=url.pathname;
  if(path!=='/api/account/state'&&path!=='/api/account/ai')return null;
  if(!user)return fail(401,'Sign in required');
  const db=env.DB;
  if(req.method==='POST'&&req.headers.get('origin')!==url.origin)return fail(403,'Invalid origin');
+ if(path==='/api/account/state'&&req.method==='GET'&&url.searchParams.get('cloaker')==='shared')return sharedCloaker(db,user,req,{reply,fail,limited});
  await ensureState(db);
  if(path==='/api/account/ai'){
   if(req.method==='GET')return reply(200,await chatView(db,user.id));
@@ -82,6 +102,7 @@ export async function accountStateRoute(req,env,url,user,{reply,fail,body,limite
  let input;try{input=await body(req,400000);}catch(e){return fail(400,e.message);}
  if(await limited(db,req,'account-state:'+user.id,600))return fail(429,'Too many sync requests');
  const {slot,value}=input;
+ if(slot==='shared-cloaker')return sharedCloaker(db,user,req,{reply,fail,limited},value);
  if(!value||typeof value!=='object'||Array.isArray(value))return fail(400,'Invalid account data');
  if(slot==='preferences'){
   if(input.initialize===true){const old=await readSlot(db,user.id,slot,null);if(old.revision===null)await writeSlot(db,user.id,slot,normalizeAccountPreferences(value),null);const saved=await readSlot(db,user.id,slot,{});return reply(200,{value:normalizeAccountPreferences(saved.value)});}
