@@ -58,7 +58,7 @@ function applyAccount(next){preferences=normalizeAccountPreferences(next);applyP
 
 function applyGallery(gallery){privacyGallery=gallery;privacyPolicyState=gallery.policy||privacyPolicyState;if(!ready)return;privacyEnabled=resolvePrivacy(preferences.privacyMode,privacyPolicyState);privacyCover.setEnabled(privacyEnabled);privacyCover.setImage(resolveArtwork(gallery),resolveDefaultArtwork(gallery));}
 async function refreshGallery(){try{applyGallery(await api('/api/privacy/gallery',undefined,8000));}catch{/* Retain the last known privacy policy and artwork when offline. */}}
-const scenes={apps:'Apps',ai:'Prism',chat:'Chat',inbox:'Inbox',settings:'Settings',account:'Account',admin:'Admin'};
+const scenes={apps:'Apps',ai:'Prism',chat:'Chat',cloaker:'Cloaker',inbox:'Inbox',settings:'Settings',account:'Account',admin:'Admin'};
 async function updatePreferences(next,immediate=true){const patch={};for(const [key,value] of Object.entries(next))if(value!==preferences[key])patch[key]=value;applyAccount({...preferences,...patch});if(!Object.keys(patch).length)return true;try{return await sync.enqueue('preferences',patch,immediate);}catch{return false;}}
 async function updatePersonalArtwork(payload){const result=await api('/api/privacy/personal',payload);applyGallery({...privacyGallery,personal:result.personal});return true;}
 function updatePrivacy(mode){const value=typeof mode==='boolean'?(mode?'on':'off'):mode;return updatePreferences({privacyMode:value,privacy:value==='on'});}
@@ -89,7 +89,7 @@ function empty(title,description){const box=make('section',null,'empty-scene');b
 function render(){const home=current.scene==='home';center.classList.toggle('hidden',!home);overlay.classList.toggle('open',!home);stage.replaceChildren();stage.hidden=false;browserLayer.hidden=true;setBrowserAddress();
  if(current.scene==='browser')return showBrowser(current);
  if(home)return;
- if(current.scene==='settings')return mountSettings(stage,{user,api,getPreferences:()=>preferences,updatePreferences,getPrivacy:()=>privacyEnabled,getPrivacyPolicy:()=>privacyPolicyState,getGallery:()=>privacyGallery,refreshGallery,updatePersonalArtwork,updatePrivacy,getEngine:()=>preferences.engine,updateEngine,openScene});
+ if(current.scene==='settings'||current.scene==='cloaker')return mountSettings(stage,{cloaker:current.scene==='cloaker',user,api,getPreferences:()=>preferences,updatePreferences,getPrivacy:()=>privacyEnabled,getPrivacyPolicy:()=>privacyPolicyState,getGallery:()=>privacyGallery,refreshGallery,updatePersonalArtwork,updatePrivacy,getEngine:()=>preferences.engine,updateEngine,openScene});
  if(current.scene==='admin')return mountAdmin(stage,api,user,mountGallery,{refreshGallery,openScene});
  if(current.scene==='apps'){const tab=current;return mountApps(stage,{api,user,initial:tab.gameRoom,onRoom:room=>{tab.gameRoom=room;}});}
  if(current.scene==='account')return renderAccount();
@@ -251,7 +251,7 @@ function openCommandPalette(){
  const old=document.querySelector('.c12-palette');if(old){old.close();old.remove();return;}
  const dialog=make('dialog',null,'c12-palette'),search=make('input'),list=make('div',null,'c12-list');
  search.type='search';search.placeholder='Where do you want to go?';search.setAttribute('aria-label','Search commands');
- const commands=[['Home',()=>navigate(tabs[0])],['Apps & games',()=>openScene('apps')],['Community',()=>openScene('chat')],['Messages & friends',()=>openScene('connections')],['Inbox',()=>openScene('inbox')],['Prism AI',()=>openScene('ai')],['Settings',()=>openScene('settings')],['Account',()=>openScene('account')],['New tab',newTab]];
+ const commands=[['Home',()=>navigate(tabs[0])],['Apps & games',()=>openScene('apps')],['Community',()=>openScene('chat')],['Messages & friends',()=>openScene('connections')],['Cloaker',()=>openScene('cloaker')],['Inbox',()=>openScene('inbox')],['Prism AI',()=>openScene('ai')],['Settings',()=>openScene('settings')],['Account',()=>openScene('account')],['New tab',newTab]];
  function close(){dialog.close();dialog.remove();}
  function draw(){list.replaceChildren();for(const [label,run] of commands.filter(x=>x[0].toLowerCase().includes(search.value.trim().toLowerCase()))){const b=make('button',label,'c12-button');b.type='button';b.onclick=()=>{close();run();};list.append(b);}}
  search.oninput=draw;search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();list.querySelector('button')?.click();}if(e.key==='ArrowDown'){e.preventDefault();list.querySelector('button')?.focus();}};

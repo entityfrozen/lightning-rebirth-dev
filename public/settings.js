@@ -8,7 +8,7 @@ const button=(text,action,cls='pref-button')=>{const b=el('button',text,cls);b.t
 const accents=[['neutral','Silver','#c4c8d4'],['violet','Violet','#bba1ff'],['ocean','Ocean','#88bbff'],['mint','Mint','#85dcb9'],['rose','Rose','#f2a6bd']];
 const sections=[
  ['appearance','Appearance','Color and motion','sun'],
- ['name','Name Changer','Tab title and favicon','label'],
+ ['name','Cloaker','Tab title and favicon','label'],
  ['browser','Browser','Search and rendering','globe'],
  ['privacy','Privacy','Screen and artwork','shield'],
  ['chat','Community','Messaging preferences','chat'],
@@ -20,13 +20,14 @@ const glyphs={label:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M
 function icon(name){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.7');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');svg.innerHTML=glyphs[name]||glyphs.info;return svg;}
 let lastSection='appearance';
 export function mountSettings(stage,ctx){
- const {user,api,getPreferences,updatePreferences,getPrivacy,getPrivacyPolicy,getGallery,refreshGallery,updatePersonalArtwork,updatePrivacy,getEngine,updateEngine,openScene}=ctx;
+ const {cloaker=false,user,api,getPreferences,updatePreferences,getPrivacy,getPrivacyPolicy,getGallery,refreshGallery,updatePersonalArtwork,updatePrivacy,getEngine,updateEngine,openScene}=ctx;
  const root=el('section',null,'pref-shell'),aside=el('aside',null,'pref-sidebar'),main=el('div',null,'pref-main'),nav=el('nav',null,'pref-nav'),panel=el('div',null,'pref-panel'),status=el('p',null,'pref-status');
  const head=el('header',null,'pref-side-head');head.append(el('h1','Settings'));aside.append(head);
  const searchWrap=el('label',null,'pref-search'),search=el('input');search.type='search';search.placeholder='Find a setting';search.setAttribute('aria-label','Find a setting');searchWrap.append(icon('search'),search);aside.append(searchWrap,nav);
  const profile=el('div',null,'pref-profile'),avatar=el('span',user.username.slice(0,1).toUpperCase(),'pref-avatar'),identity=el('div');identity.append(el('strong',user.username),el('small',user.role.replaceAll('_',' ')));profile.append(avatar,identity);aside.append(profile);
  status.setAttribute('role','status');status.setAttribute('aria-live','polite');main.append(status,panel);root.append(aside,main);stage.append(root);
- const menu=new Map();let active=lastSection,renderId=0;
+ const menu=new Map(),visibleSections=sections.filter(([id])=>cloaker?id==='name':id!=='name');let active=cloaker?'name':lastSection==='name'?'appearance':lastSection,renderId=0;
+ if(cloaker){root.classList.add('pref-cloaker');aside.hidden=true;}
  async function saved(result){status.textContent='Saving to your account…';let ok=false;try{ok=await result;}catch{}status.textContent=ok?'Saved to your account':'Not synced yet · retry from the sync notice';status.classList.toggle('pref-warning',!ok);}
  function change(key,value){saved(updatePreferences({...getPreferences(),[key]:value}));}
  function group(parent,title,description){const section=el('section',null,'pref-group'),heading=el('div',null,'pref-group-heading'),rows=el('div',null,'pref-card');heading.append(el('h3',title));if(description)heading.append(el('p',description));section.append(heading,rows);parent.append(section);return rows;}
@@ -84,9 +85,9 @@ export function mountSettings(stage,ctx){
   if(id==='about'){const card=group(container,'Chroma','A browser, AI workspace and community in one place.');row(card,'Release channel','Cloudflare staging',el('span','v1','pref-pill'));const reset=group(container,'Account preferences','Reset your synced settings. Your account, messages, API keys and browser history are not deleted.');row(reset,'Restore defaults','Resets appearance, search, community and AI preferences, engine and privacy screen.',button('Reset preferences',async()=>{if(!confirm('Reset preferences for your account?'))return;const results=await Promise.all([updatePreferences({...defaults,tabTitle:'Chroma',tabIcon:''}),updatePrivacy('default'),updateEngine('interstellar')]);render();saved(results.every(Boolean));},'pref-button danger'));}
  }
  function render(){const rev=++renderId;panel.replaceChildren();const query=search.value.trim().toLowerCase();for(const [id,b] of menu)b.setAttribute('aria-current',!query&&active===id?'page':'false');if(!query){drawSection(active,panel,rev);main.scrollTop=0;return;}
-  let matches=0;for(const [id] of sections){const wrapper=el('div',null,'pref-search-section');drawSection(id,wrapper,rev);let visible=0;for(const group of wrapper.querySelectorAll('.pref-group')){const rows=[...group.querySelectorAll('.pref-row')];const groupMatch=group.querySelector('.pref-group-heading').textContent.toLowerCase().includes(query);const sectionMatch=wrapper.querySelector('.pref-page-head').textContent.toLowerCase().includes(query);if(!groupMatch&&!sectionMatch){for(const r of rows)r.hidden=!r.textContent.toLowerCase().includes(query);if(rows.length&&!rows.some(r=>!r.hidden))group.hidden=true;if(!rows.length&&!group.textContent.toLowerCase().includes(query))group.hidden=true;}if(!group.hidden)visible++;}if(visible){matches+=visible;panel.append(wrapper);}}
+  let matches=0;for(const [id] of visibleSections){const wrapper=el('div',null,'pref-search-section');drawSection(id,wrapper,rev);let visible=0;for(const group of wrapper.querySelectorAll('.pref-group')){const rows=[...group.querySelectorAll('.pref-row')];const groupMatch=group.querySelector('.pref-group-heading').textContent.toLowerCase().includes(query);const sectionMatch=wrapper.querySelector('.pref-page-head').textContent.toLowerCase().includes(query);if(!groupMatch&&!sectionMatch){for(const r of rows)r.hidden=!r.textContent.toLowerCase().includes(query);if(rows.length&&!rows.some(r=>!r.hidden))group.hidden=true;if(!rows.length&&!group.textContent.toLowerCase().includes(query))group.hidden=true;}if(!group.hidden)visible++;}if(visible){matches+=visible;panel.append(wrapper);}}
   if(!matches)panel.append(el('p','No matching settings. Try a different search.','pref-empty'));
  }
- for(const [id,label,desc,name] of sections){const b=button('',()=>{active=lastSection=id;search.value='';render();},'pref-nav-item');const copy=el('span');const title=el('strong',label);if(id==='ai')brandAI(title);copy.append(title,el('small',desc));b.append(icon(name),copy);menu.set(id,b);nav.append(b);}
+ for(const [id,label,desc,name] of visibleSections){const b=button('',()=>{active=lastSection=id;search.value='';render();},'pref-nav-item');const copy=el('span');const title=el('strong',label);if(id==='ai')brandAI(title);copy.append(title,el('small',desc));b.append(icon(name),copy);menu.set(id,b);nav.append(b);}
  search.oninput=render;render();refreshGallery?.().then(()=>{if(root.isConnected&&active==='privacy'&&!search.value)render();}).catch(()=>{});
 }
