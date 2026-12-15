@@ -275,3 +275,22 @@ test('PeerJS native upgrade preserves the signaling URL without sending Chroma c
   assert.equal(local.sent[1],'{"type":"OPEN"}');
  }finally{local.events.get('close')();}
 });
+
+test('public content-addressed Taisei downloads use the cache without bypassing authentication or DNS',async()=>{
+ const url='https://taisei-project.github.io/taisei-web-test/data/'+'a'.repeat(64);
+ let calls=0;
+ const send=async(_url,init)=>{calls++;assert.equal(init.cf.cacheEverything,true);assert.equal(init.cache,undefined);return new Response(new Uint8Array(9*1024*1024),{headers:{'content-length':String(9*1024*1024)}});};
+ const response=await publicHttpRequest(request(url),{authorize:async()=>true,send,resolver});
+ assert.equal(response.status,200);assert.equal((await response.arrayBuffer()).byteLength,9*1024*1024);
+ assert.equal((await publicHttpRequest(request(url),{authorize:async()=>false,send,resolver})).status,401);
+ assert.equal((await publicHttpRequest(request(url),{authorize:async()=>true,send,resolver:{...resolver,resolve4:async()=>['10.1.2.3']}})).status,403);
+ assert.equal(calls,1);
+ for(const headers of [[['cookie','session=example']],[['range','bytes=0-1']],[['if-none-match','"v1"']]]){
+  const response=await publicHttpRequest(request(url,headers),{authorize:async()=>true,resolver,send:async(_url,init)=>{assert.equal(init.cache,'no-store');assert.equal(init.cf,undefined);return new Response('ok');}});
+  assert.equal(await response.text(),'ok');
+ }
+});
+test('short identity transfers fail instead of returning a truncated successful file',async()=>{
+ const res=await publicHttpRequest(request('https://example.com/asset.bin'),{authorize:async()=>true,resolver,send:async()=>new Response(new Uint8Array(3),{headers:{'content-length':'8'}})});
+ await assert.rejects(res.arrayBuffer(),/Incomplete origin response/);
+});

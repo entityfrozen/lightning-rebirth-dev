@@ -88,6 +88,15 @@ export async function publicDns(host,resolver=dns,signal,onDenied=()=>{}){
  })]);}finally{if(onAbort)signal.removeEventListener('abort',onAbort);}
 }
 
+// Content-addressed public game resources are immutable by design. Restrict
+// the fast path to the game's published data directory and anonymous GETs.
+// Other websites, private sessions, range requests and forms keep the
+// existing uncached transport and limits.
+export function publicGameAsset(url,method,headers){
+ return method==='GET'&&url.origin==='https://taisei-project.github.io'&&
+  /^\/taisei-web-test\/data\/[a-f0-9]{64}$/.test(url.pathname)&&!url.search&&
+  !['cookie','authorization','apikey','range','if-range','if-none-match','if-modified-since'].some(name=>headers.has(name));
+}
 export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns}){
  if(req.method!=='POST'||req.headers.get('origin')!==BACKEND_BROWSER_ORIGIN)return deny(403,'Invalid HTTP request','invalid-origin');
  const ticket=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.get('authorization')||'')?.[1];
@@ -115,7 +124,9 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns})
  }catch{return deny(400,'Invalid header');}
  if(input.method==='POST'&&!/^(?:application\/x-www-form-urlencoded|application\/json|text\/plain)(?:\s*;|$)/i.test(headers.get('content-type')||''))return deny(400,'Unsupported form content type');
  if(!await authorize(ticket))return deny(401,'Browser session expired or HTTP allowance exhausted');
- const signal=AbortSignal.timeout(15000);
+ const gameAsset=publicGameAsset(url,input.method,headers);
+ const responseLimit=gameAsset?32*1024*1024:MAX_RESPONSE;
+ const signal=AbortSignal.timeout(gameAsset?60000:15000);
  let stage='dns';
  try{
   let denial='destination-denied';
@@ -127,7 +138,7 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns})
   // Scramjet supplies destination-scoped site cookies, never the outer
   // Chroma cookie or bearer ticket. Redirects are returned to the browser
   // engine so that credentials are not forwarded automatically across hosts.
-  const response=await send(url,{method:input.method,headers,body:requestBody,redirect:'manual',cache:'no-store',signal});
+  const response=await send(url,{method:input.method,headers,body:requestBody,redirect:'manual',...(gameAsset?{cf:{cacheEverything:true}}:{cache:'no-store'}),signal});
   // Workers decodes supported origin compression when the body is read.
   // The envelope carries decoded bytes and omits origin encoding/length.
   stage='response';
@@ -136,7 +147,7 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns})
   if(isSupabaseRest(url)&&(headers.has('authorization')||headers.has('apikey'))&&[301,302,303,307,308].includes(response.status)){await response.body?.cancel();return deny(502,'Credentialed REST redirect refused','api-redirect');}
   const encoding=response.headers.get('content-encoding')?.toLowerCase();
   if(encoding&&!['identity','gzip','br','deflate'].includes(encoding)){await response.body?.cancel();return failed('unsupported-encoding');}
-  if(Number(response.headers.get('content-length'))>MAX_RESPONSE){await response.body?.cancel();return deny(413,'Origin response exceeds HTTP allowance');}
+  if(Number(response.headers.get('content-length'))>responseLimit){await response.body?.cancel();return deny(413,'Origin response exceeds HTTP allowance');}
   const raw=[...response.headers].filter(([key])=>!hopHeaders.has(key.toLowerCase())&&key.toLowerCase()!=='set-cookie');
   if(response.headers.has('set-cookie')){
    const cookies=typeof response.headers.getSetCookie==='function'?response.headers.getSetCookie():typeof response.headers.getAll==='function'?response.headers.getAll('Set-Cookie'):[];
@@ -146,11 +157,16 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns})
   const meta=encodeURIComponent(JSON.stringify({status:response.status,statusText:response.statusText,headers:raw}));
   if(meta.length>MAX_METADATA){await response.body?.cancel();return failed('header-metadata');}
   let size=0;
+  // A decoded stream cannot use the compressed origin length. For an
+  // identity-encoded body, detect short/overlong transfers rather than
+  // silently returning a successful, incomplete binary file.
+  const declared=response.headers.get('content-length');
+  const expected=response.body&&(!encoding||encoding==='identity')&&declared!==null&&/^\d+$/.test(declared)?Number(declared):null;
   const responseBody=response.body?.pipeThrough(new TransformStream({transform(chunk,controller){
    size+=chunk.byteLength;
-   if(size>MAX_RESPONSE){controller.error(Error('Origin response exceeds HTTP allowance'));return;}
+   if(size>responseLimit||expected!==null&&size>expected){controller.error(Error('Origin response exceeds expected length'));return;}
    controller.enqueue(chunk);
-  }}))||null;
+  },flush(controller){if(expected!==null&&size!==expected)controller.error(Error('Incomplete origin response'));}}))||null;
   return new Response(responseBody,{headers:{'X-Chroma-HTTP-Meta':meta,'Content-Type':'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"}});
  }catch{return failed(stage);}
 }
