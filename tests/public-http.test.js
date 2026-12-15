@@ -406,7 +406,7 @@ test('native request rejection identifies the exact validation limit without dis
  }
  const diagnostics=[];
  const transport=new NativeHttpTransport({request:()=>assert.fail('must not bypass validation')},ticket,{send:async()=>new Response(null,{status:400,headers:{'X-Chroma-HTTP-Error':'header-size-limit'}}),diagnostic:entry=>diagnostics.push(entry)});
- await assert.rejects(transport.request(new URL('https://example.com/private?secret=example'),'GET',null,[]),/example.com \\(header-size-limit\\)/);
+ await assert.rejects(transport.request(new URL('https://example.com/private?secret=example'),'GET',null,[]),error=>error.message==='Invalid public HTTP request for example.com (header-size-limit).');
  assert.equal(diagnostics[0].reason,'request-rejected-header-size-limit');
  assert.ok(!JSON.stringify(diagnostics).includes('secret'));
 });
