@@ -21,6 +21,13 @@ function icon(name){const svg=document.createElementNS('http://www.w3.org/2000/s
 let lastSection='appearance';
 export function mountSettings(stage,ctx){
  const {cloaker=false,user,api,getPreferences,updatePreferences,getPrivacy,getPrivacyPolicy,getGallery,refreshGallery,updatePersonalArtwork,updatePrivacy,getEngine,updateEngine,openScene}=ctx;
+ if(cloaker){
+  const page=el('section',null,'cloaker-page'),header=el('header',null,'cloaker-page-head'),identity=el('div',null,'cloaker-page-identity'),mark=el('span',null,'cloaker-mark');
+  mark.append(icon('label'));const title=el('div');title.append(el('h1','Cloaker'),el('p','Customize your browser tab and save appearances.'));
+  identity.append(mark,title);const launch=button('Open in about:blank',()=>{try{openEmbeddedTab(window,getPreferences());error.hidden=true;}catch(e){error.textContent=e.message;error.hidden=false;}},'pref-button cloaker-launch');
+  const error=el('p',null,'cloaker-launch-error');error.hidden=true;error.setAttribute('role','alert');
+  header.append(identity,launch);page.append(header,error);stage.append(page);mountNameChanger(page,{api,getPreferences,updatePreferences,user});return;
+ }
  const root=el('section',null,'pref-shell'),aside=el('aside',null,'pref-sidebar'),main=el('div',null,'pref-main'),nav=el('nav',null,'pref-nav'),panel=el('div',null,'pref-panel'),status=el('p',null,'pref-status');
  const head=el('header',null,'pref-side-head');head.append(el('h1','Settings'));aside.append(head);
  const searchWrap=el('label',null,'pref-search'),search=el('input');search.type='search';search.placeholder='Find a setting';search.setAttribute('aria-label','Find a setting');searchWrap.append(icon('search'),search);aside.append(searchWrap,nav);

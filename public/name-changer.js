@@ -1,5 +1,5 @@
 import {normalizeCloakerPresets,MAX_CLOAKER_PRESETS} from './account-state.js';
-import {DEFAULT_TAB_ICON,normalizeTabTitle,normalizeTabIcon,faviconDomain} from './tab-appearance.js';
+import {DEFAULT_TAB_ICON,normalizeTabTitle,normalizeTabIcon,faviconDomain,displayTabTitle} from './tab-appearance.js';
 const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node;};
 function button(text,action){const b=el('button',text,'pref-button');b.type='button';b.onclick=action;return b;}
 async function pngFromFile(file){
@@ -13,14 +13,20 @@ async function pngFromFile(file){
 }
 function rasterizePreview(image){const canvas=document.createElement('canvas');canvas.width=canvas.height=64;const scale=64/Math.max(image.naturalWidth,image.naturalHeight),w=image.naturalWidth*scale,h=image.naturalHeight*scale;canvas.getContext('2d').drawImage(image,(64-w)/2,(64-h)/2,w,h);const icon=normalizeTabIcon(canvas.toDataURL('image/png'));if(!icon)throw Error('Could not prepare this icon.');return icon;}
 export function mountNameChanger(parent,{api,getPreferences,updatePreferences,user}){
- const wrap=el('div',null,'name-changer'),p=getPreferences();parent.append(wrap);
+ const wrap=el('div',null,'name-changer cloaker-workspace'),p=getPreferences();
+ const editor=el('section',null,'cloak-editor'),presetsColumn=el('aside',null,'cloak-presets-column'),editorHead=el('header',null,'cloak-card-head');
+ editorHead.append(el('h2','Tab appearance'),el('p','Choose how your browser tab looks.'));
+ editor.append(editorHead);wrap.append(editor,presetsColumn);parent.append(wrap);
  let selected=p.tabIcon||'',busy=false,saveVersion=0;
- const preview=el('div',null,'name-preview'),tab=el('div',null,'name-preview-tab'),img=el('img'),title=el('span'),close=el('span','×','name-preview-close');img.alt='';tab.append(img,title,close);preview.append(tab);wrap.append(el('p','TAB PREVIEW','name-caption'),preview);
+ const preview=el('div',null,'name-preview'),tab=el('div',null,'name-preview-tab'),img=el('img'),title=el('span'),close=el('span','×','name-preview-close');img.alt='';tab.append(img,title,close);preview.append(tab);const previewFrame=el('div',null,'cloak-browser-preview'),chrome=el('div',null,'cloak-preview-bar'),dots=el('span',null,'cloak-preview-dots');
+ for(let i=0;i<3;i++)dots.append(el('i'));
+ chrome.append(dots,el('span','Live preview','cloak-preview-label'));previewFrame.append(chrome,preview);editor.append(previewFrame);
  const name=el('input',null,'name-input');name.type='text';name.maxLength=80;name.value=p.tabTitle??'Chroma';name.placeholder='Chroma';name.setAttribute('aria-label','Tab title');
- const nameLabel=el('label',null,'name-field');nameLabel.append(el('span','Tab title'),name);wrap.append(nameLabel);nameLabel.append(el('small','A space displays as a Hangul filler (ㅤ).','name-autosave'));
+ const nameLabel=el('label',null,'name-field');nameLabel.append(el('span','Tab title'),name);const titleRow=el('div',null,'cloak-title-row'),blank=button('Blank title',()=>{name.value=' ';draw();persist({tabTitle:' '});});
+ blank.classList.add('cloak-quiet');titleRow.append(name,blank);nameLabel.replaceChildren(el('span','Tab title'),titleRow);editor.append(nameLabel);
  const saved=el('section',null,'cloaker-saved'),savedHead=el('div',null,'cloaker-saved-head'),savedCount=el('small'),savedList=el('div',null,'cloaker-saved-list'),saveForm=el('form',null,'cloaker-save-form'),presetName=el('input',null,'name-input'),saveButton=el('button','Save preset','pref-button');
  presetName.type='text';presetName.maxLength=60;presetName.required=true;presetName.placeholder='Preset name';presetName.setAttribute('aria-label','Preset name');saveButton.type='submit';
- savedHead.append(el('h4','My presets'),savedCount);saveForm.append(presetName,saveButton);saved.append(savedHead,el('p','Save the current title and icon, then switch between your own presets.','name-autosave'),saveForm,savedList);wrap.append(saved);
+ savedHead.append(el('h2','My presets'),savedCount);saveForm.append(presetName,saveButton);saved.append(savedHead,el('p','Save your current appearance for later.','name-autosave'),saveForm,savedList);presetsColumn.append(saved);
  let editingId=null;
  function currentPresets(){return normalizeCloakerPresets(getPreferences().cloakerPresets);}
  function commitPresets(next){
@@ -57,9 +63,9 @@ export function mountNameChanger(parent,{api,getPreferences,updatePreferences,us
  const admin=user?.role==='admin',publishForm=el('form',null,'cloaker-save-form'),publishName=el('input',null,'name-input'),publishButton=el('button','Publish preset','pref-button');
  publishName.type='text';publishName.maxLength=60;publishName.required=true;publishName.placeholder='Shared preset name';publishName.setAttribute('aria-label','Shared preset name');publishButton.type='submit';publishForm.append(publishName,publishButton);
  const refresh=button('Refresh',()=>loadShared());
- sharedHead.append(el('h4','Shared presets'),sharedCount,refresh);shared.append(sharedHead,sharedStatus);
- if(admin)shared.append(publishForm);
- shared.append(sharedList);wrap.append(shared);
+ sharedHead.append(el('h2','Shared presets'),sharedCount,refresh);shared.append(sharedHead,sharedStatus);
+ if(admin){shared.classList.add('cloak-admin-presets');shared.append(publishForm);}
+ shared.append(sharedList);presetsColumn.append(shared);
  let sharedEntries=[],sharedRevision=0,sharedBusy=false,sharedReady=false,renameId=null;
  function paintShared(){
   sharedCount.textContent=sharedEntries.length+' / '+MAX_CLOAKER_PRESETS;
@@ -86,7 +92,7 @@ export function mountNameChanger(parent,{api,getPreferences,updatePreferences,us
  function acceptShared(data){sharedEntries=normalizeCloakerPresets(data.presets);sharedRevision=data.revision;sharedReady=true;}
  async function loadShared(){
   if(sharedBusy)return;sharedBusy=true;paintShared();
-  try{acceptShared(await api('/api/account/state?cloaker=shared'));sharedStatus.textContent=admin?'Publish presets for every member. Applying a preset is optional.':'Presets published by Chroma admins. Choose one to apply it.';}
+  try{acceptShared(await api('/api/account/state?cloaker=shared'));sharedStatus.textContent=admin?'Publish an appearance for everyone to choose.':'Appearances published by Chroma admins.';}
   catch(e){sharedStatus.textContent=e.message;sharedReady=false;}
   finally{sharedBusy=false;if(wrap.isConnected)paintShared();}
  }
@@ -109,7 +115,7 @@ export function mountNameChanger(parent,{api,getPreferences,updatePreferences,us
  for(const [value,label] of [['brands','Brand logos'],['all','All icons']]){const o=el('option',label);o.value=value;category.append(o);}category.setAttribute('aria-label','Icon category');searchIcons.type='submit';libraryForm.append(query,category,searchIcons);
  const libraryGrid=el('div',null,'name-library-grid'),libraryStatus=el('p','Browse the Iconify library or search for a specific icon.','name-library-status');libraryStatus.setAttribute('role','status');
  const loadMore=button('Browse icons',()=>loadLibrary(false));const moreRow=el('div',null,'name-actions');moreRow.append(loadMore);
- library.append(libraryHeading,el('p','Search thousands of brand and general-purpose icons. Click a preview to apply it immediately. Only your search terms are sent to Iconify.'),libraryForm,libraryStatus,libraryGrid,moreRow);wrap.append(library);
+ library.append(libraryHeading,el('p','Search Iconify and select an icon to apply it.'),libraryForm,libraryStatus,libraryGrid,moreRow);
  let libraryBusy=false,libraryVersion=0,nextOffset=0,lastQuery='',lastCategory='brands';
  async function loadLibrary(reset){
   if(libraryBusy)return;const version=++libraryVersion;
@@ -135,17 +141,32 @@ export function mountNameChanger(parent,{api,getPreferences,updatePreferences,us
  const finder=el('form',null,'name-finder-form'),domain=el('input',null,'name-input');domain.placeholder='example: wikipedia.org';domain.type='text';domain.maxLength=2048;domain.autocomplete='off';domain.spellcheck=false;domain.setAttribute('aria-label','Website domain or URL');const find=el('button','Find favicon','pref-button');find.type='submit';finder.append(domain,find);iconSection.append(finder);
  const result=el('div',null,'name-result');result.hidden=true;iconSection.append(result);
  const upload=el('input',null,'pref-png-input');upload.type='file';upload.accept='image/png,.png';upload.setAttribute('aria-label','Upload favicon PNG');
- const uploadButton=button('Upload PNG',()=>upload.click()),clear=button('Default icon',()=>{selected='';result.hidden=true;draw();persist({tabIcon:''});});const choices=el('div',null,'name-actions');choices.append(upload,uploadButton,clear);iconSection.append(choices);wrap.append(iconSection);
- const actions=el('div',null,'name-actions name-save-actions'),reset=button('Reset to Chroma',()=>{name.value='Chroma';selected='';result.hidden=true;draw();persist({tabTitle:'Chroma',tabIcon:''});});actions.append(reset,el('span','Changes apply instantly and sync automatically.','name-autosave'));wrap.append(actions);
- const status=el('p',null,'name-status');status.setAttribute('role','status');wrap.append(status);
+ const uploadButton=button('Upload PNG',()=>upload.click()),clear=button('Default icon',()=>{selected='';result.hidden=true;draw();persist({tabIcon:''});});const choices=el('div',null,'name-actions');choices.append(upload,uploadButton,clear);iconSection.append(choices);
+ const faviconHead=el('div',null,'cloak-icon-head'),faviconPreview=el('img');faviconPreview.alt='Current favicon';
+ const faviconText=el('div');faviconText.append(el('strong','Favicon'),el('small','Select an icon or upload your own.'));
+ faviconHead.append(faviconPreview,faviconText,clear);editor.append(faviconHead);
+ const iconTabs=el('div',null,'cloak-icon-tabs'),iconPanels=el('div',null,'cloak-icon-panels'),uploadPanel=el('section',null,'cloak-upload-panel');
+ uploadPanel.append(el('p','Use a PNG image up to 1 MiB. It will be resized to fit your tab.'),upload,uploadButton);
+ const methods=[['search','Search icons',library],['website','Website URL',iconSection],['upload','Upload',uploadPanel]],methodButtons=new Map();
+ iconHeading.hidden=true;libraryHeading.hidden=true;choices.hidden=true;
+ for(const [id,label,panel] of methods){
+  const b=button(label,()=>selectMethod(id));b.className='cloak-icon-tab';b.setAttribute('aria-pressed','false');
+  methodButtons.set(id,b);iconTabs.append(b);iconPanels.append(panel);
+ }
+ function selectMethod(id){
+  for(const [key,,panel] of methods){panel.hidden=key!==id;methodButtons.get(key).setAttribute('aria-pressed',String(key===id));}
+ }
+ editor.append(iconTabs,iconPanels);selectMethod('search');
+ const actions=el('div',null,'name-actions name-save-actions'),reset=button('Reset to Chroma',()=>{name.value='Chroma';selected='';result.hidden=true;draw();persist({tabTitle:'Chroma',tabIcon:''});});actions.append(reset);editor.append(actions);
+ const status=el('p',null,'name-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');actions.prepend(status);
  function note(message,error=false){status.textContent=message;status.classList.toggle('error',error);}
- function draw(){img.src=selected||DEFAULT_TAB_ICON;title.textContent=normalizeTabTitle(name.value);paintSaved();paintShared();}
+ function draw(){img.src=selected||DEFAULT_TAB_ICON;title.textContent=displayTabTitle(name.value);faviconPreview.src=selected||DEFAULT_TAB_ICON;paintSaved();paintShared();}
  function lock(value){busy=value;saveButton.disabled=value;publishButton.disabled=value||sharedBusy||!sharedReady;for(const node of [domain,find,uploadButton,clear,reset])node.disabled=value;for(const node of result.querySelectorAll('button'))node.disabled=value;}
  // updatePreferences applies the browser title/icon before its first await.
  // Typing uses the shared debounced account sync, even if the settings view closes.
  async function persist(patch,immediate=true){
-  const version=++saveVersion;note(immediate?'Applied · syncing…':'Applied · autosave queued');
-  try{const ok=await updatePreferences(patch,immediate);if(version===saveVersion&&immediate)note(ok?'Saved to your account.':'Not synced yet. Changes will retry with account sync.',!ok);}
+  const version=++saveVersion;note(immediate?'Saving…':'Changes pending');
+  try{const ok=await updatePreferences(patch,immediate);if(version===saveVersion)note(immediate?(ok?'Saved':'Sync pending · retrying with account sync'):'Autosave queued',immediate&&!ok);}
   catch(e){if(version===saveVersion)note(e.message,true);}
  }
  name.oninput=()=>{draw();persist({tabTitle:normalizeTabTitle(name.value)},false);};
@@ -158,5 +179,6 @@ export function mountNameChanger(parent,{api,getPreferences,updatePreferences,us
  };
  upload.onchange=async()=>{const file=upload.files?.[0];if(!file||busy)return;lock(true);try{selected=await pngFromFile(file);result.hidden=true;draw();persist({tabIcon:selected});}catch(e){note(e.message,true);}finally{upload.value='';lock(false);}};
  draw();
+ note('Changes sync to your account');
  loadShared();
 }
