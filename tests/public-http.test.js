@@ -350,3 +350,45 @@ test('expired HTTP transport reports reconnect once without sending more request
  assert.equal(calls,1);
  assert.equal(notified,1);
 });
+
+
+test('media HEAD preserves full resource size without consuming a body allowance',async()=>{
+ const req=new Request(BACKEND_BROWSER_ORIGIN+'/api/public-http',{method:'POST',headers:{origin:BACKEND_BROWSER_ORIGIN,authorization:'Bearer '+ticket},body:JSON.stringify({url:'https://cdn.example.com/movie.mp4',method:'HEAD',headers:[]})});
+ const res=await publicHttpRequest(req,{authorize:async()=>true,resolver,send:async(_url,init)=>{
+  assert.equal(init.method,'HEAD');
+  return new Response(null,{headers:{'content-length':'100000000','content-type':'video/mp4','accept-ranges':'bytes'}});
+ }});
+ assert.equal(res.status,200);
+ const meta=JSON.parse(decodeURIComponent(res.headers.get('X-Chroma-HTTP-Meta')));
+ assert.ok(meta.headers.some(([name,value])=>name==='content-length'&&value==='100000000'));
+ assert.equal((await res.arrayBuffer()).byteLength,0);
+});
+
+test('native media ranges retain identity bytes and seek metadata above the ordinary asset cap',async()=>{
+ const length=9*1024*1024;
+ const res=await publicHttpRequest(request('https://cdn.example.com/movie.mp4',[['range','bytes=0-'+(length-1)]]),{authorize:async()=>true,resolver,send:async(_url,init)=>{
+  assert.equal(init.headers.get('accept-encoding'),'identity');
+  assert.equal(init.headers.get('range'),'bytes=0-'+(length-1));
+  return new Response(new Uint8Array(length),{status:206,headers:{'content-type':'video/mp4','content-length':String(length),'content-range':'bytes 0-'+(length-1)+'/100000000','accept-ranges':'bytes'}});
+ }});
+ assert.equal(res.status,200);
+ const transport=new NativeHttpTransport({request:()=>assert.fail('media range should stay native')},ticket,{send:async()=>res});
+ const result=await transport.request(new URL('https://cdn.example.com/movie.mp4'),'GET',null,[['range','bytes=0-'+(length-1)]]);
+ assert.equal(result.status,206);
+ assert.ok(result.headers.some(([name,value])=>name==='content-length'&&value===String(length)));
+ assert.ok(result.headers.some(([name])=>name==='content-range'));
+ assert.equal((await new Response(result.body).arrayBuffer()).byteLength,length);
+});
+
+test('compressed partial responses are refused rather than corrupting byte offsets',async()=>{
+ const res=await publicHttpRequest(request('https://cdn.example.com/movie.mp4',[['range','bytes=0-2']]),{authorize:async()=>true,resolver,send:async()=>new Response(new Uint8Array(3),{status:206,headers:{'content-type':'video/mp4','content-encoding':'gzip','content-range':'bytes 0-2/100'}})});
+ assert.equal(res.status,502);
+ assert.equal(res.headers.get('X-Chroma-HTTP-Error'),'range-encoding');
+});
+
+test('media range allowance stays bounded and does not apply to ordinary files',async()=>{
+ for(const [type,length] of [['video/mp4',33*1024*1024],['application/octet-stream',9*1024*1024]]){
+  const res=await publicHttpRequest(request('https://cdn.example.com/file',[['range','bytes=0-'+(length-1)]]),{authorize:async()=>true,resolver,send:async()=>new Response(new Uint8Array(1),{status:206,headers:{'content-type':type,'content-length':String(length)}})});
+  assert.equal(res.status,413);
+ }
+});
