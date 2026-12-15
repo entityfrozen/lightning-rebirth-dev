@@ -22,7 +22,7 @@ export default {
    try{return await realtimeUpgrade(request,{authorize:ticket=>env.CHROMA_AUTH.consumeTicket(ticket)});}catch{return new Response('Realtime unavailable',{status:503,headers:{'Cache-Control':'no-store'}});}
   }
   if(url.pathname==='/api/public-http'){
-   try{return await publicHttpRequest(request,{authorize:ticket=>env.CHROMA_AUTH.consumeHttpTicket(ticket),cache:caches.default,waitUntil:p=>ctx.waitUntil(p)});}
+   try{return await publicHttpRequest(request,{authorize:(ticket,gameAsset)=>env.CHROMA_AUTH.consumeHttpTicket(ticket,gameAsset),cache:caches.default,waitUntil:p=>ctx.waitUntil(p)});}
    catch{return new Response('HTTP transport unavailable',{status:503,headers:{'Cache-Control':'no-store'}});}
   }
   try{

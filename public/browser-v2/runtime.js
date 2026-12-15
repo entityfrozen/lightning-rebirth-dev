@@ -59,7 +59,7 @@ async function getTransport(name){
   :await import('/assets/scramjet2/libcurl-client.mjs');
  if(typeof Client!=='function')throw Error('Official '+name+' module has no default transport export');
  const transport=new Client({wisp});
- return location.origin===BACKEND_BROWSER_ORIGIN?new NativeHttpTransport(transport,browserTicket):transport;
+ return location.origin===BACKEND_BROWSER_ORIGIN?new NativeHttpTransport(transport,browserTicket,{onSessionExpired:()=>report('HTTP session expired or request allowance exhausted. Use Reconnect in Chroma.',true)}):transport;
 }
 retry.addEventListener('click',async()=>{
  if(!view||!controller||transportName!=='epoxy'||!allowedAddress(lastUrl))return;

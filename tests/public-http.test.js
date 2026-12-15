@@ -279,7 +279,7 @@ test('PeerJS native upgrade preserves the signaling URL without sending Chroma c
 test('public content-addressed Taisei downloads retain large-file allowance and access checks',async()=>{
  const url='https://taisei-project.github.io/taisei-web-test/data/'+'a'.repeat(64);
  let calls=0;
- const send=async(_url,init)=>{calls++;assert.equal(init.cache,'no-store');return new Response(new Uint8Array(9*1024*1024),{headers:{'content-length':String(9*1024*1024)}});};
+ const send=async(_url,init)=>{calls++;assert.equal(init.headers.get('accept-encoding'),'identity');assert.equal(init.cache,'no-store');return new Response(new Uint8Array(9*1024*1024),{headers:{'content-length':String(9*1024*1024)}});};
  const response=await publicHttpRequest(request(url),{authorize:async()=>true,send,resolver});
  assert.equal(response.status,200);assert.equal((await response.arrayBuffer()).byteLength,9*1024*1024);
  assert.equal((await publicHttpRequest(request(url),{authorize:async()=>false,send,resolver})).status,401);
@@ -328,4 +328,25 @@ test('Taisei native transport validates a full binary response before handing it
  assert.ok(response.headers.some(([key,val])=>key==='content-length'&&val===String(bytes.length)));
  const bad=new NativeHttpTransport({request:()=>assert.fail('unexpected fallback')},ticket,{send:async()=>envelope('bad bytes'),diagnostic:()=>{}});
  await assert.rejects(bad.request(url,'GET',null,[]),/integrity check failed/);
+});
+
+test('real Taisei fixture passes identity transfer and receives its own bounded allowance',async()=>{
+ const hash='0a7165f6259d57c899e8241330a87a50c07e386f7eb658b8af0b8d03ea0bdf4b';
+ const bytes=Buffer.from('QHNwcml0ZV9jb3VudCA9IDMzCgptYWluID0gMCAxIDIgMyA0IDUgNiA3IDggOSAxMCAxMSAxMiAxMyAxNCAxNSAxNiAxNyAxOCAxOSAyMCAyMSAyMiAyMyAyNCAyNSAyNiAyNyAyOCAyOSAzMCAzMSAzMgo=','base64');
+ const url='https://taisei-project.github.io/taisei-web-test/data/'+hash;
+ const scopes=[];
+ const result=await publicHttpRequest(request(url),{authorize:async(_ticket,game)=>{scopes.push(game);return true;},resolver,send:async(_target,init)=>{
+  assert.equal(init.headers.get('accept-encoding'),'identity');
+  return new Response(bytes,{headers:{'content-length':String(bytes.length)}});
+ }});
+ assert.equal(result.status,200);
+ assert.deepEqual(Buffer.from(await result.arrayBuffer()),bytes);
+ assert.deepEqual(scopes,[true]);
+});
+test('expired HTTP transport reports reconnect once without sending more requests',async()=>{
+ let calls=0,notified=0;
+ const t=new NativeHttpTransport({request:()=>assert.fail('unexpected fallback')},ticket,{send:async()=>{calls++;return new Response(null,{status:401});},diagnostic:()=>{},onSessionExpired:()=>{notified++;}});
+ for(let i=0;i<4;i++)await assert.rejects(t.request(new URL('https://example.com/'),'GET',null,[]),/Reconnect in Chroma/);
+ assert.equal(calls,1);
+ assert.equal(notified,1);
 });

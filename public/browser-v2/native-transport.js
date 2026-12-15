@@ -51,11 +51,11 @@ export async function verifiedGameBytes(response,hash){
  const bytes=await response.arrayBuffer();
  if(bytes.byteLength>32*1024*1024)throw Error('Game asset exceeds transfer limit');
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
- if(digest!==hash)throw Error('Game asset integrity check failed');
+ if(digest!==hash)throw Object.assign(Error('Game asset integrity check failed'),{receivedBytes:bytes.byteLength,actualHash:digest,expectedHash:hash});
  return bytes;
 }
 export class NativeHttpTransport{
- constructor(inner,ticket,{send=nativeFetch,diagnostic=entry=>console.warn('[Chroma asset]',JSON.stringify(entry)),socketFactory=url=>new WebSocket(url)}={}){this.inner=inner;this.ticket=ticket;this.send=send;this.diagnostic=diagnostic;this.socketFactory=socketFactory;}
+ constructor(inner,ticket,{send=nativeFetch,diagnostic=entry=>console.warn('[Chroma asset]',JSON.stringify(entry)),socketFactory=url=>new WebSocket(url),onSessionExpired=()=>{}}={}){this.inner=inner;this.ticket=ticket;this.send=send;this.diagnostic=diagnostic;this.socketFactory=socketFactory;this.onSessionExpired=onSessionExpired;this.sessionExpired=false;}
  get ready(){return this.inner.ready;}
  init(){return this.inner.init();}
  connect(url,protocols,requestHeaders,onopen,onmessage,onclose,onerror){
@@ -103,6 +103,7 @@ export class NativeHttpTransport{
   return [data=>{if(ready&&socket?.readyState===1)socket.send(data);},(code,reason)=>{if(socket){try{socket.close(code,reason);}catch{socket.close();}}}];
  }
  async request(remote,method,body,headers,signal){
+  if(this.sessionExpired)throw Error('Browser HTTP session expired or allowance exhausted. Reconnect in Chroma.');
   const dest=(headers||[]).find(([name])=>name.toLowerCase()==='sec-fetch-dest')?.[1];
   const type=['image','font','style','script','audio','video','document','iframe','empty','manifest','worker'].includes(dest)?dest:'other';
   const host=new URL(remote).hostname;
@@ -128,7 +129,7 @@ export class NativeHttpTransport{
      if(hash&&meta.status===200){
       let bytes;
       try{bytes=await verifiedGameBytes(response,hash);}
-      catch(error){note('native','game-asset-integrity');throw error;}
+      catch(error){note('native','game-asset-integrity');if(error.expectedHash===hash)try{this.diagnostic({host,type:'public-game-asset',route:'native',reason:'digest-mismatch',expectedHash:hash,actualHash:error.actualHash,receivedBytes:error.receivedBytes});}catch{}throw error;}
       const headers=meta.headers.filter(([name])=>!['content-length','content-encoding'].includes(name.toLowerCase()));
       headers.push(['content-length',String(bytes.byteLength)]);
       return {...meta,headers,body:bytes};
@@ -141,7 +142,10 @@ export class NativeHttpTransport{
     await response.body?.cancel();
     note('native','transport-http-status',status);
     fallback='native-http-'+status;
-    if(status===401)throw Error('Browser HTTP session expired. Reconnect in Chroma.');
+    if(status===401){
+     if(!this.sessionExpired){this.sessionExpired=true;try{this.onSessionExpired();}catch{}}
+     throw Error('Browser HTTP session expired or allowance exhausted. Reconnect in Chroma.');
+    }
     if(status===403||status===429){
      const known=['invalid-origin','invalid-host','alias-loop','invalid-alias','ambiguous-alias','unexpected-record','non-public-address','no-address','alias-limit','destination-denied'];
      // Show only the hostname locally; never log a URL, path or query.

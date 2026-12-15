@@ -98,7 +98,7 @@ export function publicGameAsset(url,method,headers){
   !['cookie','authorization','apikey','range','if-range','if-none-match','if-modified-since'].some(name=>headers.has(name));
 }
 const SMALL_GAME_CACHE=2*1024*1024;
-const gameCacheKey=url=>BACKEND_BROWSER_ORIGIN+'/api/asset-cache/v2/taisei/'+url.pathname.split('/').pop();
+const gameCacheKey=url=>BACKEND_BROWSER_ORIGIN+'/api/asset-cache/v3/taisei/'+url.pathname.split('/').pop();
 async function gameHash(bytes){
  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
 }
@@ -128,8 +128,8 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns,c
   }
  }catch{return deny(400,'Invalid header');}
  if(input.method==='POST'&&!/^(?:application\/x-www-form-urlencoded|application\/json|text\/plain)(?:\s*;|$)/i.test(headers.get('content-type')||''))return deny(400,'Unsupported form content type');
- if(!await authorize(ticket))return deny(401,'Browser session expired or HTTP allowance exhausted');
  const gameAsset=publicGameAsset(url,input.method,headers);
+ if(!await authorize(ticket,gameAsset))return deny(401,'Browser session expired or HTTP allowance exhausted');
  const responseLimit=gameAsset?32*1024*1024:MAX_RESPONSE;
  const signal=AbortSignal.timeout(gameAsset?60000:15000);
  let stage='dns';
@@ -151,6 +151,9 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns,c
    }catch{} // Cache availability must not break a normal authenticated download.
   }
   stage='upstream';
+  // Hashes identify decoded files, not compressed HTTP representations.
+  // Ask the origin for identity bytes on these anonymous binary requests.
+  if(gameAsset)headers.set('Accept-Encoding','identity');
   // Scramjet supplies destination-scoped site cookies, never the outer
   // Chroma cookie or bearer ticket. Redirects are returned to the browser
   // engine so that credentials are not forwarded automatically across hosts.
@@ -176,16 +179,17 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns,c
   const length=response.headers.get('content-length');
   // Cache only complete, verified, anonymous, small identity-encoded files.
   // Large or compressed transfers remain bounded streams to protect memory.
-  if(cacheKey&&response.status===200&&response.body&&!response.headers.has('set-cookie')&&
-    (!encoding||encoding==='identity')&&length!==null&&/^\d+$/.test(length)&&Number(length)<=SMALL_GAME_CACHE&&
-    !/\b(?:private|no-store)\b/i.test(response.headers.get('cache-control')||'')&&(!response.headers.has('vary')||response.headers.get('vary').trim().toLowerCase()==='accept-encoding')){
+  if(gameAsset&&response.status===200&&response.body&&
+    (!encoding||encoding==='identity')&&length!==null&&/^\d+$/.test(length)&&Number(length)<=SMALL_GAME_CACHE){
    const bytes=await readBounded(response.body,SMALL_GAME_CACHE);
-   if(bytes.byteLength!==Number(length)||await gameHash(bytes)!==url.pathname.split('/').pop())return failed('asset-integrity');
+   if(bytes.byteLength!==Number(length)||await gameHash(bytes)!==url.pathname.split('/').pop()){console.info('Public game asset mismatch',{expectedBytes:Number(length),receivedBytes:bytes.byteLength,encoding:encoding||'identity'});return failed('asset-integrity');}
    const h=new Headers(envelopeHeaders);
    h.set('Content-Length',String(bytes.byteLength));h.set('X-Chroma-Asset-Cache','miss');
-   const cachedHeaders=new Headers(h);cachedHeaders.set('Cache-Control','public, max-age=604800');
-   const write=cache.put(cacheKey,new Response(bytes,{headers:cachedHeaders})).catch(()=>{});
-   if(waitUntil)waitUntil(write);else await write;
+   if(cacheKey&&!response.headers.has('set-cookie')&&!/\b(?:private|no-store)\b/i.test(response.headers.get('cache-control')||'')&&(!response.headers.has('vary')||response.headers.get('vary').trim().toLowerCase()==='accept-encoding')){
+    const cachedHeaders=new Headers(h);cachedHeaders.set('Cache-Control','public, max-age=604800');
+    const write=cache.put(cacheKey,new Response(bytes,{headers:cachedHeaders})).catch(()=>{});
+    if(waitUntil)waitUntil(write);else await write;
+   }
    return new Response(bytes,{headers:h});
   }
   let size=0;
@@ -194,6 +198,15 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns,c
   // silently returning a successful, incomplete binary file.
   const declared=response.headers.get('content-length');
   const expected=response.body&&(!encoding||encoding==='identity')&&declared!==null&&/^\d+$/.test(declared)?Number(declared):null;
+  // Use Workers' native fixed-length binary stream when the origin has
+  // supplied a trustworthy identity length. No JS chunk reassembly.
+  if(gameAsset&&expected!==null&&typeof FixedLengthStream==='function'){
+   const stream=new FixedLengthStream(expected);
+   const transfer=response.body.pipeTo(stream.writable);
+   // Returning the readable end lets backpressure flow to the origin.
+   if(waitUntil)waitUntil(transfer.catch(()=>{}));else transfer.catch(()=>{});
+   return new Response(stream.readable,{headers:envelopeHeaders});
+  }
   const responseBody=response.body?.pipeThrough(new TransformStream({transform(chunk,controller){
    size+=chunk.byteLength;
    if(size>responseLimit||expected!==null&&size>expected){controller.error(Error('Origin response exceeds expected length'));return;}

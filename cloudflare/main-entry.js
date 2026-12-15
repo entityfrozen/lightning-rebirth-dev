@@ -12,9 +12,9 @@ export class BrowserService extends WorkerEntrypoint {
   if(this.env.AUTH_ENABLED!=='true')return false;
   return consumeBrowserTicket(this.env.DB,ticket);
  }
- async consumeHttpTicket(ticket){
+ async consumeHttpTicket(ticket,gameAsset=false){
   if(this.env.AUTH_ENABLED!=='true')return false;
-  return consumeHttpTicket(this.env.DB,ticket);
+  return consumeHttpTicket(this.env.DB,ticket,Date.now(),gameAsset===true);
  }
  async fetch(request){
   const url=new URL(request.url);
