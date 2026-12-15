@@ -178,7 +178,7 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns,c
   // Large or compressed transfers remain bounded streams to protect memory.
   if(cacheKey&&response.status===200&&response.body&&!response.headers.has('set-cookie')&&
     (!encoding||encoding==='identity')&&length!==null&&/^\d+$/.test(length)&&Number(length)<=SMALL_GAME_CACHE&&
-    !/\b(?:private|no-store)\b/i.test(response.headers.get('cache-control')||'')&&!response.headers.has('vary')){
+    !/\b(?:private|no-store)\b/i.test(response.headers.get('cache-control')||'')&&(!response.headers.has('vary')||response.headers.get('vary').trim().toLowerCase()==='accept-encoding')){
    const bytes=await readBounded(response.body,SMALL_GAME_CACHE);
    if(bytes.byteLength!==Number(length)||await gameHash(bytes)!==url.pathname.split('/').pop())return failed('asset-integrity');
    const h=new Headers(envelopeHeaders);

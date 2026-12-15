@@ -302,7 +302,7 @@ test('verified public asset cache saves repeat origin fetches and never bypasses
  const stored=new Map();
  const cache={match:async key=>stored.get(key)?.clone(),put:async(key,value)=>{stored.set(key,value.clone());}};
  let calls=0;
- const send=async()=>{calls++;return new Response(bytes,{headers:{'content-length':String(bytes.length)}});};
+ const send=async()=>{calls++;return new Response(bytes,{headers:{'content-length':String(bytes.length),'vary':'Accept-Encoding'}});};
  const deps={authorize:async()=>true,send,resolver,cache};
  assert.equal(await (await publicHttpRequest(request(url),deps)).text(),'known asset');
  const hit=await publicHttpRequest(request(url),deps);
