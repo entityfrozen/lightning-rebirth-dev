@@ -1,9 +1,23 @@
 import {defaults,normalizePreferences} from './preferences.js';
 import {normalizeTabTitle,normalizeTabIcon} from './tab-appearance.js';
-export const accountDefaults=Object.freeze({...defaults,engine:'scramjet2',privacy:false,privacyMode:'default',tabTitle:'Chroma',tabIcon:''});
+export const MAX_CLOAKER_PRESETS=12;
+export const MAX_CLOAKER_PRESET_BYTES=240000;
+export function normalizeCloakerPresets(raw){
+ const out=[],seen=new Set();
+ for(const item of (Array.isArray(raw)?raw:[]).slice(0,MAX_CLOAKER_PRESETS)){
+  if(!item||typeof item.id!=='string'||!/^[a-zA-Z0-9-]{1,64}$/.test(item.id)||seen.has(item.id)||typeof item.name!=='string')continue;
+  const name=item.name.replace(/[\u0000-\u001f\u007f-\u009f]/g,'').trim().slice(0,60);
+  if(!name)continue;
+  const preset={id:item.id,name,tabTitle:normalizeTabTitle(item.tabTitle),tabIcon:normalizeTabIcon(item.tabIcon)};
+  if(new TextEncoder().encode(JSON.stringify([...out,preset])).length>MAX_CLOAKER_PRESET_BYTES)break;
+  seen.add(item.id);out.push(preset);
+ }
+ return out;
+}
+export const accountDefaults=Object.freeze({...defaults,engine:'scramjet2',privacy:false,privacyMode:'default',tabTitle:'Chroma',tabIcon:'',cloakerPresets:Object.freeze([])});
 export function normalizeAccountPreferences(raw){
  const privacyMode=['default','on','off'].includes(raw?.privacyMode)?raw.privacyMode:raw?.privacy===true?'on':'default';
- return {...normalizePreferences(raw),privacyMode,tabTitle:normalizeTabTitle(raw?.tabTitle),tabIcon:normalizeTabIcon(raw?.tabIcon),engine:['interstellar','scramjet2','scramjet','ultraviolet'].includes(raw?.engine)?raw.engine:'scramjet2',privacy:privacyMode==='on'};
+ return {...normalizePreferences(raw),privacyMode,tabTitle:normalizeTabTitle(raw?.tabTitle),tabIcon:normalizeTabIcon(raw?.tabIcon),cloakerPresets:normalizeCloakerPresets(raw?.cloakerPresets),engine:['interstellar','scramjet2','scramjet','ultraviolet'].includes(raw?.engine)?raw.engine:'scramjet2',privacy:privacyMode==='on'};
 }
 export const channels=['general','announcements','help','off-topic','ai'];
 export const initialWorkspace=()=>({tabs:[{id:'home',scene:'home',label:'Home'}],active:'home'});
