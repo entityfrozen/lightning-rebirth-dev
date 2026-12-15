@@ -3,7 +3,7 @@ import {publicHttpRequest,probePublicHttp,realtimeUpgrade} from './public-http.j
 import {BACKEND_BROWSER_ORIGIN} from '../public/browser-policy.js';
 
 export default {
- async fetch(request,env){
+ async fetch(request,env,ctx){
   const url=new URL(request.url);
   if(url.origin!==BACKEND_BROWSER_ORIGIN)return new Response('Not found',{status:404});
   if(request.method==='GET'&&url.pathname==='/api/health'){
@@ -22,7 +22,7 @@ export default {
    try{return await realtimeUpgrade(request,{authorize:ticket=>env.CHROMA_AUTH.consumeTicket(ticket)});}catch{return new Response('Realtime unavailable',{status:503,headers:{'Cache-Control':'no-store'}});}
   }
   if(url.pathname==='/api/public-http'){
-   try{return await publicHttpRequest(request,{authorize:ticket=>env.CHROMA_AUTH.consumeHttpTicket(ticket)});}
+   try{return await publicHttpRequest(request,{authorize:ticket=>env.CHROMA_AUTH.consumeHttpTicket(ticket),cache:caches.default,waitUntil:p=>ctx.waitUntil(p)});}
    catch{return new Response('HTTP transport unavailable',{status:503,headers:{'Cache-Control':'no-store'}});}
   }
   try{

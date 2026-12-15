@@ -39,6 +39,21 @@ async function encodeBody(body){
  let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
  return btoa(binary);
 }
+// Taisei names its packed data files by SHA-256. A complete binary
+// buffer avoids transferring many tiny stream chunks between controllers.
+function gameAssetHash(input){
+ const url=new URL(input.url);
+ return input.method==='GET'&&url.origin==='https://taisei-project.github.io'&&!url.search&&
+  !input.headers.some(([key])=>['cookie','authorization','apikey','range','if-range','if-none-match','if-modified-since'].includes(key))
+  ?/^\/taisei-web-test\/data\/([a-f0-9]{64})$/.exec(url.pathname)?.[1]:null;
+}
+export async function verifiedGameBytes(response,hash){
+ const bytes=await response.arrayBuffer();
+ if(bytes.byteLength>32*1024*1024)throw Error('Game asset exceeds transfer limit');
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+ if(digest!==hash)throw Error('Game asset integrity check failed');
+ return bytes;
+}
 export class NativeHttpTransport{
  constructor(inner,ticket,{send=nativeFetch,diagnostic=entry=>console.warn('[Chroma asset]',JSON.stringify(entry)),socketFactory=url=>new WebSocket(url)}={}){this.inner=inner;this.ticket=ticket;this.send=send;this.diagnostic=diagnostic;this.socketFactory=socketFactory;}
  get ready(){return this.inner.ready;}
@@ -109,6 +124,15 @@ export class NativeHttpTransport{
     if(response.ok){
      const meta=JSON.parse(decodeURIComponent(response.headers.get('X-Chroma-HTTP-Meta')||''));
      if(meta.status>=400)note('native','origin-http-status',meta.status);
+     const hash=gameAssetHash(input);
+     if(hash&&meta.status===200){
+      let bytes;
+      try{bytes=await verifiedGameBytes(response,hash);}
+      catch(error){note('native','game-asset-integrity');throw error;}
+      const headers=meta.headers.filter(([name])=>!['content-length','content-encoding'].includes(name.toLowerCase()));
+      headers.push(['content-length',String(bytes.byteLength)]);
+      return {...meta,headers,body:bytes};
+     }
      return {...meta,body:response.body||new Uint8Array().buffer};
     }
     // A denied destination or expired ticket must not silently fall back.
@@ -124,7 +148,7 @@ export class NativeHttpTransport{
      const host=new URL(remote).hostname;
      throw Error('Public HTTP request denied for '+host+(known.includes(reason)?' ('+reason+')':'')+'.');
     }
-    if(status===502)throw Error('Cloudflare HTTPS failed ('+(['dns','upstream','response','unsupported-encoding','cookie-metadata','header-metadata','api-redirect'].includes(reason)?reason:'unknown')+').');
+    if(status===502)throw Error('Cloudflare HTTPS failed ('+(['dns','upstream','response','unsupported-encoding','cookie-metadata','header-metadata','api-redirect','asset-integrity'].includes(reason)?reason:'unknown')+').');
     if(method==='POST')throw Error('Form request failed ('+status+'); submit again only if needed.');
     if(credentialedApi)throw Error('API request failed ('+status+').');
     if(![503,413].includes(status))throw Error('Invalid public HTTP request');

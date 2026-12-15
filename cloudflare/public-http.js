@@ -97,7 +97,12 @@ export function publicGameAsset(url,method,headers){
   /^\/taisei-web-test\/data\/[a-f0-9]{64}$/.test(url.pathname)&&!url.search&&
   !['cookie','authorization','apikey','range','if-range','if-none-match','if-modified-since'].some(name=>headers.has(name));
 }
-export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns}){
+const SMALL_GAME_CACHE=2*1024*1024;
+const gameCacheKey=url=>BACKEND_BROWSER_ORIGIN+'/api/asset-cache/v2/taisei/'+url.pathname.split('/').pop();
+async function gameHash(bytes){
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+}
+export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns,cache=null,waitUntil=null}){
  if(req.method!=='POST'||req.headers.get('origin')!==BACKEND_BROWSER_ORIGIN)return deny(403,'Invalid HTTP request','invalid-origin');
  const ticket=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.get('authorization')||'')?.[1];
  if(!ticket)return deny(401,'Browser session required');
@@ -134,11 +139,22 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns})
    console.info('Native HTTP denied',{reason:denial});
    return deny(403,'Destination could not be verified as public',denial);
   }
+  const cacheKey=gameAsset&&cache?gameCacheKey(url):null;
+  if(cacheKey){
+   try{
+    const hit=await cache.match(cacheKey);
+    if(hit){
+     const h=new Headers(hit.headers);
+     h.set('Cache-Control','no-store');h.set('X-Chroma-Asset-Cache','hit');
+     return new Response(hit.body,{status:200,headers:h});
+    }
+   }catch{} // Cache availability must not break a normal authenticated download.
+  }
   stage='upstream';
   // Scramjet supplies destination-scoped site cookies, never the outer
   // Chroma cookie or bearer ticket. Redirects are returned to the browser
   // engine so that credentials are not forwarded automatically across hosts.
-  const response=await send(url,{method:input.method,headers,body:requestBody,redirect:'manual',...(gameAsset?{cf:{cacheEverything:true}}:{cache:'no-store'}),signal});
+  const response=await send(url,{method:input.method,headers,body:requestBody,redirect:'manual',cache:'no-store',signal});
   // Workers decodes supported origin compression when the body is read.
   // The envelope carries decoded bytes and omits origin encoding/length.
   stage='response';
@@ -156,6 +172,22 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns})
   }
   const meta=encodeURIComponent(JSON.stringify({status:response.status,statusText:response.statusText,headers:raw}));
   if(meta.length>MAX_METADATA){await response.body?.cancel();return failed('header-metadata');}
+  const envelopeHeaders={'X-Chroma-HTTP-Meta':meta,'Content-Type':'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"};
+  const length=response.headers.get('content-length');
+  // Cache only complete, verified, anonymous, small identity-encoded files.
+  // Large or compressed transfers remain bounded streams to protect memory.
+  if(cacheKey&&response.status===200&&response.body&&!response.headers.has('set-cookie')&&
+    (!encoding||encoding==='identity')&&length!==null&&/^\d+$/.test(length)&&Number(length)<=SMALL_GAME_CACHE&&
+    !/\b(?:private|no-store)\b/i.test(response.headers.get('cache-control')||'')&&!response.headers.has('vary')){
+   const bytes=await readBounded(response.body,SMALL_GAME_CACHE);
+   if(bytes.byteLength!==Number(length)||await gameHash(bytes)!==url.pathname.split('/').pop())return failed('asset-integrity');
+   const h=new Headers(envelopeHeaders);
+   h.set('Content-Length',String(bytes.byteLength));h.set('X-Chroma-Asset-Cache','miss');
+   const cachedHeaders=new Headers(h);cachedHeaders.set('Cache-Control','public, max-age=604800');
+   const write=cache.put(cacheKey,new Response(bytes,{headers:cachedHeaders})).catch(()=>{});
+   if(waitUntil)waitUntil(write);else await write;
+   return new Response(bytes,{headers:h});
+  }
   let size=0;
   // A decoded stream cannot use the compressed origin length. For an
   // identity-encoded body, detect short/overlong transfers rather than
@@ -167,7 +199,7 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns})
    if(size>responseLimit||expected!==null&&size>expected){controller.error(Error('Origin response exceeds expected length'));return;}
    controller.enqueue(chunk);
   },flush(controller){if(expected!==null&&size!==expected)controller.error(Error('Incomplete origin response'));}}))||null;
-  return new Response(responseBody,{headers:{'X-Chroma-HTTP-Meta':meta,'Content-Type':'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"}});
+  return new Response(responseBody,{headers:envelopeHeaders});
  }catch{return failed(stage);}
 }
 

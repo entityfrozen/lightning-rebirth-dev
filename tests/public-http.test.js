@@ -276,10 +276,10 @@ test('PeerJS native upgrade preserves the signaling URL without sending Chroma c
  }finally{local.events.get('close')();}
 });
 
-test('public content-addressed Taisei downloads use the cache without bypassing authentication or DNS',async()=>{
+test('public content-addressed Taisei downloads retain large-file allowance and access checks',async()=>{
  const url='https://taisei-project.github.io/taisei-web-test/data/'+'a'.repeat(64);
  let calls=0;
- const send=async(_url,init)=>{calls++;assert.equal(init.cf.cacheEverything,true);assert.equal(init.cache,undefined);return new Response(new Uint8Array(9*1024*1024),{headers:{'content-length':String(9*1024*1024)}});};
+ const send=async(_url,init)=>{calls++;assert.equal(init.cache,'no-store');return new Response(new Uint8Array(9*1024*1024),{headers:{'content-length':String(9*1024*1024)}});};
  const response=await publicHttpRequest(request(url),{authorize:async()=>true,send,resolver});
  assert.equal(response.status,200);assert.equal((await response.arrayBuffer()).byteLength,9*1024*1024);
  assert.equal((await publicHttpRequest(request(url),{authorize:async()=>false,send,resolver})).status,401);
@@ -293,4 +293,39 @@ test('public content-addressed Taisei downloads use the cache without bypassing 
 test('short identity transfers fail instead of returning a truncated successful file',async()=>{
  const res=await publicHttpRequest(request('https://example.com/asset.bin'),{authorize:async()=>true,resolver,send:async()=>new Response(new Uint8Array(3),{headers:{'content-length':'8'}})});
  await assert.rejects(res.arrayBuffer(),/Incomplete origin response/);
+});
+
+test('verified public asset cache saves repeat origin fetches and never bypasses authorization',async()=>{
+ const bytes=new TextEncoder().encode('known asset');
+ const hash=Buffer.from(await crypto.subtle.digest('SHA-256',bytes)).toString('hex');
+ const url='https://taisei-project.github.io/taisei-web-test/data/'+hash;
+ const stored=new Map();
+ const cache={match:async key=>stored.get(key)?.clone(),put:async(key,value)=>{stored.set(key,value.clone());}};
+ let calls=0;
+ const send=async()=>{calls++;return new Response(bytes,{headers:{'content-length':String(bytes.length)}});};
+ const deps={authorize:async()=>true,send,resolver,cache};
+ assert.equal(await (await publicHttpRequest(request(url),deps)).text(),'known asset');
+ const hit=await publicHttpRequest(request(url),deps);
+ assert.equal(hit.headers.get('X-Chroma-Asset-Cache'),'hit');
+ assert.equal(hit.headers.get('Cache-Control'),'no-store');
+ assert.equal(await hit.text(),'known asset');
+ assert.equal(calls,1);
+ assert.equal((await publicHttpRequest(request(url),{...deps,authorize:async()=>false})).status,401);
+ assert.equal((await publicHttpRequest(request(url),{...deps,resolver:{...resolver,resolve4:async()=>['127.0.0.1']}})).status,403);
+ const bad=await publicHttpRequest(request(url.replace(hash,'b'.repeat(64))),deps);
+ assert.equal(bad.status,502);assert.equal(bad.headers.get('X-Chroma-HTTP-Error'),'asset-integrity');
+ assert.equal(stored.size,1);
+});
+test('Taisei native transport validates a full binary response before handing it to Scramjet',async()=>{
+ const bytes=new TextEncoder().encode('complete resource');
+ const hash=Buffer.from(await crypto.subtle.digest('SHA-256',bytes)).toString('hex');
+ const url=new URL('https://taisei-project.github.io/taisei-web-test/data/'+hash);
+ const envelope=body=>new Response(body,{headers:{'X-Chroma-HTTP-Meta':encodeURIComponent(JSON.stringify({status:200,statusText:'OK',headers:[]}))}});
+ const t=new NativeHttpTransport({request:()=>assert.fail('unexpected fallback')},ticket,{send:async()=>envelope(bytes),diagnostic:()=>{}});
+ const response=await t.request(url,'GET',null,[]);
+ assert.ok(response.body instanceof ArrayBuffer);
+ assert.deepEqual(new Uint8Array(response.body),bytes);
+ assert.ok(response.headers.some(([key,val])=>key==='content-length'&&val===String(bytes.length)));
+ const bad=new NativeHttpTransport({request:()=>assert.fail('unexpected fallback')},ticket,{send:async()=>envelope('bad bytes'),diagnostic:()=>{}});
+ await assert.rejects(bad.request(url,'GET',null,[]),/integrity check failed/);
 });
