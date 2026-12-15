@@ -34,6 +34,52 @@ export function fromChess(game){
 const clone=s=>({...s,pieces:s.pieces.map(p=>({...p})),log:[...s.log]});
 function record(s,text){s.log.push(text);if(s.log.length>80)s.log.shift();}
 function result(s,text){return {state:s,text};}
+// Board editing is an explicit administrator override, not a legal chess
+// move. The caller must authorize it; normal players only use applyMove.
+function settle(s){
+ const white=s.pieces.some(p=>p.type==='k'&&p.side==='w'),black=s.pieces.some(p=>p.type==='k'&&p.side==='b');
+ if(!white||!black)s.winner=white?'w':black?'b':'draw';
+}
+function finishTurn(s,side){
+ s.turn=side==='w'?'b':'w';
+ if(!s.winner&&s.frozen===s.turn){s.turn=side;record(s,'Frozen side skipped');}
+}
+export function ownerEdit(state,input,ownerSide='w'){
+ if(!input||!['w','b'].includes(ownerSide))return null;
+ const s=clone(state),op=input.op,side=input.side,at=input.at,enemy=ownerSide==='w'?'b':'w';
+ const target=s.pieces.find(p=>p.id===input.id);
+ let text='';
+ if(op==='spawn'){
+  if(!types.has(input.type)||!['w','b'].includes(side)||input.type==='k')return null;
+  const tiles=footprint(input.type,at);if(!tiles.length)return null;
+  const victims=new Set(tiles.map(i=>occupant(s,i)?.id).filter(id=>id!==undefined));
+  if(victims.size&&!input.replace)return null;
+  s.pieces=s.pieces.filter(p=>!victims.has(p.id));
+  s.pieces.push({id:s.nextId++,type:input.type==='p'&&[0,7].includes(Math.floor(at/8))?'q':input.type,side,at,adapted:null});
+  text=title(input.type)+' placed on '+squareName(at);
+ }else if(op==='delete'){
+  if(!target)return null;s.pieces=s.pieces.filter(p=>p.id!==target.id);text=title(target.type)+' deleted';
+ }else if(op==='relocate'){
+  if(!target||at===target.at)return null;const tiles=footprint(target.type,at);if(!tiles.length)return null;
+  const victims=new Set(tiles.map(i=>occupant(s,i)?.id).filter(id=>id!==undefined&&id!==target.id));
+  if(victims.size&&!input.replace)return null;
+  s.pieces=s.pieces.filter(p=>!victims.has(p.id));target.at=at;if(target.type==='p'&&[0,7].includes(Math.floor(at/8)))target.type='q';
+  text=title(target.type)+' relocated to '+squareName(at);
+ }else if(op==='convert'){
+  if(!target||target.type==='k')return null;target.side=target.side==='w'?'b':'w';text=title(target.type)+' converted';
+ }else if(op==='turn'){
+  if(!['w','b'].includes(side))return null;s.turn=side;if(s.frozen===side)s.frozen=null;text=(side==='w'?'White':'Black')+' to move';
+ }else if(op==='freeze'){
+  s.frozen=s.frozen===enemy?null:enemy;if(s.frozen===s.turn)s.turn=ownerSide;text=s.frozen?'Opponent frozen':'Opponent released';
+ }else if(op==='purge'){
+  s.pieces=s.pieces.filter(p=>p.side!==enemy||p.type==='k');text='Opponent army removed';
+ }else if(op==='win'){
+  s.winner=ownerSide;text='Admin declared victory';
+ }else if(op==='reset'){
+  return null;
+ }else return null;
+ settle(s);record(s,text);return result(s,text);
+}
 export function summon(state,type,side,at){
  if(!types.has(type)||type==='k'||!['w','b'].includes(side))return null;
  const tiles=footprint(type,at);
@@ -108,7 +154,7 @@ export function applyMove(state,id,to){
   if(victims.some(q=>q.type==='k'))s.winner=piece.side;
   text=title(p.type)+' '+squareName(p.at)+' → '+squareName(to)+(victims.length?' · captured '+victims.map(q=>title(q.type)).join(', '):'');
  }
- s.turn=state.turn==='w'?'b':'w';record(s,text);return result(s,text);
+ finishTurn(s,state.turn);record(s,text);return result(s,text);
 }
 export function special(state,id){
  if(state.winner)return null;
@@ -125,7 +171,7 @@ export function special(state,id){
   for(const [dr,dc] of all){if(!inside(r+dr,c+dc))continue;const enemy=occupant(s,(r+dr)*8+c+dc);if(enemy&&enemy.side!==p.side&&enemy.type!=='k'&&enemy.type!=='mahoraga')ids.add(enemy.id);}
   if(!ids.size&&q.adapted===null)return null;s.pieces=s.pieces.filter(x=>!ids.has(x.id));q.adapted=null;text='Wheel strike · '+ids.size+' enemies removed; adaptation reset';
  }else return null;
- s.turn=state.turn==='w'?'b':'w';record(s,text);return result(s,text);
+ finishTurn(s,state.turn);record(s,text);return result(s,text);
 }
 export function pass(state){
  if(state.winner)return state;const s=clone(state);s.turn=s.turn==='w'?'b':'w';record(s,'Turn skipped');return s;

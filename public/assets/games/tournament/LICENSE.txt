@@ -1,0 +1,5 @@
+RhosGFX chess piece set, by RhosGFX, CC0 1.0 Universal (public domain dedication).
+Source: https://github.com/lichess-org/lila/tree/4f6400fdb0fb67ab2373ac84a9d6b7760afce815/public/piece/rhosgfx
+Attribution and license: https://github.com/lichess-org/lila/blob/4f6400fdb0fb67ab2373ac84a9d6b7760afce815/COPYING.md
+CC0 legal code: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+Unmodified artwork.

@@ -1,3 +1,4 @@
+import {fromChess as variantFromChess,ownerEdit as variantOwnerEdit,applyMove as variantMove,special as variantSpecial} from '../public/armory-rules.js';
 import {Chess} from 'chess.js';
 import {initialGame,applyGameMove} from './games.js';
 import {startQuad,quadMove,quadResign} from '../public/quad-rules.js';
@@ -5,9 +6,42 @@ const twoPlayer=kind=>({seats:2,start:()=>({...initialGame(kind),turn:0,winner:n
 const games={quad:{seats:4,start:options=>startQuad(options.mode,options.elimination),move:quadMove,resign:quadResign},chess:twoPlayer('chess'),connect4:twoPlayer('connect4')};
 const ttl=86400000;
 // Classic chess owner powers are authorized on the server.
+// Store the edited position alongside the original SAN history. Returning
+// to standard chess restores that exact history, not a malformed FEN.
+function variantRoomState(base,variant,event){
+ const winner=variant.winner==='w'?0:variant.winner==='b'?1:null;
+ return {...base,variant,turn:variant.turn==='w'?0:1,result:variant.winner==='draw'?3:winner===null?0:winner+1,winner:variant.winner==='draw'?[]:winner===null?null:[winner],chaos:{effect:null,event,serial:(base.chaos?.serial||0)+1}};
+}
+export function chessVariantAction(row,user,input,started){
+ if(row.kind!=='chess'||!started)return {status:409,error:'Start a classic chess match first.'};
+ const p=row.seats.findIndex(s=>s.id===user.id);
+ if(p<0)return {status:403,error:'Join the match first.'};
+ const side=p===0?'w':'b',admin=user.role==='admin',variant=row.state.variant;
+ if(input.action==='variant-owner'){
+  if(!admin)return {status:403,error:'Owner panel requires admin access.'};
+  if(input.op==='restore'){
+   if(!variant)return {status:400,error:'No edited position.'};
+   const {variant:discard,variantBase,...rest}=row.state;
+   return {state:{...rest,...variantBase,chaos:{effect:null,event:'Admin restored standard chess.',serial:(rest.chaos?.serial||0)+1}}};
+  }
+  if(input.op==='open'){
+   if(variant)return {state:row.state};
+   if(row.state.winner!==null)return {status:409,error:'Match already ended.'};
+   const board=new Chess();for(const san of row.state.moves)board.move(san);
+   return {state:variantRoomState({...row.state,variantBase:{turn:row.state.turn,result:row.state.result,winner:row.state.winner}},variantFromChess(board),'Admin enabled board editing.')};
+  }
+  if(!variant)return {status:409,error:'Open board editor first.'};
+  const out=variantOwnerEdit(variant,input,side);
+  return out?{state:variantRoomState(row.state,out.state,'Admin: '+out.text)}:{status:400,error:'Cannot apply that edit.'};
+ }
+ if(!variant||variant.winner||variant.turn!==side)return {status:409,error:'Not your turn.'};
+ const out=input.action==='variant-move'?variantMove(variant,input.piece,input.to):variantSpecial(variant,input.piece);
+ return out?{state:variantRoomState(row.state,out.state,out.text)}:{status:400,error:'Invalid move.'};
+}
 export function chessChaosAction(row,user,input,started,game){
  if(user.role!=='admin'||row.kind!=='chess'||!row.seats.some(s=>s.id===user.id))return {status:403,error:'Owner controls require a seated admin in a chess room.'};
  if(!started||row.state.winner!==null)return {status:409,error:'Start an active match first.'};
+ if(row.state.variant)return {status:409,error:'Use the board editor.'};
  const chaos=row.state.chaos||{effect:null,serial:0};
  const event=(text,effect=chaos.effect)=>({...chaos,effect,event:text,serial:(chaos.serial||0)+1});
  if(input.power==='clear')return {state:{...row.state,chaos:event(user.username+' restored the board.',null)}};
@@ -144,11 +178,15 @@ export async function roomsV2Route(req,env,url,user,{reply,fail,body,limited,id}
     return deleted.meta.changes?reply(200,{room:null}):fail(409,'Room changed; retry.');
    }
    row.seats.forEach(s=>{s.ready=false;});
+  }else if(['variant-owner','variant-move','variant-special'].includes(input.action)){
+   const outcome=chessVariantAction(row,user,input,started);if(outcome.error)return fail(outcome.status,outcome.error);row.state=outcome.state;
   }else if(input.action==='owner-power'){
    const outcome=chessChaosAction(row,user,input,started,game);if(outcome.error)return fail(outcome.status,outcome.error);row.state=outcome.state;
   }else if(input.action==='move'||input.action==='resign'){
    if(!started)return fail(409,'Waiting for all players to ready up.');
+   if(input.action==='move'&&row.state.variant)return fail(409,'Use the edited board.');
    if(input.action==='move'&&row.state.turn!==p)return fail(409,'Not your turn.');
+   if(input.action==='resign'&&row.state.variant){if(row.state.variant.winner)return fail(409,'Match already ended.');row.state.variant={...row.state.variant,winner:p===0?'b':'w'};}
    const next=input.action==='move'?game.move(row.state,input.move):game.resign(row.state,p);
    if(!next)return fail(400,'Illegal action.');
    if(row.state.chaos)next.chaos={...row.state.chaos,effect:null};row.state=next;

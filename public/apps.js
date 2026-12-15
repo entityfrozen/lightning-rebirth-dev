@@ -10,15 +10,15 @@ import {connectMove,connectWinner,slide2048} from './game-rules.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(text,fn,cls='apps-button')=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;};
 const games=[["chess","Chess","Classic · Four-player · Bots","♞"],["2048","2048","Puzzle · Solo","2048"],["connect4","Connect 4","Strategy · 1–2 players","●"],["stack","Stack","Arcade · Solo","▰"],["mines","Minesweeper","Puzzle · Solo","✳"],["blockfall","Tetris","Arcade · Solo","▦"]];
-const pieceAsset=(side,type)=>'/assets/games/staunton/'+side+type.toUpperCase()+'.svg';
+const pieceAsset=(side,type)=>'/assets/games/tournament/'+side+type.toUpperCase()+'.svg';
 const timeLabel=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');
 const themes=[['wood','Walnut & maple'],['green','Tournament'],['slate','Slate']];
 function chessAppearance(root){
- let value='wood';try{value=localStorage.getItem('chroma.chess.board')||'wood';}catch{}
- if(!themes.some(t=>t[0]===value))value='wood';root.dataset.chessTheme=value;
+ let value='green';try{value=localStorage.getItem('chroma.chess.board.v2')||'green';}catch{}
+ if(!themes.some(t=>t[0]===value))value='green';root.dataset.chessTheme=value;
  const wrap=el('label',null,'chess-appearance'),select=el('select');select.setAttribute('aria-label','Board appearance');
  for(const [id,name] of themes){const option=el('option',name);option.value=id;select.append(option);}
- select.value=value;select.onchange=()=>{root.dataset.chessTheme=select.value;try{localStorage.setItem('chroma.chess.board',select.value);}catch{}};
+ select.value=value;select.onchange=()=>{root.dataset.chessTheme=select.value;try{localStorage.setItem('chroma.chess.board.v2',select.value);}catch{}};
  wrap.append(el('span','Board'),select);return wrap;
 }
 const glyph={w:{k:'♔',q:'♕',r:'♖',b:'♗',n:'♘',p:'♙'},b:{k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'}};
@@ -104,7 +104,7 @@ export function mountApps(stage,{api,user,initial,onRoom=()=>{}}){
    const queueBody=el('div',null,'chess20-queue-body');queueBody.append(queueStatus,queueAction);queue.append(modesRow,queueBody);body.append(queue);
    const privateCard=card('New Game','Private / local'),privateGrid=el('div',null,'chess20-private-grid');
    for(const [title,desc,icon,run] of [['Classic','Two players','wK',()=>launch('chess','Classic Chess')],['Quad Chess','Four players','bQ',()=>launch('quad','Quad Chess')]]){
-    const b=button('',()=>{if(!queueing&&!pending)run();},'chess20-mode-card studio-launch');const image=el('img');image.src='/assets/games/staunton/'+icon+'.svg';image.alt='';b.append(image,el('strong',title),el('small',desc));privateGrid.append(b);
+    const b=button('',()=>{if(!queueing&&!pending)run();},'chess20-mode-card studio-launch');const image=el('img');image.src='/assets/games/tournament/'+icon+'.svg';image.alt='';b.append(image,el('strong',title),el('small',desc));privateGrid.append(b);
    }
    privateCard.append(privateGrid);body.append(privateCard,el('p','Stockfish 19 Lite. Character ratings are difficulty labels.','studio-footnote'));
    paintQueue();
@@ -120,70 +120,85 @@ function playMatch(area,kind,api,{roomId,onRoom,user,botConfig,onSave}={}){
  let room=null,chess=new Chess(),cells=Array(42).fill(0),turn=1,selected=null,busy=false,disposed=false,polling=false,computer=!!botConfig,aiTimer,pending=null,replay=null,flipped=false;
  let elapsed=Array.isArray(botConfig?.elapsed)?botConfig.elapsed.slice(0,2):[0,0],clockSide=-1,clockStart=0,drag=null,suppressClick=false;
  if(kind==='chess'&&botConfig?.moves){try{for(const san of botConfig.moves)chess.move(san);}catch{chess=new Chess();}}
- const history=el('div',null,'chess-history'),promo=el('div',null,'chess-promotion'),seats=el('div',null,'match-seats'),match=el('div',null,'match-surface'),boardWrap=el('div',null,'match-board-wrap');let lastColumn=null,activeBot=botConfig?.bot||chessBots[4],botElo=botConfig?.elo||1500,botJob=null,reviewJob=null,reviewKey='',lastReview=null,engineError='',localEffect=null,localEvent='',botPaused=false,ownerJob=null,autoPilot=false,autoTimer=null,weakBot=false,boardStyle='normal',effectMap=new Map(),ownerLog=[],armoryDispose=null;const chaosNotice=el('p','','chaos-notice'),ownerPanel=el('details',null,'chess-owner-panel'),ownerBody=el('div',null,'chess-owner-body');ownerPanel.append(el('summary','♛ Owner Panel'),ownerBody);ownerPanel.hidden=true;chaosNotice.hidden=true;match.prepend(chaosNotice);
+ const history=el('div',null,'chess-history'),promo=el('div',null,'chess-promotion'),seats=el('div',null,'match-seats'),match=el('div',null,'match-surface'),boardWrap=el('div',null,'match-board-wrap');let lastColumn=null,activeBot=botConfig?.bot||chessBots[4],botElo=botConfig?.elo||1500,botJob=null,reviewJob=null,reviewKey='',lastReview=null,engineError='',localEffect=null,localEvent='',botPaused=false,ownerJob=null,autoPilot=false,autoTimer=null,weakBot=false,boardStyle='normal',effectMap=new Map(),ownerLog=[],armoryDispose=null;const chaosNotice=el('p','','chaos-notice'),ownerPanel=el('section',null,'chess-owner-panel'),ownerBody=el('div',null,'chess-owner-body');ownerPanel.append(ownerBody);ownerPanel.hidden=true;chaosNotice.hidden=true;match.prepend(chaosNotice);
  function cancelEngine(){clearTimeout(autoTimer);autoTimer=null;ownerJob?.abort();ownerJob=null;botJob?.abort();botJob=null;reviewJob?.abort();reviewJob=null;reviewKey='';lastReview=null;engineError='';}
  function reset(){elapsed=[0,0];clockSide=-1;clockStart=0;localEffect=null;localEvent='';botPaused=false;autoPilot=false;weakBot=false;boardStyle='normal';effectMap.clear();ownerLog=[];cancelEngine();if(kind==='chess'&&computer)warmStockfish();clearTimeout(aiTimer);room=null;chess=new Chess();cells=Array(42).fill(0);turn=1;selected=null;pending=null;replay=null;lastColumn=null;draw();}
  toolbar.append(button('Local game',()=>{if(!busy&&!room){computer=false;reset();}}),button(kind==='chess'?'New bot game':'Vs computer',()=>{if(!busy&&!room){computer=true;reset();}}));
  const create=button('Create online room',()=>roomAction({action:'create',kind})),join=button('Join room',()=>roomAction({action:'join',kind,id:code.value.trim().toLowerCase()})),ready=button('Ready',()=>roomAction({action:'ready'})),leave=button('Leave lobby',()=>roomAction({action:'leave'})),resign=button('Resign',()=>{if(confirm('Resign this match?'))roomAction({action:'resign'});}),rematch=button('Vote rematch',()=>roomAction({action:'rematch'})),copy=button('Copy room code',()=>{if(room)navigator.clipboard.writeText(room.id).catch(()=>{status.textContent='Select and copy the room code.';});});
  const invite=button('Invite player',()=>openInvitePicker(area,api,{kind,getRoom:()=>room,onRoom:adopt}));invite.classList.add('apps-invite-button');const advanced=el('details',null,'match-advanced');advanced.append(el('summary','Room code & more'),create,code,join,copy);lobby.append(invite,ready,leave,resign,rematch,advanced,share);if(kind==='chess'){const frame=el('div',null,'chess20-board-frame');frame.append(board);boardWrap.append(frame,promo);}else boardWrap.append(board,promo);const upperSeat=el('div',null,'studio-match-player'),lowerSeat=el('div',null,'studio-match-player');if(kind==='chess')match.append(upperSeat,boardWrap,lowerSeat,status);else match.append(seats,status,boardWrap);const analysis=el('section',null,'chess-review'),reviewTitle=el('h3','Move review'),reviewContent=el('div',null,'chess-review-content'),reviewButton=button('Analyze move',()=>{reviewKey='';analyze(model(),replay??model().history().length);});analysis.append(reviewTitle,reviewContent,reviewButton);
- if(kind==='chess'){area.classList.add('chess-match-area');const workspace=el('div',null,'chess-workspace'),side=el('aside',null,'chess-match-side');const panelHead=el('header',roomId?'Online chess':botConfig?'Play Bots':'Classic Chess','studio-panel-title'),gameControls=el('div',null,'studio-game-controls');gameControls.append(toolbar,lobby);side.append(panelHead,gameControls,ownerPanel,history,analysis);workspace.append(match,side);area.append(workspace);}else{area.append(toolbar,lobby,match);}
+ if(kind==='chess'){area.classList.add('chess-match-area');const workspace=el('div',null,'chess-workspace'),side=el('aside',null,'chess-match-side');const panelHead=el('header',roomId?'Online chess':botConfig?'Play Bots':'Classic Chess','studio-panel-title'),gameControls=el('div',null,'studio-game-controls');gameControls.append(toolbar,lobby);const tabs=el('div',null,'match-panel-tabs'),gameTab=button('Game',()=>{ownerTab=false;draw();},'match-panel-tab'),adminTab=button('Owner',()=>{ownerTab=true;draw();},'match-panel-tab');tabs.append(gameTab);if(user?.role==='admin')tabs.append(adminTab);gameTab.dataset.panel='game';adminTab.dataset.panel='owner';side.append(panelHead,tabs,gameControls,history,analysis,ownerPanel);workspace.append(match,side);area.append(workspace);}else{area.append(toolbar,lobby,match);}
  if(kind==='chess'){toolbar.append(button('Flip board',()=>{flipped=!flipped;draw();}),button('Copy PGN',()=>{navigator.clipboard?.writeText(model().pgn()).catch(()=>{status.textContent='Clipboard unavailable.';});}),button('Undo local',()=>{if(room||busy)return;cancelEngine();clearTimeout(aiTimer);chess.undo();if(computer&&chess.turn()==='b')chess.undo();selected=null;pending=null;replay=null;draw();if(chess.history().length)analyze(chess,chess.history().length);}));}
- function adopt(value){if(disposed)return;if(botJob||reviewJob||ownerJob||autoTimer)cancelEngine();autoPilot=false;botPaused=false;weakBot=false;effectMap.clear();boardStyle='normal';if(!value){onRoom?.(null);reset();return;}if(value.kind!==kind){status.textContent='This room is for a different game.';return;}onRoom?.({kind:value.kind,id:value.id});const changed=!room||room.version!==value.version;room={...value,host:value.seats[0]?.name,guest:value.seats[1]?.name,player:value.player+1,state:{...value.state,turn:value.state.turn+1}};computer=false;if(changed){selected=null;pending=null;replay=null;draw();}}
+ function adopt(value){if(disposed)return;if(botJob||reviewJob||ownerJob||autoTimer)cancelEngine();autoPilot=false;botPaused=false;weakBot=false;effectMap.clear();boardStyle='normal';if(!value){closeArmory();onRoom?.(null);reset();return;}if(value.kind!==kind){status.textContent='This room is for a different game.';return;}onRoom?.({kind:value.kind,id:value.id});const changed=!room||room.version!==value.version;room={...value,host:value.seats[0]?.name,guest:value.seats[1]?.name,player:value.player+1,state:{...value.state,turn:value.state.turn+1}};computer=false;if(syncArmory())return;if(changed){selected=null;pending=null;replay=null;draw();}}
  async function roomAction(payload){if(busy||disposed)return;busy=true;clearTimeout(aiTimer);try{const data=await api('/api/rooms/v2',{...(room?{id:room.id,version:room.version}:{}),...payload});if(!disposed)adopt(data.room);}catch(e){status.textContent=e.message;}finally{busy=false;}}
  function model(){if(room){if(kind==='chess'){const game=new Chess();for(const move of room.state.moves)game.move(move);return game;}return room.state.board;}return kind==='chess'?chess:cells;}
- let chosenSquare='b1',chosenMove='',size=5;
+ let chosenSquare='b1',chosenMove='',size=5,ownerTab=false,armoryChildren=[];
  const sandbox=()=>kind==='chess'&&!room&&computer&&user?.role==='admin';
- function openArmory(){if(!sandbox()||armoryDispose)return;setClock(-1);cancelEngine();autoPilot=false;const children=[...area.children];for(const child of children)child.hidden=true;armoryDispose=mountArmory(area,{game:chess,bot:activeBot,elo:botElo,onExit:()=>{armoryDispose=null;for(const child of children)child.hidden=false;draw();}});}
+ function closeArmory(){
+  if(!armoryDispose)return;armoryDispose();armoryDispose=null;
+  for(const [child,hidden] of armoryChildren)child.hidden=hidden;armoryChildren=[];
+ }
+ async function editorRequest(payload){
+  if(!room||busy||disposed)throw Error('Match is busy. Try again.');
+  busy=true;const current=room;try{const data=await api('/api/rooms/v2',{...payload,id:current.id,version:current.version});if(!disposed&&room?.id===current.id)adopt(data.room);}finally{busy=false;}
+ }
+ function showArmory(remote=null){
+  if(armoryDispose)return;setClock(-1);cancelEngine();autoPilot=false;
+  armoryChildren=[...area.children].map(child=>[child,child.hidden]);for(const [child] of armoryChildren)child.hidden=true;
+  armoryDispose=mountArmory(area,{game:chess,bot:activeBot,elo:botElo,remote,onExit:()=>{closeArmory();draw();}});
+ }
+ function openArmory(){
+  if(user?.role!=='admin'||armoryDispose)return;
+  if(room){editorRequest({action:'variant-owner',op:'open'}).catch(e=>{status.textContent=e.message;});return;}
+  if(sandbox())showArmory();
+ }
+ function syncArmory(){
+  if(!room?.state.variant){if(armoryDispose?.remote)closeArmory();return false;}
+  if(armoryDispose?.remote)armoryDispose.sync(room.state.variant);
+  else{closeArmory();showArmory({state:room.state.variant,side:room.player===1?'w':'b',admin:user?.role==='admin',opponent:room.seats[room.player===1?1:0]?.name||'Opponent',request:editorRequest});}
+  return true;
+ }
  function ownerEvent(text){localEvent=text;ownerLog.unshift(text);ownerLog=ownerLog.slice(0,5);}
  function stopBot(){botJob?.abort();botJob=null;engineError='';}
  function freezeTurn(){if(!sandbox()||!botPaused||chess.turn()!=='b')return false;if(!skipBotTurn(chess))return false;stopBot();ownerEvent(activeBot.name+' lost their turn.');return true;}
  async function magnusMove(){if(!sandbox()||ownerJob||chess.turn()!=='w'||chess.isGameOver()||disposed||pending||replay!==null)return;const job=new AbortController(),fen=chess.fen();ownerJob=job;draw();try{const choice=await ownerBestMove(chess,job.signal);if(disposed||job.signal.aborted||ownerJob!==job||!sandbox()||chess.fen()!==fen)return;ownerJob=null;ownerEvent('Engine played '+choice.san+' for you.');replay=null;await move(choice);}catch(e){if(!job.signal.aborted&&ownerJob===job){ownerJob=null;autoPilot=false;ownerEvent(e.message);draw();}}}
  function scheduleMagnus(){if(!sandbox()||!autoPilot||ownerJob||autoTimer||chess.turn()!=='w'||chess.isGameOver()||replay!==null||pending)return;autoTimer=setTimeout(()=>{autoTimer=null;magnusMove();},250);}
  function drawOwner(game,result){
-  const chaos=room?room.state.chaos:{effect:localEffect,event:localEvent};chaosNotice.hidden=!chaos?.event;ownerPanel.hidden=(!room&&!computer)||user?.role!=='admin';
-  chaosNotice.textContent=chaos?.event?'Owner action · '+chaos.event:'';
-  if(ownerPanel.hidden)return;
-  const squares=el('select'),sizeInput=el('input'),moveSelect=el('select'),controls=el('div',null,'chaos-buttons');
-  for(const row of game.board())for(const p of row)if(p){const o=el('option',p.square+' · '+glyph[p.color][p.type]);o.value=p.square;squares.append(o);}
-  if(![...squares.options].some(o=>o.value===chosenSquare))chosenSquare=squares.options[0]?.value||'';
-  squares.value=chosenSquare;squares.onchange=()=>chosenSquare=squares.value;squares.setAttribute('aria-label','Choose piece');
-  sizeInput.type='range';sizeInput.min='.5';sizeInput.max='8';sizeInput.step='.5';sizeInput.value=size;sizeInput.setAttribute('aria-label','Piece size');
-  const sizeLabel=el('span',size+'×');sizeInput.oninput=()=>{size=Number(sizeInput.value);sizeLabel.textContent=size+'×';};
-  const power=(name,value)=>button(name,()=>{
-   if(room){roomAction({action:'owner-power',power:value,square:chosenSquare,scale:size});return;}
-   if(user?.role!=='admin'||!computer)return;
-   if(value==='clear'){effectMap.clear();localEffect=null;boardStyle='normal';}else effectMap.set(chosenSquare,{square:chosenSquare,power:value,scale:size});ownerEvent(value==='clear'?'Board restored.':name+' · '+chosenSquare);replay=null;draw();
-  });
-  const enabled=(!room||room.started)&&!result;
-  for(const [name,value] of [['Resize','size'],['Flip piece','spin'],['Neon glow','glow'],...(!room?[['Earthquake','shake'],['Ghost mode','ghost'],['Disco','disco']]:[]),['Reset effects','clear']]){const b=power(name,value);b.disabled=!enabled;controls.append(b);}
-  const legal=game.moves({verbose:true});
-  for(const m of legal){const o=el('option',m.san+' · '+m.from+' → '+m.to);o.value=m.from+m.to+(m.promotion||'q');moveSelect.append(o);}
-  if(![...moveSelect.options].some(o=>o.value===chosenMove))chosenMove=moveSelect.options[0]?.value||'';
-  moveSelect.value=chosenMove;moveSelect.onchange=()=>chosenMove=moveSelect.value;moveSelect.setAttribute('aria-label','Forced legal move');
-  const force=button('Force opponent move',()=>{const value={from:chosenMove.slice(0,2),to:chosenMove.slice(2,4),promotion:chosenMove[4]};if(room){roomAction({action:'owner-power',power:'force',move:value});return;}if(user?.role!=='admin'||!computer||chess.turn()!=='b')return;try{const played=chess.move(value);botJob?.abort();botJob=null;engineError='';localEffect=null;effectMap.clear();ownerEvent('Forced '+activeBot.name+' to play '+played.san);selected=null;pending=null;replay=null;draw();const ply=chess.history().length-1;if(ply>0)analyze(chess,ply);}catch(e){status.textContent=e.message;}});force.disabled=!enabled||(room?room.player===room.state.turn:game.turn()!=='b')||!chosenMove;
-  const section=(title,subtitle)=>{const panel=el('section',null,'owner-section'),head=el('header');head.append(el('strong',title),el('small',subtitle));panel.append(head);return panel;};
-  const powerButton=(title,description,fn,active=false)=>{const b=button('',fn,'owner-power');b.append(el('strong',title),el('small',description));b.classList.toggle('active',active);return b;};
-  ownerPanel.classList.toggle('sandbox-console',!room);
-  const banner=el('div',null,'owner-banner');banner.append(el('span','♛','owner-crown'),el('div'));banner.lastChild.append(el('strong',room?'Match operator':'Reality override'),el('small',room?'ONLINE · SERVER AUTHORIZED':'LOCAL SANDBOX · ADMIN EXCLUSIVE'));
+  const chaos=room?room.state.chaos:{event:localEvent};
+  chaosNotice.hidden=!chaos?.event;chaosNotice.textContent=chaos?.event||'';
+  const allowed=user?.role==='admin'&&(room||computer),visible=allowed&&ownerTab;
+  ownerPanel.hidden=!visible;
+  for(const node of area.querySelectorAll('.studio-game-controls,.chess-history,.chess-review'))node.hidden=!!visible;
+  for(const tab of area.querySelectorAll('.match-panel-tab')){tab.classList.toggle('active',tab.dataset.panel===(visible?'owner':'game'));if(tab.dataset.panel==='owner')tab.hidden=!allowed;}
+  if(!visible)return;
   ownerBody.replaceChildren();
-  if(!room){const editor=button('Piece editor',openArmory,'owner-editor-entry');const icon=el('img');icon.src='/assets/games/armory/cirno.svg';icon.alt='';const label=el('div');label.append(el('strong','Summon pieces'),el('small','Custom pieces, teleport, remove, play'));editor.replaceChildren(icon,label,el('span','›'));ownerBody.append(editor);
-   const brain=section('01 / GRANDMASTER','Stockfish plays your side'),grid=el('div',null,'owner-grid');
-   const best=powerButton(ownerJob?'Calculating…':'Magnus move','Play the engine’s best move',()=>{replay=null;magnusMove();});best.disabled=!enabled||game.turn()!=='w'||!!ownerJob||!!pending;
-   const auto=powerButton(autoPilot?'Autopilot ON':'Autopilot','Let Stockfish play every white turn',()=>{autoPilot=!autoPilot;if(!autoPilot){clearTimeout(autoTimer);autoTimer=null;ownerJob?.abort();ownerJob=null;}replay=null;draw();},autoPilot);auto.disabled=!enabled;
-   grid.append(best,auto);brain.append(grid);ownerBody.append(brain);
-   const time=section('02 / TIME CONTROL','Make the bot regret existing'),timeGrid=el('div',null,'owner-grid');
-   const freeze=powerButton(botPaused?'Time freeze ON':'Time freeze','Skip every bot turn',()=>{botPaused=!botPaused;if(botPaused){stopBot();ownerEvent('Time freeze enabled.');freezeTurn();}else{engineError='';ownerEvent('Time restored.');}replay=null;draw();},botPaused);freeze.disabled=!enabled;
-   const nerf=powerButton(weakBot?'Potato mode ON':'Potato mode','Force awful replies, even from Amare',()=>{weakBot=!weakBot;stopBot();ownerEvent(weakBot?'Opponent intelligence deleted.':'Opponent intelligence restored.');draw();},weakBot);nerf.disabled=!enabled;
-   const rewind=powerButton('Rewind','Undo to your previous turn',()=>{cancelEngine();autoPilot=false;if(rewindBotTurn(chess)){effectMap.clear();ownerEvent('Rewound the match.');replay=null;selected=null;pending=null;draw();}});rewind.disabled=!game.history().length;
-   const skip=powerButton('Skip once','Take another turn immediately',()=>{if(!sandbox()||chess.turn()!=='b')return;if(skipBotTurn(chess)){stopBot();ownerEvent('Opponent turn skipped.');replay=null;draw();}else{ownerEvent('Cannot skip while opponent is in check.');draw();}});skip.disabled=!enabled||game.turn()!=='b'||game.isCheck();
-   timeGrid.append(freeze,nerf,rewind,skip);time.append(timeGrid);ownerBody.append(time);
+  const header=el('div',null,'owner-tool-head');header.append(el('strong','Owner tools'),el('small',room?'Online · changes sync':'Bot match'));ownerBody.append(header);
+  const editor=button('',openArmory,'owner-editor-open'),img=el('img');img.src='/assets/games/armory/mahoraga.svg';img.alt='';const copy=el('div');copy.append(el('strong','Edit board'),el('small','Spawn, replace, erase or move any piece.'));editor.append(img,copy,el('span','›'));editor.disabled=!!room&&!room.started||!!room&&!!result;ownerBody.append(editor);
+  function group(title){const section=el('section',null,'owner-tool-group');section.append(el('h4',title));ownerBody.append(section);return section;}
+  function row(parent,label,fn,active=false,disabled=false){const b=button('',fn,'owner-tool-row');b.append(el('span',label),el('small',active?'ON':'›'));b.classList.toggle('active',active);b.disabled=disabled;parent.append(b);return b;}
+  const enabled=(!room||room.started)&&!result;
+  if(!room){
+   const engine=group('Engine');
+   row(engine,ownerJob?'Calculating…':'Play best move',()=>{replay=null;magnusMove();},false,!enabled||game.turn()!=='w'||!!ownerJob||!!pending);
+   row(engine,'Autoplay my side',()=>{autoPilot=!autoPilot;if(!autoPilot){clearTimeout(autoTimer);autoTimer=null;ownerJob?.abort();ownerJob=null;}replay=null;draw();},autoPilot,!enabled);
+   row(engine,'Potato mode',()=>{weakBot=!weakBot;stopBot();draw();},weakBot,!enabled);
+   row(engine,'Skip bot turns',()=>{botPaused=!botPaused;if(botPaused){stopBot();freezeTurn();}else engineError='';replay=null;draw();},botPaused,!enabled);
+   row(engine,'Undo my turn',()=>{cancelEngine();autoPilot=false;if(rewindBotTurn(chess)){effectMap.clear();replay=null;selected=null;pending=null;draw();}},false,!game.history().length);
   }
-  const visual=section(room?'01 / PIECE EFFECTS':'03 / VISUAL CHAOS','Choose any piece'),rangeRow=el('div',null,'owner-range');rangeRow.append(sizeInput,sizeLabel);visual.append(squares,rangeRow,controls);
-  if(!room){const themeGrid=el('div',null,'owner-grid');for(const [value,label] of [['normal','Normal board'],['neon','Neon board'],['void','Void board'],['rainbow','Rainbow board']])themeGrid.append(powerButton(label,'Board skin',()=>{boardStyle=value;draw();},boardStyle===value));visual.append(themeGrid);}
-  ownerBody.append(visual);
-  const puppet=section(room?'02 / PUPPET MASTER':'04 / PUPPET MASTER','Choose the opponent’s legal reply');puppet.append(moveSelect,force);ownerBody.append(puppet);
-  if(!room&&ownerLog.length){const feed=section('ACTIVITY LOG','Latest overrides');for(const event of ownerLog)feed.append(el('p',event,'owner-log-line'));ownerBody.append(feed);}
-
+  const visual=group('Piece appearance'),squares=el('select'),range=el('input'),sizeLabel=el('span',size+'×','owner-size-value');
+  for(const p of game.board().flat().filter(Boolean)){const o=el('option',p.square+' · '+glyph[p.color][p.type]);o.value=p.square;squares.append(o);}
+  if(![...squares.options].some(o=>o.value===chosenSquare))chosenSquare=squares.options[0]?.value||'';
+  squares.value=chosenSquare;squares.onchange=()=>chosenSquare=squares.value;squares.setAttribute('aria-label','Piece');
+  range.type='range';range.min='.5';range.max='8';range.step='.5';range.value=size;range.oninput=()=>{size=Number(range.value);sizeLabel.textContent=size+'×';};
+  const sizeRow=el('div',null,'owner-range');sizeRow.append(range,sizeLabel);visual.append(squares,sizeRow);
+  const grid=el('div',null,'owner-tool-grid');
+  for(const [label,power] of [['Resize','size'],['Flip','spin'],['Glow','glow'],...(!room?[['Shake','shake'],['Ghost','ghost'],['Disco','disco']]:[]),['Reset','clear']]){
+   const b=button(label,()=>{if(room){roomAction({action:'owner-power',power,square:chosenSquare,scale:size});return;}if(power==='clear'){effectMap.clear();boardStyle='normal';}else effectMap.set(chosenSquare,{square:chosenSquare,power,scale:size});replay=null;draw();});b.disabled=!enabled;grid.append(b);
+  }visual.append(grid);
+  const puppet=group('Force a reply'),moves=el('select');
+  for(const m of game.moves({verbose:true})){const o=el('option',m.san+' · '+m.from+' → '+m.to);o.value=m.from+m.to+(m.promotion||'q');moves.append(o);}
+  if(![...moves.options].some(o=>o.value===chosenMove))chosenMove=moves.options[0]?.value||'';
+  moves.value=chosenMove;moves.onchange=()=>chosenMove=moves.value;puppet.append(moves);
+  row(puppet,'Force move',()=>{const value={from:chosenMove.slice(0,2),to:chosenMove.slice(2,4),promotion:chosenMove[4]};if(room){roomAction({action:'owner-power',power:'force',move:value});return;}if(chess.turn()!=='b')return;try{chess.move(value);stopBot();replay=null;selected=null;pending=null;draw();}catch(e){status.textContent=e.message;}},false,!enabled||!chosenMove||(room?room.player===room.state.turn:game.turn()!=='b'));
  }
  function renderReview(){
   reviewContent.replaceChildren();
