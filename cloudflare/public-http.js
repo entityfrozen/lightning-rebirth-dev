@@ -3,6 +3,7 @@ import {promises as dns} from 'node:dns';
 import {allowedAddress,allowedHost,BACKEND_BROWSER_ORIGIN,isSupabaseRest,restRequestHeader,isSupportedRealtime} from '../public/browser-policy.js';
 
 const MAX_RESPONSE=8*1024*1024;
+const MAX_MEDIA_RESPONSE=32*1024*1024;
 // Keep the encoded metadata bounded, with headroom below the Workers
 // 128 KiB total response-header limit. Preserve upstream header semantics.
 const MAX_METADATA=32*1024;
@@ -130,8 +131,10 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns,c
  if(input.method==='POST'&&!/^(?:application\/x-www-form-urlencoded|application\/json|text\/plain)(?:\s*;|$)/i.test(headers.get('content-type')||''))return deny(400,'Unsupported form content type');
  const gameAsset=publicGameAsset(url,input.method,headers);
  if(!await authorize(ticket,gameAsset))return deny(401,'Browser session expired or HTTP allowance exhausted');
- const responseLimit=gameAsset?32*1024*1024:MAX_RESPONSE;
- const signal=AbortSignal.timeout(gameAsset?60000:15000);
+ // HEAD describes a resource without transferring it. The byte ceiling is
+ // applied to actual bodies, not to the advertised size of a media file.
+ const rangeRequest=input.method==='GET'&&headers.has('range');
+ const signal=AbortSignal.timeout(gameAsset||rangeRequest?60000:15000);
  let stage='dns';
  try{
   let denial='destination-denied';
@@ -153,7 +156,7 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns,c
   stage='upstream';
   // Hashes identify decoded files, not compressed HTTP representations.
   // Ask the origin for identity bytes on these anonymous binary requests.
-  if(gameAsset)headers.set('Accept-Encoding','identity');
+  if(gameAsset||rangeRequest)headers.set('Accept-Encoding','identity');
   // Scramjet supplies destination-scoped site cookies, never the outer
   // Chroma cookie or bearer ticket. Redirects are returned to the browser
   // engine so that credentials are not forwarded automatically across hosts.
@@ -166,8 +169,19 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns,c
   if(isSupabaseRest(url)&&(headers.has('authorization')||headers.has('apikey'))&&[301,302,303,307,308].includes(response.status)){await response.body?.cancel();return deny(502,'Credentialed REST redirect refused','api-redirect');}
   const encoding=response.headers.get('content-encoding')?.toLowerCase();
   if(encoding&&!['identity','gzip','br','deflate'].includes(encoding)){await response.body?.cancel();return failed('unsupported-encoding');}
-  if(Number(response.headers.get('content-length'))>responseLimit){await response.body?.cancel();return deny(413,'Origin response exceeds HTTP allowance');}
+  // Byte offsets refer to the original representation. A decoded compressed
+  // partial response cannot be safely handed to a media player's range loader.
+  if(response.status===206&&encoding&&encoding!=='identity'){await response.body?.cancel();return failed('range-encoding');}
+  const contentType=response.headers.get('content-type')||'';
+  const mediaRange=rangeRequest&&response.status===206&&/^(?:audio|video)\//i.test(contentType);
+  const responseLimit=gameAsset||mediaRange?MAX_MEDIA_RESPONSE:MAX_RESPONSE;
+  const declaredLength=response.headers.get('content-length');
+  const identityLength=(!encoding||encoding==='identity')&&declaredLength!==null&&/^\d+$/.test(declaredLength)&&Number.isSafeInteger(Number(declaredLength));
+  if(response.body&&Number(declaredLength)>responseLimit){await response.body.cancel();return deny(413,'Origin response exceeds HTTP allowance');}
   const raw=[...response.headers].filter(([key])=>!hopHeaders.has(key.toLowerCase())&&key.toLowerCase()!=='set-cookie');
+  // Preserve the original length only when it describes the bytes actually
+  // delivered (or the representation described by a bodyless HEAD/304).
+  if(identityLength&&(response.body||input.method==='HEAD'||response.status===304))raw.push(['content-length',declaredLength]);
   if(response.headers.has('set-cookie')){
    const cookies=typeof response.headers.getSetCookie==='function'?response.headers.getSetCookie():typeof response.headers.getAll==='function'?response.headers.getAll('Set-Cookie'):[];
    if(!cookies.length){await response.body?.cancel();return failed('cookie-metadata');}
@@ -200,7 +214,7 @@ export async function publicHttpRequest(req,{authorize,send=fetch,resolver=dns,c
   const expected=response.body&&(!encoding||encoding==='identity')&&declared!==null&&/^\d+$/.test(declared)?Number(declared):null;
   // Use Workers' native fixed-length binary stream when the origin has
   // supplied a trustworthy identity length. No JS chunk reassembly.
-  if(gameAsset&&expected!==null&&typeof FixedLengthStream==='function'){
+  if((gameAsset||mediaRange)&&expected!==null&&typeof FixedLengthStream==='function'){
    const stream=new FixedLengthStream(expected);
    const transfer=response.body.pipeTo(stream.writable);
    // Returning the readable end lets backpressure flow to the origin.

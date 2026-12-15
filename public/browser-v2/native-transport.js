@@ -152,7 +152,7 @@ export class NativeHttpTransport{
      const host=new URL(remote).hostname;
      throw Error('Public HTTP request denied for '+host+(known.includes(reason)?' ('+reason+')':'')+'.');
     }
-    if(status===502)throw Error('Cloudflare HTTPS failed ('+(['dns','upstream','response','unsupported-encoding','cookie-metadata','header-metadata','api-redirect','asset-integrity'].includes(reason)?reason:'unknown')+').');
+    if(status===502)throw Error('Cloudflare HTTPS failed ('+(['dns','upstream','response','unsupported-encoding','range-encoding','cookie-metadata','header-metadata','api-redirect','asset-integrity'].includes(reason)?reason:'unknown')+').');
     if(method==='POST')throw Error('Form request failed ('+status+'); submit again only if needed.');
     if(credentialedApi)throw Error('API request failed ('+status+').');
     if(![503,413].includes(status))throw Error('Invalid public HTTP request');
