@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizePrismPreferences,normalizeHumanizerOptions,humanizerRequest,preparePrismTurn,prismContext,prismSystem,prismModelOptions,prismLines} from '../public/prism-workspace.js';
+import {normalizePrismPreferences,normalizeHumanizerOptions,humanizerRequest,sameRevision,preparePrismTurn,prismContext,prismSystem,prismModelOptions,prismLines} from '../public/prism-workspace.js';
 import {normalizePreferences} from '../public/preferences.js';
 import {handlePrism} from '../cloudflare/prism-ai.js';
 test('Prism customization is validated and synchronized through preferences',()=>{
@@ -92,4 +92,20 @@ test('second pass reviews the source instead of asking for another generic rewri
  const messages=humanizerRequest('Original text',{}, {depth:'light'},'Candidate text');
  assert.match(messages[0].content,/fidelity review, not a new rewrite/);
  assert.deepEqual(JSON.parse(messages[1].content),{original:'Original text',candidate:'Candidate text'});
+});
+
+test('unchanged humanizer results are not saved or streamed as successful revisions',async()=>{
+ const original='A ball can be thrown, kicked, or rolled.';
+ assert.equal(sameRevision(original,' A ball can be thrown,\n kicked, or rolled. '),true);
+ assert.equal(sameRevision(original,'A ball can roll.'),false);
+ const f=fixture(()=>Response.json({choices:[{message:{content:original},finish_reason:'stop'}]}));
+ const response=await handlePrism(req(),{content:original,task:'humanize',refine:true,stream:true,revision:null},f.deps);
+ const events=[];for await(const line of prismLines(response.body))events.push(JSON.parse(line));
+ assert.equal(events.length,1);assert.equal(events[0].type,'error');assert.equal(events[0].status,422);
+ assert.match(events[0].error,/without changes/);assert.equal(f.saved,null);
+});
+test('a truncated revision is not displayed or persisted',async()=>{
+ const f=fixture(()=>Response.json({choices:[{message:{content:'Incomplete'},finish_reason:'length'}]}));
+ const response=await handlePrism(req(),{content:'Original text',task:'humanize',revision:null},f.deps);
+ assert.equal(response.status,422);assert.equal(f.saved,null);
 });

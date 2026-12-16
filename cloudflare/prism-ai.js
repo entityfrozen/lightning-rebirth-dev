@@ -1,5 +1,5 @@
 import {aiOptions,resolveMode} from '../public/ai-modes.js';
-import {normalizePrismPreferences,preparePrismTurn,prismContext,prismSystem,prismModelOptions,prismLines,normalizeHumanizerOptions,humanizerRequest} from '../public/prism-workspace.js';
+import {normalizePrismPreferences,preparePrismTurn,prismContext,prismSystem,prismModelOptions,prismLines,normalizeHumanizerOptions,humanizerRequest,sameRevision} from '../public/prism-workspace.js';
 
 const ANSWER_LIMIT=30000;
 const safeError=(status,message)=>Object.assign(Error(message),{status});
@@ -75,11 +75,16 @@ export async function handlePrism(req,input,{db,u,keys,reply,fail,limited,ensure
   return fail(502,settings.aiModel==='ultra'&&[400,403,404,422].includes(response.status)?'Ultra is not available with the configured provider. Switch to Super.':'AI provider is temporarily unavailable.');
  }
  async function complete(onDelta){
-  const result=await readAnswer(response,onDelta);
+  // Validate the completed writing revision before displaying it as a result.
+  // Chat retains normal token streaming.
+  const result=await readAnswer(response,humanize?()=>{}:onDelta);
   if(signal.aborted)throw safeError(503,'Request stopped before the answer was saved.');
+  if(humanize&&result.truncated)throw safeError(422,'The revision was incomplete. Your original is unchanged. Shorten the text or select a larger reasoning budget.');
+  if(humanize&&sameRevision(turn.user.content,result.answer))throw safeError(422,'Prism returned the original text without changes. No revision was saved.');
   const saved=[...turn.base,turn.user,{role:'assistant',content:result.answer,mode,model:providerOptions.model,task:turn.user.task,sources:refs}].slice(-50);
   while(saved.length>2&&new TextEncoder().encode(JSON.stringify(saved)).byteLength>900000)saved.splice(0,2);
   if(!await writeSlot(db,u.id,chat,saved,thread.revision))throw safeError(409,'Conversation changed on another device. Reopen Prism and try again.');
+  if(humanize)onDelta(result.answer);
   return {...result,mode,model:providerOptions.model,sources:refs,messages:saved,chat,chats:await chatList(db,u.id),revision:thread.revision===null?0:thread.revision+1};
  }
  if(!stream){

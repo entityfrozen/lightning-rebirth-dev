@@ -1,5 +1,5 @@
 import {AI_MODES,resolveMode} from './ai-modes.js';
-import {PRISM_TOOLS,PRISM_TONES,PRISM_LENGTHS,PRISM_PERSONAS,PRISM_MODELS,normalizePrismPreferences,resolvePrismTool,MAX_MESSAGE_CHARS,HUMANIZE_DEPTHS,MAX_STYLE_SAMPLE_CHARS} from './prism-workspace.js';
+import {PRISM_TOOLS,PRISM_TONES,PRISM_LENGTHS,PRISM_PERSONAS,PRISM_MODELS,normalizePrismPreferences,resolvePrismTool,MAX_MESSAGE_CHARS,HUMANIZE_DEPTHS,MAX_STYLE_SAMPLE_CHARS,sameRevision} from './prism-workspace.js';
 import {requestPrism} from './prism-client.js';
 import {renderMarkdown,copyButton,safeLink} from './prism-markdown.js';
 
@@ -38,7 +38,7 @@ function sourceList(sources){
 export function mountAI(stage,api,user,preferences={},account={}){
  let chat='ai',chats=[],history=[],revision=null,busy=false,loaded=false,available=false;
  let selectedMode=resolveMode(preferences.aiMode),settings=normalizePrismPreferences(preferences),task='chat';
- let editing=false,previousDraft=null,pendingUser=null,pendingAction='send',pendingText='',pendingLabel='',streamNode=null,abortActive=null;
+ let editorFailure='',editing=false,previousDraft=null,pendingUser=null,pendingAction='send',pendingText='',pendingLabel='',streamNode=null,abortActive=null;
  const section=el('section',null,'prism-shell prism-studio prism-next'),head=el('header',null,'prism-header'),identity=el('div',null,'prism-identity'),logo=el('span',null,'prism-mark');
  logo.append(mark());logo.setAttribute('aria-hidden','true');
  const name=el('div',null,'prism-studio-name');name.append(el('strong','Prism'));
@@ -98,12 +98,12 @@ export function mountAI(stage,api,user,preferences={},account={}){
  const editorGrid=el('div',null,'prism-editor-grid'),original=el('div',null,'prism-editor-pane'),resultPane=el('div',null,'prism-editor-pane prism-output-pane');
  const originalHead=el('div',null,'prism-pane-head'),originalCount=el('small'),clearText=button('Clear','prism-copy');
  originalHead.append(el('strong','Original text'),originalCount,clearText);original.append(originalHead);
- const resultHead=el('div',null,'prism-pane-head'),resultCount=el('small'),resultBody=el('div',null,'prism-editor-result'),resultActions=el('div',null,'prism-editor-actions');
- resultBody.tabIndex=0;resultBody.setAttribute('aria-label','Revised text');resultHead.append(el('strong','Revised text'),resultCount);resultPane.append(resultHead,resultBody,resultActions);
+ const resultHead=el('div',null,'prism-pane-head'),resultTitle=el('strong','Revised text'),resultCount=el('small'),resultBody=el('div',null,'prism-editor-result'),resultActions=el('div',null,'prism-editor-actions');
+ resultBody.tabIndex=0;resultBody.setAttribute('aria-label','Revised text');resultHead.append(resultTitle,resultCount);resultPane.append(resultHead,resultBody,resultActions);
  editorGrid.append(original,resultPane);editor.append(editorHeader,sampleDetails,editorGrid);workspace.insertBefore(editor,dock);editor.hidden=true;
  const words=text=>text.trim()?text.trim().split(/\s+/u).length:0;
  const lastWriting=()=>{for(let i=history.length-1;i>0;i--){const answer=history[i],question=history[i-1];if(answer.role==='assistant'&&question.role==='user'&&question.task===task)return {answer,question,index:i};}return null;};
- function editorCounts(){originalCount.textContent=words(input.value)+' words';resultCount.textContent=words(busy&&pendingUser?pendingText:lastWriting()?.answer.content||'')+' words';}
+ function editorCounts(){originalCount.textContent=words(input.value)+' words';resultCount.textContent=words(busy&&pendingUser?pendingText:editorFailure?'':lastWriting()?.answer.content||'')+' words';}
  function updateEditor(){
   const active=task!=='chat';section.classList.toggle('prism-writing-view',active);editor.hidden=!active;log.hidden=active;
   if(active){if(form.parentNode!==original)original.append(form);editorTitle.textContent=task==='humanize'?'Make it sound like you.':PRISM_TOOLS[task].label;editorHint.textContent=task==='humanize'?'Choose an editing depth, or add your own writing sample to guide the voice.':PRISM_TOOLS[task].hint;humanizerControls.hidden=task!=='humanize';sampleDetails.hidden=task!=='humanize';jump.hidden=true;input.rows=12;}
@@ -111,14 +111,16 @@ export function mountAI(stage,api,user,preferences={},account={}){
   send.setAttribute('aria-label',active?PRISM_TOOLS[task].label:'Send message');
   editorCounts();
  }
- clearText.onclick=()=>{if(busy)return;input.value='';account.saveDraft?.(chat,'');updateControls();input.focus();};
+ clearText.onclick=()=>{if(busy)return;editorFailure='';input.value='';account.saveDraft?.(chat,'');updateControls();drawEditor();input.focus();};
  function drawEditor(){
-  const saved=lastWriting(),text=busy&&pendingUser?pendingText:saved?.answer.content||'';
-  resultBody.textContent=text||(busy?'Working on your text…':'Your revised text will appear here.');resultBody.classList.toggle('is-placeholder',!text);resultActions.replaceChildren();
+  const saved=editorFailure?null:lastWriting(),unchanged=saved&&task==='humanize'&&sameRevision(saved.question.content,saved.answer.content);
+  const text=busy&&pendingUser?pendingText:unchanged?'':saved?.answer.content||'';
+  resultTitle.textContent=busy?'Revised text':editorFailure||unchanged?'No revision':saved&&!sameRevision(input.value,saved.question.content)?'Previous result':'Revised text';
+  resultBody.textContent=text||(busy?'Working on your text…':editorFailure|| (unchanged?'The earlier result was identical to its original.':'Your revised text will appear here.'));resultBody.classList.toggle('is-placeholder',!text);resultActions.replaceChildren();
   if(busy&&pendingUser){streamNode=resultBody;editorCounts();return;}
-  if(saved){
-   const restore=button('Restore original','prism-copy');restore.onclick=()=>{input.value=saved.question.content;account.saveDraft?.(chat,input.value);updateControls();input.focus();};
-   const reuse=button('Use as input','prism-copy');reuse.disabled=saved.answer.content.length>MAX_MESSAGE_CHARS;reuse.onclick=()=>{input.value=saved.answer.content;account.saveDraft?.(chat,input.value);updateControls();input.focus();};
+  if(saved&&!unchanged){
+   const restore=button('Restore original','prism-copy');restore.onclick=()=>{input.value=saved.question.content;account.saveDraft?.(chat,input.value);updateControls();drawEditor();input.focus();};
+   const reuse=button('Use as input','prism-copy');reuse.disabled=saved.answer.content.length>MAX_MESSAGE_CHARS;reuse.onclick=()=>{input.value=saved.answer.content;account.saveDraft?.(chat,input.value);updateControls();drawEditor();input.focus();};
    const download=button('Download','prism-copy');download.onclick=()=>downloadText(saved.answer.content);
    resultActions.append(copyButton(saved.answer.content,'Copy'),download,restore,reuse);
   }
@@ -127,7 +129,7 @@ export function mountAI(stage,api,user,preferences={},account={}){
  const scrollBottom=()=>{log.scrollTop=log.scrollHeight;};
  function resizeInput(){if(task!=='chat'){input.style.height='';return;}input.style.height='auto';input.style.height=Math.min(input.scrollHeight,180)+'px';}
  function setTask(value){
-  task=resolvePrismTool(value);
+  editorFailure='';task=resolvePrismTool(value);
   if(writing.includes(task))writingSelect.value=task;
   writingSelect.hidden=!writing.includes(task);
   for(const [key,b] of toolButtons)b.setAttribute('aria-pressed',String(key===(writing.includes(task)?'writing':task)));
@@ -214,6 +216,7 @@ export function mountAI(stage,api,user,preferences={},account={}){
  }
  chatSearch.oninput=drawChats;
  function applyChat(data,restoreDraft=true){
+  if(restoreDraft)editorFailure='';
   chat=data.chat;chats=data.chats;history=data.messages;revision=data.revision;loaded=true;
   if(restoreDraft)input.value=account.drafts?.[chat]||'';
   drawChats();draw(true);
@@ -253,7 +256,7 @@ export function mountAI(stage,api,user,preferences={},account={}){
  cancelEdit.onclick=()=>{
   const saved=previousDraft;editing=false;previousDraft=null;input.value=saved?.text||'';setTask(saved?.task||'chat');account.saveDraft?.(chat,input.value);updateControls();input.focus();
  };
- input.addEventListener('input',()=>{if(!editing)account.saveDraft?.(chat,input.value);updateControls();});
+ input.addEventListener('input',()=>{editorFailure='';if(!editing)account.saveDraft?.(chat,input.value);updateControls();if(task!=='chat')drawEditor();});
  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&(task==='chat'||e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();if(!send.disabled)form.requestSubmit();}});
  form.onsubmit=e=>{e.preventDefault();if(!send.disabled)run(editing?'edit':'send');};
  async function run(action){
@@ -263,7 +266,7 @@ export function mountAI(stage,api,user,preferences={},account={}){
   const chosenTask=retry?resolvePrismTool(oldUser.task):task,content=retry?oldUser.content:input.value.trim();
   if(!content)return;
   const sentChat=chat,originalText=input.value;
-  pendingUser={role:'user',content,task:chosenTask};pendingAction=action;
+  editorFailure='';pendingUser={role:'user',content,task:chosenTask};pendingAction=action;
   busy=true;abortActive=new AbortController();const controller=abortActive;pendingText='';pendingLabel=selectedMode==='instant'?'Responding…':'Thinking…';
   notice.textContent='';if(!retry&&!editing)account.saveDraft?.(sentChat,originalText);updateControls();draw(true);
   const payload={content,chat:sentChat,revision,action,task:chosenTask,settings,mode:selectedMode,refine:chosenTask==='humanize'&&refine.checked,...(chosenTask==='humanize'?{humanizer:{depth:depth.value,sample:sample.value}}:{})};
@@ -277,6 +280,7 @@ export function mountAI(stage,api,user,preferences={},account={}){
     notice.textContent=result.truncated?'Response reached its limit. Ask Prism to continue.':'';
    }catch(e){
     notice.textContent=controller.signal.aborted?'Response stopped. Completed messages are kept.':e.message;
+    if(chosenTask!=='chat')editorFailure=notice.textContent;
     try{await load(false);}catch{}
     if(!retry){input.value=originalText;if(!editing)account.saveDraft?.(sentChat,originalText);}
    }
