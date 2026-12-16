@@ -255,3 +255,14 @@
  .prism-next .prism-editor{gap:12px;padding:13px;overflow:auto}.prism-next .prism-editor-grid{grid-template-columns:1fr;flex:none;min-height:0}.prism-next .prism-editor-pane{min-height:280px}.prism-next .prism-editor-result{min-height:200px;max-height:45vh}
  .prism-next.prism-writing-view .prism-composer textarea{min-height:200px;max-height:45vh!important}.prism-next .prism-sidebar{background:#17181a;width:min(265px,85%)}
 }
+
+
+/* Humanizer controls: editorial depth and an optional request-only style sample. */
+.prism-next .prism-humanizer-controls{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
+.prism-next .prism-humanizer-controls .prism-field{min-width:138px}
+.prism-next .prism-style-sample{flex-shrink:0;border:1px solid #ffffff15;border-radius:10px;background:#17181a;padding:10px 13px}
+.prism-next .prism-style-sample summary{font-size:12px;color:#d6d7dc;cursor:pointer}
+.prism-next .prism-style-sample p{font-size:11px;line-height:1.5;color:#a0a2a8;margin:10px 0 7px}
+.prism-next .prism-style-input{width:100%;box-sizing:border-box;min-height:68px;max-height:130px;resize:vertical;padding:10px;border:1px solid #ffffff18;border-radius:8px;background:#101113;color:#e8e8ea;font-size:13px;line-height:1.5}
+.prism-next .prism-style-input:focus-visible{outline:1px solid #aaa}
+@media(max-width:760px){.prism-next .prism-humanizer-controls{width:100%;align-items:flex-end}.prism-next .prism-humanizer-controls .prism-field{flex:1}}

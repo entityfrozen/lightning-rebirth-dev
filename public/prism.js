@@ -1,5 +1,5 @@
 import {AI_MODES,resolveMode} from './ai-modes.js';
-import {PRISM_TOOLS,PRISM_TONES,PRISM_LENGTHS,PRISM_PERSONAS,PRISM_MODELS,normalizePrismPreferences,resolvePrismTool,MAX_MESSAGE_CHARS} from './prism-workspace.js';
+import {PRISM_TOOLS,PRISM_TONES,PRISM_LENGTHS,PRISM_PERSONAS,PRISM_MODELS,normalizePrismPreferences,resolvePrismTool,MAX_MESSAGE_CHARS,HUMANIZE_DEPTHS,MAX_STYLE_SAMPLE_CHARS} from './prism-workspace.js';
 import {requestPrism} from './prism-client.js';
 import {renderMarkdown,copyButton,safeLink} from './prism-markdown.js';
 
@@ -89,19 +89,24 @@ export function mountAI(stage,api,user,preferences={},account={}){
  editorHeading.append(editorTitle,editorHint);
  const refineLabel=el('label',null,'prism-refine-option'),refine=el('input');refine.type='checkbox';refine.checked=true;
  refineLabel.append(refine,el('span','Two-pass polish'));refineLabel.title='Rewrite first, then review for meaning and natural flow using a second AI request.';
- editorHeader.append(editorHeading,refineLabel);
+ const humanizerControls=el('div',null,'prism-humanizer-controls');
+ const depth=selectField('Rewrite depth',HUMANIZE_DEPTHS,'balanced');
+ humanizerControls.append(field('Rewrite depth',depth),refineLabel);
+ const sampleDetails=el('details',null,'prism-style-sample'),sampleSummary=el('summary','Match my writing style (optional)'),sampleHint=el('p','Paste a short example of your own writing. It is sent to the AI provider for this rewrite, but not saved to your Chroma chat history.');
+ const sample=el('textarea',null,'prism-style-input');sample.maxLength=MAX_STYLE_SAMPLE_CHARS;sample.rows=3;sample.placeholder='A paragraph you wrote yourself…';sample.setAttribute('aria-label','Optional writing sample');
+ sampleDetails.append(sampleSummary,sampleHint,sample);editorHeader.append(editorHeading,humanizerControls);
  const editorGrid=el('div',null,'prism-editor-grid'),original=el('div',null,'prism-editor-pane'),resultPane=el('div',null,'prism-editor-pane prism-output-pane');
  const originalHead=el('div',null,'prism-pane-head'),originalCount=el('small'),clearText=button('Clear','prism-copy');
  originalHead.append(el('strong','Original text'),originalCount,clearText);original.append(originalHead);
  const resultHead=el('div',null,'prism-pane-head'),resultCount=el('small'),resultBody=el('div',null,'prism-editor-result'),resultActions=el('div',null,'prism-editor-actions');
  resultBody.tabIndex=0;resultBody.setAttribute('aria-label','Revised text');resultHead.append(el('strong','Revised text'),resultCount);resultPane.append(resultHead,resultBody,resultActions);
- editorGrid.append(original,resultPane);editor.append(editorHeader,editorGrid);workspace.insertBefore(editor,dock);editor.hidden=true;
+ editorGrid.append(original,resultPane);editor.append(editorHeader,sampleDetails,editorGrid);workspace.insertBefore(editor,dock);editor.hidden=true;
  const words=text=>text.trim()?text.trim().split(/\s+/u).length:0;
  const lastWriting=()=>{for(let i=history.length-1;i>0;i--){const answer=history[i],question=history[i-1];if(answer.role==='assistant'&&question.role==='user'&&question.task===task)return {answer,question,index:i};}return null;};
  function editorCounts(){originalCount.textContent=words(input.value)+' words';resultCount.textContent=words(busy&&pendingUser?pendingText:lastWriting()?.answer.content||'')+' words';}
  function updateEditor(){
   const active=task!=='chat';section.classList.toggle('prism-writing-view',active);editor.hidden=!active;log.hidden=active;
-  if(active){if(form.parentNode!==original)original.append(form);editorTitle.textContent=task==='humanize'?'Make it sound like you.':PRISM_TOOLS[task].label;editorHint.textContent=task==='humanize'?'Refine the voice and rhythm without changing the meaning.':PRISM_TOOLS[task].hint;refineLabel.hidden=task!=='humanize';jump.hidden=true;input.rows=12;}
+  if(active){if(form.parentNode!==original)original.append(form);editorTitle.textContent=task==='humanize'?'Make it sound like you.':PRISM_TOOLS[task].label;editorHint.textContent=task==='humanize'?'Choose an editing depth, or add your own writing sample to guide the voice.':PRISM_TOOLS[task].hint;humanizerControls.hidden=task!=='humanize';sampleDetails.hidden=task!=='humanize';jump.hidden=true;input.rows=12;}
   else{if(form.parentNode!==dock)dock.insertBefore(form,footer);input.rows=1;}
   send.setAttribute('aria-label',active?PRISM_TOOLS[task].label:'Send message');
   editorCounts();
@@ -140,7 +145,7 @@ export function mountAI(stage,api,user,preferences={},account={}){
   writingSelect.disabled=busy;input.disabled=busy;editBar.hidden=!editing;cancelEdit.disabled=busy;
   counter.textContent=input.value.length.toLocaleString()+' / '+MAX_MESSAGE_CHARS.toLocaleString();
   for(const b of chatList.querySelectorAll('button'))b.disabled=busy||b.dataset.chat===chat;
-  refine.disabled=busy;clearText.disabled=busy||!input.value;
+  refine.disabled=busy;depth.disabled=busy;sample.disabled=busy;clearText.disabled=busy||!input.value;
   updateEditor();resizeInput();
  }
  mode.onchange=()=>{selectedMode=resolveMode(mode.value);account.updatePreferences?.({aiMode:selectedMode});};
@@ -261,7 +266,7 @@ export function mountAI(stage,api,user,preferences={},account={}){
   pendingUser={role:'user',content,task:chosenTask};pendingAction=action;
   busy=true;abortActive=new AbortController();const controller=abortActive;pendingText='';pendingLabel=selectedMode==='instant'?'Responding…':'Thinking…';
   notice.textContent='';if(!retry&&!editing)account.saveDraft?.(sentChat,originalText);updateControls();draw(true);
-  const payload={content,chat:sentChat,revision,action,task:chosenTask,settings,mode:selectedMode,refine:chosenTask==='humanize'&&refine.checked};
+  const payload={content,chat:sentChat,revision,action,task:chosenTask,settings,mode:selectedMode,refine:chosenTask==='humanize'&&refine.checked,...(chosenTask==='humanize'?{humanizer:{depth:depth.value,sample:sample.value}}:{})};
   const request=(async()=>{
    try{
     const result=await requestPrism(payload,{signal:controller.signal,onDelta(text){

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizePrismPreferences,preparePrismTurn,prismContext,prismSystem,prismModelOptions,prismLines} from '../public/prism-workspace.js';
+import {normalizePrismPreferences,normalizeHumanizerOptions,humanizerRequest,preparePrismTurn,prismContext,prismSystem,prismModelOptions,prismLines} from '../public/prism-workspace.js';
 import {normalizePreferences} from '../public/preferences.js';
 import {handlePrism} from '../cloudflare/prism-ai.js';
 test('Prism customization is validated and synchronized through preferences',()=>{
@@ -71,4 +71,25 @@ test('ordinary writing does not send unrelated conversation history to the provi
  const f=fixture(()=>Response.json({choices:[{message:{content:'Revision'},finish_reason:'stop'}]}),[{role:'user',content:'Unrelated old text'},{role:'assistant',content:'Old answer'}]);
  const response=await handlePrism(req(),{content:'New draft',task:'rewrite',revision:null},f.deps);
  assert.equal(response.status,200);assert.doesNotMatch(JSON.stringify(f.sent.messages),/Unrelated old text/);
+});
+
+test('humanizer depth and writing samples are bounded and isolated from saved conversation history',async()=>{
+ const original='Our study included 25 people.';
+ const options={depth:'deep',sample:'A short example of my own writing.'};
+ assert.equal(normalizeHumanizerOptions({depth:'invalid'}).depth,'balanced');
+ assert.throws(()=>normalizeHumanizerOptions({sample:'x'.repeat(2001)}));
+ const messages=humanizerRequest(original,{},options);
+ assert.match(messages[0].content,/Reorganize paragraphs/);
+ assert.match(messages[0].content,/Never import its facts/);
+ assert.deepEqual(JSON.parse(messages[1].content),{original,styleSample:options.sample});
+ const f=fixture(()=>Response.json({choices:[{message:{content:'The study included 25 people.'},finish_reason:'stop'}]}));
+ const response=await handlePrism(req(),{content:original,task:'humanize',humanizer:options,revision:null},f.deps);
+ assert.equal(response.status,200);
+ assert.match(f.sent.messages[1].content,/A short example/);
+ assert.doesNotMatch(JSON.stringify(f.saved),/A short example/);
+});
+test('second pass reviews the source instead of asking for another generic rewrite',()=>{
+ const messages=humanizerRequest('Original text',{}, {depth:'light'},'Candidate text');
+ assert.match(messages[0].content,/fidelity review, not a new rewrite/);
+ assert.deepEqual(JSON.parse(messages[1].content),{original:'Original text',candidate:'Candidate text'});
 });
