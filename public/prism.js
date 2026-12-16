@@ -88,9 +88,9 @@ export function mountAI(stage,api,user,preferences={},account={}){
  const editor=el('section',null,'prism-editor'),editorHeader=el('header',null,'prism-editor-header'),editorTitle=el('h1'),editorHint=el('p'),editorHeading=el('div');
  editorHeading.append(editorTitle,editorHint);
  const refineLabel=el('label',null,'prism-refine-option'),refine=el('input');refine.type='checkbox';refine.checked=true;
- refineLabel.append(refine,el('span','Two-pass polish'));refineLabel.title='Rewrite first, then review for meaning and natural flow using a second AI request.';
+ refineLabel.append(refine,el('span','Two-pass polish'));refineLabel.title='Structural mode plans the revision, then writes it. Other modes revise first, then review for accuracy.';
  const humanizerControls=el('div',null,'prism-humanizer-controls');
- const depth=selectField('Rewrite depth',HUMANIZE_DEPTHS,'balanced');
+ const depth=selectField('Rewrite depth',HUMANIZE_DEPTHS,'deep');
  humanizerControls.append(field('Rewrite depth',depth),refineLabel);
  const sampleDetails=el('details',null,'prism-style-sample'),sampleSummary=el('summary','Match my writing style (optional)'),sampleHint=el('p','Paste a short example of your own writing. It is sent to the AI provider for this rewrite, but not saved to your Chroma chat history.');
  const sample=el('textarea',null,'prism-style-input');sample.maxLength=MAX_STYLE_SAMPLE_CHARS;sample.rows=3;sample.placeholder='A paragraph you wrote yourself…';sample.setAttribute('aria-label','Optional writing sample');
@@ -106,7 +106,7 @@ export function mountAI(stage,api,user,preferences={},account={}){
  function editorCounts(){originalCount.textContent=words(input.value)+' words';resultCount.textContent=words(busy&&pendingUser?pendingText:editorFailure?'':lastWriting()?.answer.content||'')+' words';}
  function updateEditor(){
   const active=task!=='chat';section.classList.toggle('prism-writing-view',active);editor.hidden=!active;log.hidden=active;
-  if(active){if(form.parentNode!==original)original.append(form);editorTitle.textContent=task==='humanize'?'Make it sound like you.':PRISM_TOOLS[task].label;editorHint.textContent=task==='humanize'?'Choose an editing depth, or add your own writing sample to guide the voice.':PRISM_TOOLS[task].hint;humanizerControls.hidden=task!=='humanize';sampleDetails.hidden=task!=='humanize';jump.hidden=true;input.rows=12;}
+  if(active){if(form.parentNode!==original)original.append(form);editorTitle.textContent=task==='humanize'?'Make it sound like you.':PRISM_TOOLS[task].label;editorHint.textContent=task==='humanize'?'Structural rewrite revises organization and phrasing; Light edit preserves the original structure.':PRISM_TOOLS[task].hint;humanizerControls.hidden=task!=='humanize';sampleDetails.hidden=task!=='humanize';jump.hidden=true;input.rows=12;}
   else{if(form.parentNode!==dock)dock.insertBefore(form,footer);input.rows=1;}
   send.setAttribute('aria-label',active?PRISM_TOOLS[task].label:'Send message');
   editorCounts();

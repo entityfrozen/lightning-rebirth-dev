@@ -1,5 +1,5 @@
 import {aiOptions,resolveMode} from '../public/ai-modes.js';
-import {normalizePrismPreferences,preparePrismTurn,prismContext,prismSystem,prismModelOptions,prismLines,normalizeHumanizerOptions,humanizerRequest,sameRevision} from '../public/prism-workspace.js';
+import {normalizePrismPreferences,preparePrismTurn,prismContext,prismSystem,prismModelOptions,prismLines,normalizeHumanizerOptions,humanizerRequest,humanizerPlanRequest,sameRevision} from '../public/prism-workspace.js';
 
 const ANSWER_LIMIT=30000;
 const safeError=(status,message)=>Object.assign(Error(message),{status});
@@ -53,17 +53,18 @@ export async function handlePrism(req,input,{db,u,keys,reply,fail,limited,ensure
  let response;
  try{
   if(polish){
-   // First pass restructures the draft. The second checks it against the
-   // original, rather than relying on detector scores or translation hops.
+   // Structural revision plans the organization first; lighter modes
+   // produce a candidate and review its fidelity in the second pass.
+   const planning=humanizer.depth==='deep';
    const draftResponse=await send('https://integrate.api.nvidia.com/v1/chat/completions',{
     method:'POST',headers:{Authorization:'Bearer '+keys.NVIDIA_API_KEY,'Content-Type':'application/json',Accept:'application/json'},
-    body:JSON.stringify({...providerOptions,...prismModelOptions(aiOptions('instant').body,settings),max_tokens:4096,stream:false,messages}),
+    body:JSON.stringify({...providerOptions,...prismModelOptions(aiOptions('instant').body,settings),max_tokens:4096,stream:false,messages:planning?humanizerPlanRequest(turn.user.content,settings,humanizer):messages}),
     signal:AbortSignal.any([signal,AbortSignal.timeout(45000)])
    });
    if(!draftResponse.ok){await draftResponse.body?.cancel();return fail(502,'The first polish pass failed. Try again or turn off Two-pass polish.');}
    const draft=await readAnswer(draftResponse,()=>{});
    if(draft.truncated)return fail(502,'The first polish pass reached its limit. Shorten the text or turn off Two-pass polish.');
-   messages=humanizerRequest(turn.user.content,settings,humanizer,draft.answer);
+   messages=planning?humanizerRequest(turn.user.content,settings,humanizer,undefined,draft.answer):humanizerRequest(turn.user.content,settings,humanizer,draft.answer);
   }
   response=await send('https://integrate.api.nvidia.com/v1/chat/completions',{
    method:'POST',headers:{Authorization:'Bearer '+keys.NVIDIA_API_KEY,'Content-Type':'application/json',Accept:stream?'text/event-stream':'application/json'},

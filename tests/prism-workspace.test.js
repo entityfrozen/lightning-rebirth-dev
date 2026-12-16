@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizePrismPreferences,normalizeHumanizerOptions,humanizerRequest,sameRevision,preparePrismTurn,prismContext,prismSystem,prismModelOptions,prismLines} from '../public/prism-workspace.js';
+import {normalizePrismPreferences,normalizeHumanizerOptions,humanizerRequest,humanizerPlanRequest,sameRevision,preparePrismTurn,prismContext,prismSystem,prismModelOptions,prismLines} from '../public/prism-workspace.js';
 import {normalizePreferences} from '../public/preferences.js';
 import {handlePrism} from '../cloudflare/prism-ai.js';
 test('Prism customization is validated and synchronized through preferences',()=>{
@@ -108,4 +108,15 @@ test('a truncated revision is not displayed or persisted',async()=>{
  const f=fixture(()=>Response.json({choices:[{message:{content:'Incomplete'},finish_reason:'length'}]}));
  const response=await handlePrism(req(),{content:'Original text',task:'humanize',revision:null},f.deps);
  assert.equal(response.status,422);assert.equal(f.saved,null);
+});
+
+test('structural mode plans the revision before composing the full text',async()=>{
+ const f=fixture(()=>Response.json({choices:[{message:{content:'Revised text'},finish_reason:'stop'}]}));
+ const calls=[];f.deps.send=async(_url,init)=>{calls.push(JSON.parse(init.body));return Response.json({choices:[{message:{content:calls.length===1?'Lead with the main idea.':'A clearer revised draft.'},finish_reason:'stop'}]});};
+ const response=await handlePrism(req(),{content:'Original draft',task:'humanize',humanizer:{depth:'deep'},refine:true,revision:null},f.deps);
+ assert.equal(response.status,200);assert.equal(calls.length,2);
+ assert.match(calls[0].messages[0].content,/Do not rewrite the draft yet/);
+ assert.deepEqual(JSON.parse(calls[1].messages[1].content),{original:'Original draft',editorialPlan:'Lead with the main idea.'});
+ assert.equal(f.saved[1].content,'A clearer revised draft.');
+ assert.doesNotMatch(JSON.stringify(f.saved),/Lead with the main idea/);
 });
