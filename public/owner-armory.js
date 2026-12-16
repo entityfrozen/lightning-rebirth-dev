@@ -1,11 +1,12 @@
 import {Chess} from './assets/games/chess.js';
+import {mountArmoryEffects} from './armory-effects.js';
 import {engineSearch} from './stockfish-engine.js';
 import {catalog,title,squareName,squareIndex,footprint,occupant,fromChess,ownerEdit,moveTargets,legalMoves,applyMove,special,pass,chooseVariantMove,proxyFen} from './armory-rules.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(text,fn,cls='apps-button')=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;};
 function pieceImage(type,side='w'){
  const img=el('img');img.alt='';img.draggable=false;
- img.src=type.length===1?'/assets/games/tournament/'+side+type.toUpperCase()+'.svg':'/assets/games/armory/'+type+'.svg';return img;
+ img.src=type.length===1?'/assets/games/tournament/'+side+type.toUpperCase()+'.svg':'/assets/games/armory/'+type+(type==='cirno'?'.png':'.svg');return img;
 }
 function field(label,control){const wrap=el('label',null,'armory-field');wrap.append(el('span',label),control);return wrap;}
 function select(options){const s=el('select');for(const [value,name] of options){const o=el('option',name);o.value=value;s.append(o);}return s;}
@@ -13,7 +14,7 @@ export function mountArmory(host,{game,bot,elo,onExit,remote}){
  const admin=!remote||remote.admin,ownSide=remote?.side||'w',opponent=remote?.opponent||bot?.name||'Opponent';
  let state=remote?.state||fromChess(game),selected=null,tool=admin?'summon':'move',type='cirno',side=ownSide,filter='all',disposed=false,thinking=false,job=null,notice=admin?'Select a piece, then place it on the board.':'This match uses an admin-edited board.',past=[],epoch=0,assist=false,auto=false,autoTimer=null,requestPending=false,overwrite=true;
  const shell=el('section',null,'armory-shell'),left=el('div',null,'armory-left'),right=el('aside',null,'armory-right'),header=el('header',null,'armory-header'),board=el('div',null,'armory-board'),status=el('div',null,'armory-status'),hint=el('p','','armory-hint'),panel=el('div',null,'armory-panel'),inventory=el('div',null,'armory-inventory'),inspector=el('div',null,'armory-inspector'),log=el('div',null,'armory-log'),tabs=el('div',null,'armory-tabs'),actions=el('div',null,'armory-actions'),filterInput=el('input');
- const badge=el('span',remote?'Online · modified':'Local sandbox','armory-badge'),name=el('h2',admin?'Board editor':'Custom chess');header.append(name,badge);if(admin)header.append(button('Restore standard chess',()=>{if(remote){send({action:'variant-owner',op:'restore'});}else{dispose();onExit();}},'apps-button armory-exit'));const frame=el('div',null,'armory-board-frame');frame.append(board);left.append(header,status,frame,hint);right.append(panel);shell.append(left,right);host.append(shell);
+ const badge=el('span',remote?'Online · modified':'Local sandbox','armory-badge'),name=el('h2',admin?'Board editor':'Custom chess');header.append(name,badge);if(admin)header.append(button('Restore standard chess',()=>{if(remote){send({action:'variant-owner',op:'restore'});}else{dispose();onExit();}},'apps-button armory-exit'));const frame=el('div',null,'armory-board-frame');frame.append(board);const effects=mountArmoryEffects(frame,board,ownSide);let seenFx=state.fx?.serial??0;left.append(header,status,frame,hint);right.append(panel);shell.append(left,right);host.append(shell);
  const toolButtons=new Map();
  for(const [id,label] of (admin?[['move','Play'],['summon','Place'],['teleport','Move'],['remove','Erase']]:[['move','Play']])){
   const b=button(label,()=>{tool=id;selected=null;notice=id==='summon'?'Select a piece and an empty square.':id==='remove'?'Click a non-royal piece to remove it.':id==='teleport'?'Select a piece, then a free destination.':'Select one of your pieces and move it.';draw();},'armory-tab');toolButtons.set(id,b);tabs.append(b);
@@ -38,7 +39,7 @@ export function mountArmory(host,{game,bot,elo,onExit,remote}){
   }
  }
  function click(at){
-  if(disposed||requestPending)return;const p=occupant(state,at),chosen=state.pieces.find(q=>q.id===selected);
+  if(disposed||requestPending||effects.busy())return;const p=occupant(state,at),chosen=state.pieces.find(q=>q.id===selected);
   if(tool==='summon'){if(!edit({op:'spawn',type,side,at,replace:overwrite})){notice='Invalid placement.';draw();}return;}
   if(tool==='remove'){if(p)edit({op:'delete',id:p.id});return;}
   if(tool==='teleport'){
@@ -58,12 +59,13 @@ export function mountArmory(host,{game,bot,elo,onExit,remote}){
   for(let index=0;index<64;index++){
    const at=ownSide==='b'?63-index:index,piece=occupant(state,at),cell=button('',()=>click(at),'armory-square');
    cell.classList.toggle('dark',(Math.floor(at/8)+at%8)%2===1);cell.classList.toggle('selected',!!p&&piece?.id===p.id);cell.classList.toggle('target',targets.includes(at));
-   if(piece){cell.dataset.side=piece.side;if(piece.type==='giant'){cell.classList.add('giant-tile');if((ownSide==='b'?piece.at+9:piece.at)===at){cell.classList.add('giant-anchor');const img=pieceImage(piece.type,piece.side);img.className='armory-piece giant-image';cell.append(img);}}else{const img=pieceImage(piece.type,piece.side);img.className='armory-piece';cell.append(img);}
+   if(piece){cell.dataset.side=piece.side;cell.dataset.piece=piece.type;if(piece.type==='giant'){cell.classList.add('giant-tile');if((ownSide==='b'?piece.at+9:piece.at)===at){cell.classList.add('giant-anchor');const img=pieceImage(piece.type,piece.side);img.className='armory-piece giant-image';cell.append(img);}}else{const img=pieceImage(piece.type,piece.side);img.className='armory-piece'+(piece.type.length>1?' armory-custom':'')+(piece.type==='cirno'?' armory-fumo':'');cell.append(img);}
     if(piece.type==='mahoraga'&&piece.adapted)cell.append(el('span','◉','armory-adapted'));
    }
    if(index%8===0)cell.append(el('small',String(8-Math.floor(at/8)),'armory-rank'));if(index>=56)cell.append(el('small','abcdefgh'[at%8],'armory-file'));
    cell.setAttribute('aria-label',squareName(at)+(piece?' '+(piece.side==='w'?'white ':'black ')+title(piece.type):' empty'));board.append(cell);
   }
+  if(state.fx&&state.fx.serial!==seenFx){seenFx=state.fx.serial;effects.play(state.fx);}
   status.replaceChildren(el('strong',state.winner?(state.winner==='draw'?'Draw':(state.winner===ownSide?'You win':opponent+' wins')):state.turn===ownSide?'Your turn':opponent+' to move'),el('span',state.pieces.length+' pieces · '+(state.frozen?'Opponent frozen':thinking?'Thinking…':remote?'Admin-modified match':'King capture')));
   hint.textContent=notice;
   inspector.replaceChildren();
@@ -86,7 +88,7 @@ export function mountArmory(host,{game,bot,elo,onExit,remote}){
    add('Delete enemy army',()=>edit({op:'purge'}),false,true);
    add('Declare victory',()=>edit({op:'win'}),false,true);
    if(!remote){
-    const undo=add('Undo edit',()=>{if(!past.length)return;stop();state=past.pop();selected=null;notice='Previous board restored.';draw();});undo.disabled=!past.length;
+    const undo=add('Undo edit',()=>{if(!past.length)return;stop();state=past.pop();seenFx=state.fx?.serial??0;effects.clear();selected=null;notice='Previous board restored.';draw();});undo.disabled=!past.length;
     const best=add(assist?'Calculating…':'Engine move',()=>help());best.disabled=state.turn!==ownSide||!!state.winner||assist;
     add(auto?'Autoplay on':'Autoplay',()=>{auto=!auto;clearTimeout(autoTimer);autoTimer=null;if(!auto&&assist)stop();draw();},auto);
    }
@@ -94,11 +96,12 @@ export function mountArmory(host,{game,bot,elo,onExit,remote}){
   }
   if(remote){const gameActions=el('div',null,'armory-command-grid'),b=button(state.winner?'Vote rematch':'Resign',()=>{if(state.winner||confirm('Resign this match?'))send({action:state.winner?'rematch':'resign'});},'armory-command-button');b.disabled=requestPending;gameActions.append(b);actions.append(gameActions);}
   log.replaceChildren(el('h3','Moves & edits'));for(const line of state.log.slice(-6).reverse())log.append(el('p',line));
-  if(!remote&&!state.winner&&state.turn==='b'&&!thinking&&state.frozen!=='b')runBot();
-  if(!remote&&auto&&!state.winner&&state.turn==='w'&&!assist&&!autoTimer)autoTimer=setTimeout(()=>{autoTimer=null;help();},350);
+  if(!remote&&!state.winner&&state.turn==='b'&&!thinking&&state.frozen!=='b'&&!effects.busy())runBot();
+  if(!remote&&auto&&!state.winner&&state.turn==='w'&&!assist&&!autoTimer&&!effects.busy())autoTimer=setTimeout(()=>{autoTimer=null;help();},350);
  }
  async function compatibleMove(snapshot,rating,signal){
   const candidates=legalMoves(snapshot);if(!candidates.length)return null;
+  if(snapshot.pieces.some(p=>p.type.length>1))return chooseVariantMove(snapshot,rating);
   // Avoid invalid or excessive-material positions in the standard engine.
   try{
    const fen=proxyFen(snapshot),proxy=new Chess(fen),counts={w:0,b:0},pawns={w:0,b:0};
@@ -123,6 +126,7 @@ export function mountArmory(host,{game,bot,elo,onExit,remote}){
   try{const m=await compatibleMove(snapshot,25000,controller.signal);if(disposed||token!==epoch||state!==snapshot)return;assist=false;job=null;if(m)update(applyMove(snapshot,m.id,m.to));else{auto=false;notice='No available move.';draw();}}
   catch(e){if(disposed||token!==epoch)return;assist=false;job=null;auto=false;notice=e.message;draw();}
  }
- function dispose(){if(disposed)return;disposed=true;stop();shell.remove();}
- dispose.remote=!!remote;dispose.sync=next=>{if(disposed)return;state=next;selected=null;notice=next.log.at(-1)||'Admin-modified match.';draw();};draw();return dispose;
+ effects.onDone=()=>{if(!disposed)draw();};
+ function dispose(){if(disposed)return;disposed=true;stop();effects.dispose();shell.remove();}
+ dispose.remote=!!remote;dispose.sync=next=>{if(disposed)return;if(next.fx?.serial===state.fx?.serial&&JSON.stringify(next)===JSON.stringify(state))return;state=next;selected=null;notice=next.log.at(-1)||'Admin-modified match.';draw();};draw();return dispose;
 }

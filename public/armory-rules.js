@@ -8,10 +8,13 @@ export const catalog=[
  {id:'q',name:'Queen',description:'Eight-direction slide.',value:9},
  {id:'cross',name:'Four-way king',description:'One square in any cardinal direction. Not royal.',value:4},
  {id:'giant',name:'Colossal knight',description:'A 2 × 2 knight. Jumps in an L and crushes enemies under all four tiles.',value:13},
- {id:'cirno',name:'Cirno Fumo',description:'Teleports to any free or enemy square. Summons two ice shards.',value:20},
+ {id:'cirno',name:'Cirno Fumo',description:'Teleports anywhere and automatically summons up to two ice shards on landing. Can also summon manually.',value:20},
  {id:'mahoraga',name:'Mahoraga',description:'Queen + knight movement. Adapts to the first attacker type; immune to that type.',value:25},
  {id:'shard',name:'Ice shard',description:'One diagonal step, including captures.',value:2},
- {id:'dragon',name:'Dragon',description:'Rook movement plus knight jumps.',value:11}
+ {id:'dragon',name:'Dragon',description:'Rook movement plus knight jumps. Unleashes a fire burst on landing.',value:14},
+ {id:'railgun',name:'Railgun',description:'Rook movement. After moving, fires a piercing beam through the next three squares, removing enemy non-royal pieces until blocked.',value:17},
+ {id:'storm',name:'Thunder God',description:'Knight movement. Automatically chains lightning through up to two nearby enemy non-royal pieces.',value:16},
+ {id:'singularity',name:'Singularity',description:'Bishop movement. On landing, pulls nearby enemies one square toward its center and crushes those already adjacent.',value:18}
 ];
 const types=new Set([...catalog.map(p=>p.id),'k']);
 const values=Object.fromEntries([...catalog.map(p=>[p.id,p.value]),['k',1000]]);
@@ -32,6 +35,9 @@ export function fromChess(game){
  return {pieces,nextId:id+1,turn:game.turn(),winner:null,log:[]};
 }
 const clone=s=>({...s,pieces:s.pieces.map(p=>({...p})),log:[...s.log]});
+// Each committed action carries a bounded, deterministic visual event. Clients
+// play the event; they never infer captures or modify game state from animation.
+function effect(s,kind,from,to,targets=[],moves=[]){s.fx={serial:(Number.isSafeInteger(s.fx?.serial)?s.fx.serial:0)+1,kind,from,to,targets:targets.slice(0,16),moves:moves.slice(0,16)};}
 function record(s,text){s.log.push(text);if(s.log.length>80)s.log.shift();}
 function result(s,text){return {state:s,text};}
 // Board editing is an explicit administrator override, not a legal chess
@@ -78,7 +84,7 @@ export function ownerEdit(state,input,ownerSide='w'){
  }else if(op==='reset'){
   return null;
  }else return null;
- settle(s);record(s,text);return result(s,text);
+ settle(s);effect(s,op==='spawn'?'summon':op==='relocate'?'warp':'edit',target?.at??at,Number.isInteger(at)?at:target?.at??-1);record(s,text);return result(s,text);
 }
 export function summon(state,type,side,at){
  if(!types.has(type)||type==='k'||!['w','b'].includes(side))return null;
@@ -129,6 +135,9 @@ export function moveTargets(state,p){
   case 'cross':step(orth);break;
   case 'shard':step(diag);break;
   case 'dragon':slide(orth);step(knight);break;
+  case 'railgun':slide(orth);break;
+  case 'storm':step(knight);break;
+  case 'singularity':slide(diag);break;
   case 'mahoraga':slide(all);step(knight);break;
   case 'cirno':for(let i=0;i<64;i++)if(i!==p.at)landing(Math.floor(i/8),i%8);break;
  }
@@ -137,6 +146,57 @@ export function moveTargets(state,p){
 export function legalMoves(state,side=state.turn){
  if(state.winner)return [];
  return state.pieces.filter(p=>p.side===side).flatMap(p=>moveTargets(state,p).map(to=>({id:p.id,from:p.at,to})));
+}
+const distance=(a,b)=>Math.max(Math.abs(Math.floor(a/8)-Math.floor(b/8)),Math.abs(a%8-b%8));
+function nearby(state,at,radius,side){
+ return state.pieces.filter(p=>p.side!==side&&p.type!=='k'&&p.type!=='mahoraga'&&distance(p.at,at)<=radius).sort((a,b)=>distance(a.at,at)-distance(b.at,at)||a.at-b.at||a.id-b.id);
+}
+function shards(s,p){
+ const r=Math.floor(p.at/8),c=p.at%8,created=[];
+ for(const [dr,dc] of all){
+  if(created.length===2)break;
+  const nr=r+dr,nc=c+dc,at=nr*8+nc;
+  if(inside(nr,nc)&&!occupant(s,at)){s.pieces.push({id:s.nextId++,type:'shard',side:p.side,at,adapted:null});created.push(at);}
+ }
+ return created;
+}
+function autoAbility(s,p,from){
+ const targets=[],moves=[],removed=new Set();
+ let kind='move',text='';
+ const strike=q=>{if(q&&q.side!==p.side&&q.type!=='k'&&q.type!=='mahoraga'&&!removed.has(q.id)){removed.add(q.id);targets.push(q.at);return true;}return false;};
+ if(p.type==='cirno'){
+  kind='ice';targets.push(...shards(s,p));text=targets.length?' · '+targets.length+' ice shards materialized':'';
+ }else if(p.type==='railgun'){
+  kind='rail';const dr=Math.sign(Math.floor(p.at/8)-Math.floor(from/8)),dc=Math.sign(p.at%8-from%8);
+  for(let i=1;i<=3;i++){
+   const r=Math.floor(p.at/8)+dr*i,c=p.at%8+dc*i;
+   if(!inside(r,c))break;
+   const at=r*8+c,q=occupant(s,at);
+   if(q&&(q.side===p.side||q.type==='k'||q.type==='mahoraga'))break;
+   if(q)strike(q);
+   if(!targets.includes(at))targets.push(at);
+  }
+  text=' · Railgun fired'+(removed.size?' ('+removed.size+' additional captures)':'');
+ }else if(p.type==='storm'){
+  kind='lightning';let at=p.at;
+  for(let i=0;i<2;i++){const q=nearby(s,at,2,p.side).find(q=>!removed.has(q.id));if(!q)break;strike(q);moves.push({from:at,to:q.at});at=q.at;}
+  text=removed.size?' · Chain lightning struck '+removed.size:' · Lightning discharge';
+ }else if(p.type==='singularity'){
+  kind='gravity';
+  for(const q of nearby(s,p.at,2,p.side)){
+   if(distance(q.at,p.at)===1){strike(q);continue;}
+   if(q.type==='giant')continue;
+   const nr=Math.floor(q.at/8)+Math.sign(Math.floor(p.at/8)-Math.floor(q.at/8)),nc=q.at%8+Math.sign(p.at%8-q.at%8),to=nr*8+nc;
+   if(!inside(nr,nc))continue;const blocked=occupant(s,to);if(blocked&&!removed.has(blocked.id))continue;
+   moves.push({from:q.at,to});q.at=to;if(q.type==='p'&&[0,7].includes(nr))q.type='q';targets.push(to);
+  }
+  text=' · Gravity collapse'+(moves.length?' · '+moves.length+' pulled':'')+(removed.size?' · '+removed.size+' crushed':'');
+ }else if(p.type==='dragon'){
+  kind='fire';const q=nearby(s,p.at,1,p.side)[0];if(q)strike(q);text=q?' · Dragonfire struck '+title(q.type):' · Dragonfire';
+ }else if(p.type==='giant')kind='slam';
+ else if(p.type==='mahoraga')kind='wheel';
+ if(removed.size)s.pieces=s.pieces.filter(q=>!removed.has(q.id));
+ return {kind,targets,moves,text};
 }
 export function applyMove(state,id,to){
  if(state.winner)return null;
@@ -147,12 +207,14 @@ export function applyMove(state,id,to){
  let text;
  if(guard){
   const first=guard.adapted===null;guard.adapted=piece.type;
-  text=first?'Mahoraga adapted to '+title(piece.type):'Mahoraga resisted '+title(piece.type);
+  text=first?'Mahoraga adapted to '+title(piece.type):'Mahoraga resisted '+title(piece.type);effect(s,'adapt',p.at,to,[guard.at]);
  }else{
   const captured=new Set(victims.map(q=>q.id));s.pieces=s.pieces.filter(q=>!captured.has(q.id));
   piece.at=to;if(piece.type==='p'&&[0,7].includes(Math.floor(to/8)))piece.type='q';
   if(victims.some(q=>q.type==='k'))s.winner=piece.side;
   text=title(p.type)+' '+squareName(p.at)+' → '+squareName(to)+(victims.length?' · captured '+victims.map(q=>title(q.type)).join(', '):'');
+  const auto=s.winner?{kind:'capture',targets:[],moves:[],text:''}:autoAbility(s,piece,p.at);
+  text+=auto.text;effect(s,auto.kind==='move'&&victims.length?'capture':auto.kind,p.at,to,[...victims.map(q=>q.at),...auto.targets],auto.moves);
  }
  finishTurn(s,state.turn);record(s,text);return result(s,text);
 }
@@ -162,14 +224,12 @@ export function special(state,id){
  const s=clone(state),q=s.pieces.find(x=>x.id===id);
  let text;
  if(p.type==='cirno'){
-  const r=Math.floor(p.at/8),c=p.at%8;let count=0;
-  for(const [dr,dc] of all){if(count===2)break;const nr=r+dr,nc=c+dc,at=nr*8+nc;
-   if(inside(nr,nc)&&!occupant(s,at)){s.pieces.push({id:s.nextId++,type:'shard',side:p.side,at,adapted:null});count++;}}
-  if(!count)return null;text='Cirno summoned '+count+' ice shard'+(count===1?'':'s');
+  const created=shards(s,q),count=created.length;
+  if(!count)return null;text='Cirno summoned '+count+' ice shard'+(count===1?'':'s');effect(s,'ice',p.at,p.at,created);
  }else if(p.type==='mahoraga'){
   const r=Math.floor(p.at/8),c=p.at%8,ids=new Set();
   for(const [dr,dc] of all){if(!inside(r+dr,c+dc))continue;const enemy=occupant(s,(r+dr)*8+c+dc);if(enemy&&enemy.side!==p.side&&enemy.type!=='k'&&enemy.type!=='mahoraga')ids.add(enemy.id);}
-  if(!ids.size&&q.adapted===null)return null;s.pieces=s.pieces.filter(x=>!ids.has(x.id));q.adapted=null;text='Wheel strike · '+ids.size+' enemies removed; adaptation reset';
+  if(!ids.size&&q.adapted===null)return null;effect(s,'wheel',p.at,p.at,s.pieces.filter(x=>ids.has(x.id)).map(x=>x.at));s.pieces=s.pieces.filter(x=>!ids.has(x.id));q.adapted=null;text='Wheel strike · '+ids.size+' enemies removed; adaptation reset';
  }else return null;
  finishTurn(s,state.turn);record(s,text);return result(s,text);
 }
@@ -190,6 +250,7 @@ export function chooseVariantMove(state,rating=1500){
  const shortlist=scored.slice(0,24);
  for(const m of shortlist){
   const after=applyMove(state,m.id,m.to).state;if(after.winner){m.score+=10000;continue;}
+  const remaining=new Set(after.pieces.map(p=>p.id));const gain=state.pieces.filter(p=>p.side!==state.turn&&!remaining.has(p.id)).reduce((n,p)=>n+(values[p.type]||0),0);m.score+=gain*.9;
   const piece=after.pieces.find(p=>p.id===m.id),tiles=footprint(piece.type,piece.at);
   const threatened=after.pieces.some(p=>p.side===after.turn&&moveTargets(after,p).some(to=>footprint(p.type,to).some(i=>tiles.includes(i))));
   if(threatened)m.score-=(values[piece.type]||0)*.6;
@@ -199,7 +260,7 @@ export function chooseVariantMove(state,rating=1500){
 // A standard proxy is only an aid to ordinary moves, never the fairy-rule
 // authority. Nonstandard footprints get mapped onto occupied proxy squares.
 export function proxyFen(state){
- const proxy={cross:'r',giant:'n',cirno:'q',mahoraga:'q',shard:'b',dragon:'r'};
+ const proxy={cross:'r',giant:'n',cirno:'q',mahoraga:'q',shard:'b',dragon:'r',railgun:'r',storm:'n',singularity:'b'};
  const rows=[];for(let r=0;r<8;r++){let row='',empty=0;for(let c=0;c<8;c++){const p=occupant(state,r*8+c);if(!p){empty++;continue;}if(empty){row+=empty;empty=0;}
   let type=proxy[p.type]||p.type;if(type==='p'&&(r===0||r===7))type='q';row+=p.side==='w'?type.toUpperCase():type;
  }if(empty)row+=empty;rows.push(row);}
