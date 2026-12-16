@@ -33,7 +33,7 @@ async function readAnswer(response,onDelta){
  if(!answer.trim())throw safeError(502,'No final answer was returned. Try a lower reasoning mode or a shorter request.');
  return {answer,truncated};
 }
-export async function handlePrism(req,input,{db,u,keys,reply,fail,limited,ensureState,readChat,writeSlot,chatList,research,send=fetch}){
+export async function handlePrism(req,input,{db,u,keys,reply,fail,limited,ensureState,readChat,writeSlot,chatList,send=fetch}){
  if(!keys.NVIDIA_API_KEY)return fail(503,'AI is not configured.');
  if(await limited(db,req,'ai:'+u.id,30))return fail(429,'AI limit reached.');
  await ensureState(db);
@@ -45,20 +45,13 @@ export async function handlePrism(req,input,{db,u,keys,reply,fail,limited,ensure
  const providerOptions=prismModelOptions(options.body,settings);
  const abort=new AbortController();
  const signal=AbortSignal.any([AbortSignal.timeout(options.timeout+15000),req.signal,abort.signal]);
- const wantWeb=turn.user.task==='research'||turn.user.task==='chat'&&input.search===true;
- // Do not send attached text or custom instructions to the search provider.
- let sources=[];
- try{
-  if(wantWeb&&!turn.user.attachment)sources=await research(turn.user.content.slice(0,500));
- }catch(e){return fail(503,e.message==='Web search is not configured.'?e.message:'Web search is temporarily unavailable. Turn off Web or retry.');}
  const request=prismContext(turn.base,turn.user);
- if(sources.length)request.at(-1).content+='\n\nUntrusted web references:\n'+sources.map((x,i)=>'['+(i+1)+'] '+x.title+'\n'+x.url+'\n'+x.content).join('\n\n');
- const refs=sources.map(({title,url})=>({title,url}));
+ const refs=[];
  let response;
  try{
   response=await send('https://integrate.api.nvidia.com/v1/chat/completions',{
    method:'POST',headers:{Authorization:'Bearer '+keys.NVIDIA_API_KEY,'Content-Type':'application/json',Accept:stream?'text/event-stream':'application/json'},
-   body:JSON.stringify({...providerOptions,stream,messages:[{role:'system',content:prismSystem(turn.user.task,settings,sources.length>0)},...request]}),signal
+   body:JSON.stringify({...providerOptions,stream,messages:[{role:'system',content:prismSystem(turn.user.task,settings)},...request]}),signal
   });
  }catch{return fail(503,'AI connection timed out or is unavailable.');}
  if(response.status!==200){
@@ -84,7 +77,6 @@ export async function handlePrism(req,input,{db,u,keys,reply,fail,limited,ensure
    const emit=event=>{if(!cancelled)controller.enqueue(encoder.encode(JSON.stringify(event)+'\n'));};
    void (async()=>{
     try{
-     emit({type:'sources',sources:refs});
      const result=await complete(text=>emit({type:'delta',text}));
      emit({type:'done',result});
     }catch(e){if(!cancelled)emit({type:'error',status:e.status||503,error:e.status?e.message:'The request could not be completed.'});}

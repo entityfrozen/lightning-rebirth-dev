@@ -16,7 +16,7 @@ export async function socialRoute(req,env,url,u,{reply,fail,body,limited,id}){
  if(!socialPaths.has(p))return null;
  if(!u)return fail(401,'Sign in required');
  if(m==='POST'&&req.headers.get('origin')!==url.origin)return fail(403,'Invalid origin');
- if(p==='/api/ai/status'&&m==='GET'){const keys=await providerKeys(env);return reply(200,{ai:!!keys.NVIDIA_API_KEY,search:!!keys.TAVILY_API_KEY,model:AI_MODEL,modes:Object.entries(AI_MODES).map(([id,{label}])=>({id,label}))});}
+ if(p==='/api/ai/status'&&m==='GET'){const keys=await providerKeys(env);return reply(200,{ai:!!keys.NVIDIA_API_KEY,search:false,model:AI_MODEL,modes:Object.entries(AI_MODES).map(([id,{label}])=>({id,label}))});}
  if(p.startsWith('/api/chat')||p.startsWith('/api/inbox')){
   await ensureChannels(db);
   await db.prepare('CREATE TABLE IF NOT EXISTS chroma_chat (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,channel TEXT NOT NULL,text TEXT NOT NULL,created_at TEXT NOT NULL)').run();
@@ -96,6 +96,6 @@ export async function socialRoute(req,env,url,u,{reply,fail,body,limited,id}){
   if(await limited(db,req,'search:'+u.id,30))return fail(429,'Search limit reached.');
   try{return reply(200,{results:await research(q)});}catch(e){return fail(503,e.message);}
  }
- if(p==='/api/ai')return handlePrism(req,input,{db,u,keys,reply,fail,limited,ensureState,readChat,writeSlot,chatList,research});
+ if(p==='/api/ai')return handlePrism(req,input,{db,u,keys,reply,fail,limited,ensureState,readChat,writeSlot,chatList});
  return fail(404,'Not found');
 }
