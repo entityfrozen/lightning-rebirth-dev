@@ -58,7 +58,7 @@ export function mountArmory(host,{game,bot,elo,onExit,remote}){
   board.replaceChildren();
   for(let index=0;index<64;index++){
    const at=ownSide==='b'?63-index:index,piece=occupant(state,at),cell=button('',()=>click(at),'armory-square');
-   cell.classList.toggle('dark',(Math.floor(at/8)+at%8)%2===1);cell.classList.toggle('selected',!!p&&piece?.id===p.id);cell.classList.toggle('target',targets.includes(at));
+   cell.dataset.at=String(at);cell.classList.toggle('dark',(Math.floor(at/8)+at%8)%2===1);cell.classList.toggle('selected',!!p&&piece?.id===p.id);cell.classList.toggle('target',targets.includes(at));
    if(piece){cell.dataset.side=piece.side;cell.dataset.piece=piece.type;if(piece.type==='giant'){cell.classList.add('giant-tile');if((ownSide==='b'?piece.at+9:piece.at)===at){cell.classList.add('giant-anchor');const img=pieceImage(piece.type,piece.side);img.className='armory-piece giant-image';cell.append(img);}}else{const img=pieceImage(piece.type,piece.side);img.className='armory-piece'+(piece.type.length>1?' armory-custom':'')+(piece.type==='cirno'?' armory-fumo':'');cell.append(img);}
     if(piece.type==='mahoraga'&&piece.adapted)cell.append(el('span','◉','armory-adapted'));
    }

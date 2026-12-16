@@ -18,7 +18,7 @@ test('thunder chains deterministically and does not attack friendly pieces',()=>
 });
 test('gravity moves nearby enemies without overlapping or moving allies',()=>{
  let s=place(empty(),'singularity','w',45);s=place(s,'p','b',11);s=place(s,'n','b',19);s=place(s,'p','w',26);
- const out=applyMove(s,1,27).state;assert.equal(out.fx.kind,'gravity');assert.equal(occupant(out,19).type,'p');assert.equal(occupant(out,11),null);assert.equal(occupant(out,26).side,'w');assert.equal(new Set(out.pieces.map(p=>p.at)).size,out.pieces.length);
+ const out=applyMove(s,1,27).state;assert.equal(out.fx.kind,'gravity');assert.equal(out.fx.moves[0].type,'p');assert.equal(out.fx.actor.type,'singularity');assert.equal(occupant(out,19).type,'p');assert.equal(occupant(out,11),null);assert.equal(occupant(out,26).side,'w');assert.equal(new Set(out.pieces.map(p=>p.at)).size,out.pieces.length);
 });
 test('custom effects respect turn ownership, and remote state stays deterministic',()=>{
  const s=place(empty(),'railgun','b',40);assert.equal(applyMove(s,1,32),null);assert.ok(moveTargets(s,s.pieces[0]).includes(32));assert.match(proxyFen(s),/r/);

@@ -37,7 +37,7 @@ export function fromChess(game){
 const clone=s=>({...s,pieces:s.pieces.map(p=>({...p})),log:[...s.log]});
 // Each committed action carries a bounded, deterministic visual event. Clients
 // play the event; they never infer captures or modify game state from animation.
-function effect(s,kind,from,to,targets=[],moves=[]){s.fx={serial:(Number.isSafeInteger(s.fx?.serial)?s.fx.serial:0)+1,kind,from,to,targets:targets.slice(0,16),moves:moves.slice(0,16)};}
+function effect(s,kind,from,to,targets=[],moves=[],actor=null){s.fx={serial:(Number.isSafeInteger(s.fx?.serial)?s.fx.serial:0)+1,kind,from,to,targets:targets.slice(0,16),moves:moves.slice(0,16),actor};}
 function record(s,text){s.log.push(text);if(s.log.length>80)s.log.shift();}
 function result(s,text){return {state:s,text};}
 // Board editing is an explicit administrator override, not a legal chess
@@ -188,7 +188,7 @@ function autoAbility(s,p,from){
    if(q.type==='giant')continue;
    const nr=Math.floor(q.at/8)+Math.sign(Math.floor(p.at/8)-Math.floor(q.at/8)),nc=q.at%8+Math.sign(p.at%8-q.at%8),to=nr*8+nc;
    if(!inside(nr,nc))continue;const blocked=occupant(s,to);if(blocked&&!removed.has(blocked.id))continue;
-   moves.push({from:q.at,to});q.at=to;if(q.type==='p'&&[0,7].includes(nr))q.type='q';targets.push(to);
+   moves.push({from:q.at,to,type:q.type,side:q.side});q.at=to;if(q.type==='p'&&[0,7].includes(nr))q.type='q';targets.push(to);
   }
   text=' · Gravity collapse'+(moves.length?' · '+moves.length+' pulled':'')+(removed.size?' · '+removed.size+' crushed':'');
  }else if(p.type==='dragon'){
@@ -214,7 +214,7 @@ export function applyMove(state,id,to){
   if(victims.some(q=>q.type==='k'))s.winner=piece.side;
   text=title(p.type)+' '+squareName(p.at)+' → '+squareName(to)+(victims.length?' · captured '+victims.map(q=>title(q.type)).join(', '):'');
   const auto=s.winner?{kind:'capture',targets:[],moves:[],text:''}:autoAbility(s,piece,p.at);
-  text+=auto.text;effect(s,auto.kind==='move'&&victims.length?'capture':auto.kind,p.at,to,[...victims.map(q=>q.at),...auto.targets],auto.moves);
+  text+=auto.text;effect(s,auto.kind==='move'&&victims.length?'capture':auto.kind,p.at,to,[...victims.map(q=>q.at),...auto.targets],auto.moves,{type:piece.type,side:piece.side});
  }
  finishTurn(s,state.turn);record(s,text);return result(s,text);
 }
