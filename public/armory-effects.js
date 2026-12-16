@@ -21,7 +21,7 @@ export function mountArmoryEffects(frame,board,side){
   function flyingPiece(from,to,piece,delay=0){
    if(reduced()||!valid(from)||!valid(to)||from===to||!piece||!['w','b'].includes(piece.side)||!['p','n','b','r','q','k','cross','giant','cirno','mahoraga','shard','dragon','railgun','storm','singularity'].includes(piece.type))return;
    const [sx,sy]=xy(from),[tx,ty]=xy(to),size=piece.type==='giant'?25:12.5,offset=piece.type==='giant'?(side==='b'?-6.25:6.25):0;
-   const href=piece.type.length===1?'/assets/games/tournament/'+piece.side+piece.type.toUpperCase()+'.svg':'/assets/games/armory/'+piece.type+(piece.type==='cirno'?'.png':'.svg');
+   const href=piece.type.length===1?'/assets/games/tournament/'+piece.side+piece.type.toUpperCase()+'.svg':'/assets/games/armory/'+piece.type+(piece.type==='cirno'?'-plush.png':'.svg');
    const image=svg('image',{href,x:tx-size/2+offset,y:ty-size/2+offset,width:size,height:size,class:'armory-fx-flying'});
    image.style.setProperty('--travel-x',(sx-tx)+'px');image.style.setProperty('--travel-y',(sy-ty)+'px');image.style.setProperty('--travel-delay',delay+'ms');
    image.style.setProperty('--travel-duration',(event.kind==='move'?180:360)+'ms');
