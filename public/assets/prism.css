@@ -191,3 +191,67 @@
  .prism-studio .prism-tools{gap:2px}.prism-studio .prism-toolbar .prism-button{padding:5px}.prism-counter{display:none}.prism-reason-select{max-width:114px;padding:8px}.prism-settings-panel{position:fixed;top:90px;right:12px;max-height:70vh;overflow:auto}
 }
 @media(max-height:490px){.prism-studio-welcome .prism-welcome-logo,.prism-studio-suggestions{display:none}.prism-studio.prism-empty .prism-thread{padding-block:10px}}
+
+
+/* Prism: restrained editorial workspace. Chat and writing have distinct layouts. */
+.chroma-scene:has(>.prism-next){background:#101113;backdrop-filter:none}
+.prism-next{--prism-line:#ffffff13;--prism-content:780px;--prism-gutter:clamp(18px,4vw,48px);color:#eaeaec;background:#101113;font-family:inherit}
+.prism-next .prism-header{padding:13px 22px;background:#151618;border-color:var(--prism-line);gap:10px}
+.prism-next .prism-studio-name strong{font-size:19px;letter-spacing:-.055em}
+.prism-next .prism-current-title{font-size:12px;color:#929399}
+.prism-next .prism-header .prism-mark{color:#e9e9ed;width:26px;height:26px;flex-basis:26px}
+.prism-next .prism-button,.prism-next .prism-custom summary{border-radius:8px;background:#ffffff04;border-color:#ffffff13;min-height:34px;font-size:12px!important}
+.prism-next .prism-new{background:#eee;color:#191a1c;border-color:#eee;font-weight:600}
+.prism-next .prism-sidebar{background:#151618;border-color:var(--prism-line);width:224px;padding:18px 12px}
+.prism-next .prism-tool-rail{padding:11px 24px;gap:4px;justify-content:center;background:#101113}
+.prism-next .prism-tool-tab{border-radius:8px;padding:9px 15px;color:#a4a5ac;font-size:12px;font-weight:500}
+.prism-next .prism-tool-tab[aria-pressed=true]{background:#222426;border-color:#ffffff16;color:#fff}
+.prism-next .prism-select,.prism-next .prism-chat-search,.prism-next .prism-instructions{background:#1b1c1e;border-color:#ffffff19;border-radius:8px}
+.prism-next .prism-studio-welcome{gap:14px;max-width:540px}
+.prism-next .prism-studio-welcome .prism-welcome-logo{width:56px;height:56px;filter:none}
+.prism-next .prism-studio-welcome h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.06em;line-height:1.13;font-weight:600}
+.prism-next .prism-kicker{display:none}
+.prism-next .prism-studio-welcome p{font-size:14px;color:#a7a8ad}
+.prism-next .prism-studio-suggestions{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin-top:7px;width:100%}
+.prism-next .prism-suggestion{padding:8px 11px;border-radius:8px;background:transparent;border-color:#ffffff14;gap:6px;flex:none}
+.prism-next .prism-suggestion small{display:none}
+.prism-next .prism-suggestion:hover{background:#ffffff09;transform:none}
+.prism-next .prism-composer,.prism-next.prism-empty .prism-composer{background:#1b1c1e;border:1px solid #ffffff22;border-radius:15px;padding:13px;box-shadow:none}
+.prism-next .prism-composer textarea{font-size:15px;line-height:1.6}
+.prism-next .prism-send{background:#eee;color:#111;border-radius:8px;width:36px;height:36px}
+.prism-next .prism-send:disabled{background:#323437;color:#8e9095}
+.prism-next .prism-user-bubble{background:#202123;border:1px solid #ffffff09;border-radius:14px 14px 4px 14px}
+.prism-next .prism-prose{font-size:15px;line-height:1.8;color:#e0e1e4}
+.prism-next .prism-avatar{color:#dfe0e2}
+.prism-next .prism-thread{gap:30px}
+.prism-next .prism-dock{padding-bottom:16px}
+.prism-next .prism-disclaimer{font-size:11px;color:#96979c}
+.prism-next .prism-editor{display:flex;flex:1;min-height:0;min-width:0;flex-direction:column;gap:20px;padding:clamp(16px,3vw,34px);width:100%;max-width:1320px;margin:0 auto;overflow:auto}
+.prism-next .prism-editor-header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.prism-next .prism-editor-header h1{font-size:clamp(24px,3vw,34px);line-height:1.15;letter-spacing:-.055em;font-weight:600;margin:0 0 7px}
+.prism-next .prism-editor-header p{color:#a0a1a7;font-size:13px;margin:0;line-height:1.5}
+.prism-next .prism-refine-option{display:flex;align-items:center;gap:8px;border:1px solid #ffffff17;border-radius:8px;padding:9px 11px;color:#c3c4c9;font-size:12px;cursor:pointer}
+.prism-next .prism-refine-option input{accent-color:#ddd;width:15px;height:15px}
+.prism-next .prism-editor-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);flex:1;min-height:310px;gap:12px}
+.prism-next .prism-editor-pane{min-width:0;min-height:0;display:flex;flex-direction:column;border:1px solid #ffffff18;border-radius:12px;overflow:hidden;background:#17181a}
+.prism-next .prism-pane-head{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 14px;border-bottom:1px solid #ffffff12;flex-shrink:0}
+.prism-next .prism-pane-head strong{font-size:13px;font-weight:600}
+.prism-next .prism-pane-head small{font-size:11px;color:#96989e;margin-left:auto;white-space:nowrap}
+.prism-next .prism-pane-head .prism-copy{min-height:26px}
+.prism-next.prism-writing-view .prism-composer{display:flex;flex-direction:column;flex:1;min-height:0;border:0;background:transparent;box-shadow:none;border-radius:0;padding:0}
+.prism-next.prism-writing-view .prism-composer textarea{flex:1;width:100%;min-height:180px;max-height:none!important;height:auto!important;resize:none;padding:17px;line-height:1.75;overflow:auto;border:0;background:none;outline:0}
+.prism-next.prism-writing-view .prism-toolbar{padding:10px 13px;border-top:1px solid #ffffff12;min-height:54px;flex-shrink:0}
+.prism-next .prism-editor-result{flex:1;min-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:17px;font-size:15px;line-height:1.75;color:#e4e5e8;user-select:text}
+.prism-next .prism-editor-result.is-placeholder{color:#777981}
+.prism-next .prism-editor-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;border-top:1px solid #ffffff12;padding:10px 13px;min-height:54px;flex-shrink:0}
+.prism-next.prism-writing-view .prism-dock{width:100%;max-width:1320px;padding:0 clamp(16px,3vw,34px) 12px}
+.prism-next.prism-writing-view .prism-disclaimer{margin-top:5px}
+.prism-next.prism-writing-view .prism-send{width:auto;min-width:80px;padding:0 12px}
+.prism-next.prism-writing-view .prism-send::after{content:'Run';font-weight:600;font-size:12px;margin-left:4px}
+.prism-next.prism-writing-view .prism-send svg{width:15px}
+.prism-next button:focus-visible,.prism-next summary:focus-visible,.prism-next .prism-editor-result:focus-visible{outline:2px solid #bbb;outline-offset:2px}
+@media(max-width:760px){
+ .prism-next .prism-header{padding:9px 10px}.prism-next .prism-header .prism-mark{display:none}.prism-next .prism-tool-rail{justify-content:flex-start;padding:7px 10px}.prism-next .prism-tool-tab{padding:8px 10px}
+ .prism-next .prism-editor{gap:12px;padding:13px;overflow:auto}.prism-next .prism-editor-grid{grid-template-columns:1fr;flex:none;min-height:0}.prism-next .prism-editor-pane{min-height:280px}.prism-next .prism-editor-result{min-height:200px;max-height:45vh}
+ .prism-next.prism-writing-view .prism-composer textarea{min-height:200px;max-height:45vh!important}.prism-next .prism-sidebar{background:#17181a;width:min(265px,85%)}
+}

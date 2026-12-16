@@ -58,3 +58,17 @@ test('legacy chat works without calling search, and new retired-tool requests fa
   assert.equal(rejected.status,400);assert.equal(g.sent,null);assert.equal(g.saved,null);assert.equal(g.searches,0);
  }
 });
+
+test('two-pass humanizing reviews a candidate against the original and saves only the final text',async()=>{
+ const f=fixture(()=>Response.json({choices:[{message:{content:'Final revision'},finish_reason:'stop'}]}));
+ const calls=[];f.deps.send=async(_url,init)=>{calls.push(JSON.parse(init.body));return Response.json({choices:[{message:{content:calls.length===1?'First draft':'Final revision'},finish_reason:'stop'}]});};
+ const response=await handlePrism(req(),{content:'Original draft',task:'humanize',refine:true,revision:null},f.deps);
+ assert.equal(response.status,200);assert.equal(calls.length,2);assert.equal(calls[0].stream,false);
+ assert.match(calls[1].messages.at(-1).content,/Original draft/);assert.match(calls[1].messages.at(-1).content,/First draft/);
+ assert.equal(f.saved[1].content,'Final revision');assert.equal(f.saved.length,2);
+});
+test('ordinary writing does not send unrelated conversation history to the provider',async()=>{
+ const f=fixture(()=>Response.json({choices:[{message:{content:'Revision'},finish_reason:'stop'}]}),[{role:'user',content:'Unrelated old text'},{role:'assistant',content:'Old answer'}]);
+ const response=await handlePrism(req(),{content:'New draft',task:'rewrite',revision:null},f.deps);
+ assert.equal(response.status,200);assert.doesNotMatch(JSON.stringify(f.sent.messages),/Unrelated old text/);
+});
