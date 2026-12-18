@@ -9,6 +9,7 @@ import {isExternalEmbed} from './embed-context.js';
 import {readPreferences,applyPreferences} from './preferences.js';
 import {mountAdmin} from './admin.js';
 import {mountApps} from './apps.js';
+import {isOfficialRobloxLaunch} from './roblox.js';
 import {mountBrowser,parseAddress,pushAddress,stepAddress,browserEngine} from './browser.js';
 import {allowedAddress,opensNewTab} from './browser-policy.js';
 import {mountConnections} from './connections.js';
@@ -41,6 +42,8 @@ function openPopup(url){
 function routeAppLink(e){
  if(e.defaultPrevented||(e.type==='auxclick'?e.button!==1:e.button!==0))return;
  const a=e.composedPath().find(node=>node?.matches?.('a[href]'));
+ // Dedicated launcher links stay on Roblox's real origin, outside the proxy.
+ if(a?.dataset.robloxLaunch==='official'&&a.target==='_blank'&&isOfficialRobloxLaunch(a.href))return;
  if(!a||a.hasAttribute('download')||!opensNewTab(a.target,e)||!allowedAddress(a.href))return;
  e.preventDefault();openPopup(a.href);
 }
