@@ -3,7 +3,6 @@ const themes=['graphite','terminal','paper'];
 const modes=['covers','list'];
 const sorts=['library','title','recent'];
 const multiplayer=new Set(['roblox','chess','connect4']);
-const categories=['all','favorites','recent','multi','solo'];
 export function normalizeArcadeState(raw,ids){
  const allowed=new Set(ids),clean=value=>[...new Set((Array.isArray(value)?value:[]).slice(0,40).filter(x=>allowed.has(x)))];
  return {favorites:clean(raw?.favorites),recent:clean(raw?.recent),theme:themes.includes(raw?.theme)?raw.theme:'graphite',view:modes.includes(raw?.view)?raw.view:'covers',sort:sorts.includes(raw?.sort)?raw.sort:'library',scanlines:raw?.scanlines===true};

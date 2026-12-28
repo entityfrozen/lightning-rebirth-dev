@@ -90,13 +90,15 @@ export function mountRoblox(root,{account,onBack}={}){
   render(favorites,library.favorites,'favorites');render(recent,library.recent,'recent');
  }
  const diagnostics=el('section',null,'roblox-hub-panel'),diagHead=el('div',null,'roblox-hub-diaghead'),diag=el('div',null,'roblox-hub-checks');
+ let lastChecks=[];
+ const copyChecks=button('Copy results',async()=>{try{await navigator.clipboard.writeText(lastChecks.map(([name,value])=>name+': '+value).join('\n'));copyChecks.textContent='Copied';}catch{copyChecks.textContent='Clipboard unavailable';}});copyChecks.hidden=true;
  const check=button('Run engine checks',async()=>{
   if(checking)return;checking=true;check.disabled=true;diag.textContent='Checking local browser features…';
-  try{const results=await runWebPlayProbe();if(disposed)return;diag.replaceChildren();for(const [name,value] of results){const row=el('div',null,'roblox-hub-check');row.append(el('span',name),el('strong',value));diag.append(row);}}
+  try{const results=await runWebPlayProbe();if(disposed)return;lastChecks=results;copyChecks.hidden=false;copyChecks.textContent='Copy results';diag.replaceChildren();for(const [name,value] of results){const row=el('div',null,'roblox-hub-check');row.append(el('span',name),el('strong',value));diag.append(row);}}
   catch{if(!disposed)diag.textContent='Some browser features could not be checked.';}
   finally{checking=false;check.disabled=false;}
  });
- diagHead.append(el('h2','Browser compatibility'),check);
+ diagHead.append(el('h2','Browser compatibility'),check,copyChecks);
  diagnostics.append(diagHead,el('p','Runs small, real WebAssembly, JSPI, WebGL and worker tests in the Chroma app document. These results do not test the nested Roblox renderer, game networking or account eligibility.'),diag,officialLink(ROBLOX_HELP,'Official requirements and known issues ↗','roblox-hub-help'));
  const columns=el('div',null,'roblox-hub-columns'),main=el('div',null,'roblox-hub-main');main.append(launch,saved);columns.append(main,diagnostics);
  section.append(head,hero,columns);root.append(section);renderLibrary();return ()=>{disposed=true;clearTimeout(refreshTimer);section.remove();};
