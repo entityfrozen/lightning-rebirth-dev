@@ -2,6 +2,7 @@ import {openInvitePicker} from './member-ui.js';
 import {chessBots,botMove,reviewChessMove,uciMove,warmStockfish,ownerBestMove} from './stockfish-engine.js';
 import {mountArmory} from './owner-armory.js';
 import {mountRoblox} from './roblox.js';
+import {mountArcadeLibrary} from './arcade-library.js';
 import {skipBotTurn,rewindBotTurn,weakestLegalMove} from './chess-sandbox.js';
 import {playTetris,playStack} from './arcade-extra.js';
 import {playMines} from './arcade-v2.js';
@@ -26,8 +27,10 @@ const glyph={w:{k:'♔',q:'♕',r:'♖',b:'♗',n:'♘',p:'♙'},b:{k:'♚',q:'�
 export function mountApps(stage,{api,user,initial,onRoom=()=>{}}){
  const root=el('section',null,'apps-shell');stage.append(root);let dispose=()=>{},savedBot=null;
  const observer=new MutationObserver(()=>{if(!root.isConnected){dispose();observer.disconnect();}});observer.observe(stage,{childList:true});
- function show(){dispose();root.classList.remove('chess-wide');onRoom(null);dispose=()=>{};root.replaceChildren();const head=el('header',null,'apps-heading');head.append(el('p','CHROMA ARCADE'),el('h1','Apps+'),el('span','Play solo or challenge someone.'));root.append(head);
- const filters=el('div',null,'apps-library-filters'),search=el('input');search.type='search';search.placeholder='Find a game';search.setAttribute('aria-label','Find a game');let category='all';const grid=el('div',null,'apps-grid');const filterButtons=[];for(const [id,label] of [['all','All games'],['multi','Multiplayer'],['solo','Solo']]){const b=button(label,()=>{category=id;filter();});b.dataset.filter=id;filterButtons.push(b);filters.append(b);}filters.append(search);root.append(filters);for(const [id,title,desc,symbol] of games){const card=button('',()=>id==='roblox'?robloxHub():id==='chess'?chessHub():launch(id,title),'apps-card');card.dataset.game=id;const icon=el('span',symbol,'apps-symbol');if(id==='stack'||id==='blockfall'){icon.textContent='';icon.setAttribute('aria-hidden','true');icon.append(el('i',null,'arcade-card-art'));}const info=el('div',null,'apps-card-info');info.append(el('strong',title),el('small',desc));card.append(icon,info,el('span','Play ›','apps-card-play'));grid.append(card);}root.append(grid);const empty=el('p','No games match your search.','apps-hint');empty.hidden=true;root.append(empty);function filter(){let count=0;for(const card of grid.children){const multi=['roblox','chess','connect4','quad'].includes(card.dataset.game);card.hidden=!(category==='all'||(category==='multi'?multi:!multi))||!card.textContent.toLowerCase().includes(search.value.trim().toLowerCase());if(!card.hidden)count++;}empty.hidden=!!count;for(const b of filterButtons){b.classList.toggle('active',b.dataset.filter===category);b.setAttribute('aria-pressed',String(b.dataset.filter===category));}}search.oninput=filter;filter();}
+ function show(){
+  dispose();onRoom(null);root.classList.remove('chess-wide');root.replaceChildren();
+  dispose=mountArcadeLibrary(root,{games,account:user.id,onLaunch:(id,title)=>id==='roblox'?robloxHub():id==='chess'?chessHub():launch(id,title)});
+ }
  function robloxHub(){
   dispose();onRoom(null);root.classList.remove('chess-wide');root.replaceChildren();dispose=mountRoblox(root,{account:user.id,onBack:show});
  }

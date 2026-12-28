@@ -1,4 +1,5 @@
 // Official Web Play handoff. Roblox owns login, eligibility and game joining.
+import {runWebPlayProbe} from './webplay-probe.js';
 export const ROBLOX_HOME='https://www.roblox.com/';
 export const ROBLOX_DISCOVER='https://www.roblox.com/discover';
 export const ROBLOX_HELP='https://en.help.roblox.com/hc/en-us/articles/56268653893524-Play-Roblox-in-Your-Web-Browser-Web-Play-Beta';
@@ -56,9 +57,9 @@ export function mountRoblox(root,{account,onBack}={}){
  try{library=normalizeRobloxLibrary(JSON.parse(localStorage.getItem(key)||'null'));}catch{}
  const save=()=>{try{localStorage.setItem(key,JSON.stringify(library));}catch{}};
  const section=el('section',null,'roblox-hub'),head=el('header',null,'roblox-hub-head');
- head.append(button('‹ Apps',()=>onBack?.()),el('span','ROBLOX / WEB PLAY','roblox-hub-eyebrow'),el('span','Official beta','roblox-hub-beta'));
+ head.append(button('‹ Apps',()=>onBack?.()),el('span','ROBLOX / WEB PLAY','roblox-hub-eyebrow'),el('span','Web Play beta','roblox-hub-beta'));
  const hero=el('div',null,'roblox-hub-hero'),mark=el('div',null,'roblox-hub-mark');mark.setAttribute('aria-hidden','true');
- const heroText=el('div');heroText.append(el('p','CHROMA ARCADE / ROBLOX','roblox-hub-eyebrow'),el('h1','Your next experience.'),el('p','Try public Roblox pages in a Chroma tab using the existing browser engine. Embedded Web Play is experimental; use the official site for sign-in and supported gameplay.'));
+ const heroText=el('div');heroText.append(el('p','CHROMA ARCADE / ROBLOX','roblox-hub-eyebrow'),el('h1','Roblox'),el('p','Try public Roblox pages in a Chroma tab using the existing browser engine. Embedded Web Play is experimental; use the official site for sign-in and supported gameplay.'));
  const heroLinks=el('div',null,'roblox-hub-actions');
  heroLinks.append(previewLink(ROBLOX_HOME,'Open in Chroma','roblox-hub-primary'),previewLink(ROBLOX_DISCOVER,'Discover in Chroma'),officialLink(ROBLOX_HOME,'Official Roblox ↗'));
  heroText.append(heroLinks);hero.append(mark,heroText);
@@ -89,14 +90,14 @@ export function mountRoblox(root,{account,onBack}={}){
   render(favorites,library.favorites,'favorites');render(recent,library.recent,'recent');
  }
  const diagnostics=el('section',null,'roblox-hub-panel'),diagHead=el('div',null,'roblox-hub-diaghead'),diag=el('div',null,'roblox-hub-checks');
- const check=button('Check browser',async()=>{
+ const check=button('Run engine checks',async()=>{
   if(checking)return;checking=true;check.disabled=true;diag.textContent='Checking local browser features…';
-  try{const results=await webPlayCapabilities();if(disposed)return;diag.replaceChildren();for(const [name,value] of results){const row=el('div',null,'roblox-hub-check');row.append(el('span',name),el('strong',value));diag.append(row);}}
+  try{const results=await runWebPlayProbe();if(disposed)return;diag.replaceChildren();for(const [name,value] of results){const row=el('div',null,'roblox-hub-check');row.append(el('span',name),el('strong',value));diag.append(row);}}
   catch{if(!disposed)diag.textContent='Some browser features could not be checked.';}
   finally{checking=false;check.disabled=false;}
  });
  diagHead.append(el('h2','Browser compatibility'),check);
- diagnostics.append(diagHead,el('p','These checks describe this browser, not Roblox eligibility. Web Play requires current Chrome on eligible Windows, Mac or Android devices. WebGPU is informational, not a requirement check.'),diag,officialLink(ROBLOX_HELP,'Official requirements and known issues ↗','roblox-hub-help'));
+ diagnostics.append(diagHead,el('p','Runs small, real WebAssembly, JSPI, WebGL and worker tests in the Chroma app document. These results do not test the nested Roblox renderer, game networking or account eligibility.'),diag,officialLink(ROBLOX_HELP,'Official requirements and known issues ↗','roblox-hub-help'));
  const columns=el('div',null,'roblox-hub-columns'),main=el('div',null,'roblox-hub-main');main.append(launch,saved);columns.append(main,diagnostics);
  section.append(head,hero,columns);root.append(section);renderLibrary();return ()=>{disposed=true;clearTimeout(refreshTimer);section.remove();};
 }
