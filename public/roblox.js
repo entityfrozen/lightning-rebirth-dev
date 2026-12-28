@@ -17,6 +17,11 @@ export function experienceUrl(value){
 export function isOfficialRobloxLaunch(url){
  return typeof url==='string'&&(url===ROBLOX_HOME||url===ROBLOX_DISCOVER||url===ROBLOX_HELP||experienceUrl(url)===url);
 }
+// Only public discovery and experience pages are preview entry points.
+// Account, authentication and session-bearing links stay in the official flow.
+export function isRobloxPreview(url){
+ return typeof url==='string'&&(url===ROBLOX_HOME||url===ROBLOX_DISCOVER||experienceUrl(url)===url);
+}
 export function normalizeRobloxLibrary(raw){
  const clean=items=>[...new Set((Array.isArray(items)?items:[]).slice(0,100).map(experienceUrl).filter(Boolean))].slice(0,24);
  return {favorites:clean(raw?.favorites),recent:clean(raw?.recent)};
@@ -41,6 +46,10 @@ function officialLink(url,label,cls='apps-button'){
  if(!isOfficialRobloxLaunch(url))throw Error('Invalid official Roblox link');
  const a=el('a',label,cls);a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.dataset.robloxLaunch='official';return a;
 }
+function previewLink(url,label,cls='apps-button'){
+ if(!isRobloxPreview(url))throw Error('Invalid Roblox preview link');
+ const a=el('a',label,cls);a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.dataset.robloxLaunch='experimental';return a;
+}
 export function mountRoblox(root,{account,onBack}={}){
  const key='chroma.roblox.library.v1.'+String(account||'local');
  let library=normalizeRobloxLibrary(null),disposed=false,checking=false,refreshTimer;
@@ -49,21 +58,21 @@ export function mountRoblox(root,{account,onBack}={}){
  const section=el('section',null,'roblox-hub'),head=el('header',null,'roblox-hub-head');
  head.append(button('‹ Apps',()=>onBack?.()),el('span','ROBLOX / WEB PLAY','roblox-hub-eyebrow'),el('span','Official beta','roblox-hub-beta'));
  const hero=el('div',null,'roblox-hub-hero'),mark=el('div',null,'roblox-hub-mark');mark.setAttribute('aria-hidden','true');
- const heroText=el('div');heroText.append(el('p','CHROMA ARCADE / ROBLOX','roblox-hub-eyebrow'),el('h1','Your next experience.'),el('p','Launch Roblox’s official browser player in a new Chrome tab. No separate game installation is needed when Web Play is available.'));
+ const heroText=el('div');heroText.append(el('p','CHROMA ARCADE / ROBLOX','roblox-hub-eyebrow'),el('h1','Your next experience.'),el('p','Try public Roblox pages in a Chroma tab using the existing browser engine. Embedded Web Play is experimental; use the official site for sign-in and supported gameplay.'));
  const heroLinks=el('div',null,'roblox-hub-actions');
- heroLinks.append(officialLink(ROBLOX_HOME,'Open Roblox ↗','roblox-hub-primary'),officialLink(ROBLOX_DISCOVER,'Discover experiences ↗'));
+ heroLinks.append(previewLink(ROBLOX_HOME,'Open in Chroma','roblox-hub-primary'),previewLink(ROBLOX_DISCOVER,'Discover in Chroma'),officialLink(ROBLOX_HOME,'Official Roblox ↗'));
  heroText.append(heroLinks);hero.append(mark,heroText);
  const launch=el('section',null,'roblox-hub-panel'),form=el('form',null,'roblox-launch-form'),input=el('input'),notice=el('p','','roblox-hub-notice');
  input.type='text';input.maxLength=1024;input.placeholder='Roblox game link or place ID';input.setAttribute('aria-label','Roblox game link or place ID');input.autocomplete='off';input.spellcheck=false;
- const open=officialLink(ROBLOX_HOME,'Open experience ↗','roblox-hub-primary'),favorite=button('Save',()=>{const url=experienceUrl(input.value);if(!url)return;library.favorites=[url,...library.favorites.filter(x=>x!==url)].slice(0,24);save();renderLibrary();notice.textContent='Saved on this device.';});
- open.hidden=true;favorite.disabled=true;notice.setAttribute('role','status');
- const instructions=el('p','Sign in on Roblox, then choose Play in browser on the experience page. Roblox opens the game itself. Only public experience links are supported.');
- function validate(){const url=experienceUrl(input.value);open.hidden=!url;favorite.disabled=!url;if(url)open.href=url;notice.textContent=input.value.trim()&&!url?'Enter a public Roblox experience URL without a query string, or a numeric place ID.':'';}
+ const open=previewLink(ROBLOX_HOME,'Open in Chroma','roblox-hub-primary'),official=officialLink(ROBLOX_HOME,'Official site ↗'),favorite=button('Save',()=>{const url=experienceUrl(input.value);if(!url)return;library.favorites=[url,...library.favorites.filter(x=>x!==url)].slice(0,24);save();renderLibrary();notice.textContent='Saved on this device.';});
+ open.hidden=true;official.hidden=true;favorite.disabled=true;notice.setAttribute('role','status');
+ const instructions=el('p','Open a public experience in Chroma to test its page compatibility, or use the official site to sign in and launch Web Play. Never enter Roblox credentials in the experimental preview.');
+ function validate(){const url=experienceUrl(input.value);open.hidden=!url;official.hidden=!url;favorite.disabled=!url;if(url){open.href=url;official.href=url;}notice.textContent=input.value.trim()&&!url?'Enter a public Roblox experience URL without a query string, or a numeric place ID.':'';}
  function record(url){library.recent=[url,...library.recent.filter(x=>x!==url)].slice(0,24);save();clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(!disposed)renderLibrary();},0);}
- open.onclick=()=>{const url=experienceUrl(input.value);if(url)record(url);};
+ open.onclick=official.onclick=()=>{const url=experienceUrl(input.value);if(url)record(url);};
  input.oninput=validate;
  form.onsubmit=e=>{e.preventDefault();validate();if(!open.hidden)open.focus();};
- form.append(input,open,favorite);launch.append(el('h2','Open an experience'),instructions,form,notice);
+ form.append(input,open,official,favorite);launch.append(el('h2','Open an experience'),instructions,form,notice);
  const saved=el('section',null,'roblox-hub-panel'),favorites=el('div',null,'roblox-hub-library'),recent=el('div',null,'roblox-hub-library');
  saved.append(el('h2','Your library'),el('p','Local bookmarks and recently opened experience pages. This is not your Roblox account history.'),el('h3','Saved experiences'),favorites,el('h3','Recently opened'),recent);
  function renderLibrary(){
@@ -71,9 +80,9 @@ export function mountRoblox(root,{account,onBack}={}){
    target.replaceChildren();
    if(!items.length){target.append(el('p',kind==='favorites'?'No saved experiences yet.':'No recently opened experiences.','roblox-hub-empty'));return;}
    for(const url of items){
-    const row=el('div',null,'roblox-hub-row'),link=officialLink(url,'Experience '+url.split('/').at(-1)+' ↗','roblox-hub-game');
+    const row=el('div',null,'roblox-hub-row'),link=previewLink(url,'Experience '+url.split('/').at(-1)+' · Chroma','roblox-hub-game');
     link.onclick=()=>record(url);
-    row.append(link,button('Remove',()=>{library[kind]=library[kind].filter(x=>x!==url);save();renderLibrary();}));
+    row.append(link,officialLink(url,'Official ↗'),button('Remove',()=>{library[kind]=library[kind].filter(x=>x!==url);save();renderLibrary();}));
     target.append(row);
    }
   };

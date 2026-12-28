@@ -1,4 +1,5 @@
 import {allowedAddress,isBrowserOrigin,parseAddress,pushAddress,stepAddress,PAGES_APP_ORIGIN,NEW_PAGES_APP_ORIGIN} from './browser-policy.js';
+import {isRobloxPreview} from './roblox.js';
 export {parseAddress,pushAddress,stepAddress};
 export const normalizeEngine=value=>['interstellar','scramjet2','scramjet','ultraviolet'].includes(value)?value:'scramjet2';
 export const browserEngine=account=>{try{return normalizeEngine(localStorage.getItem('chroma.browser.engine.'+account));}catch{return 'scramjet2';}};
@@ -6,10 +7,11 @@ export function setBrowserEngine(account,value){try{localStorage.setItem('chroma
 export const enginePath=engine=>normalizeEngine(engine)==='scramjet2'?'/browser-v2/':'/browser-runtime/';
 // Public Roblox pages use their actual origin for login and Web Play.
 // Other public sites keep the existing embedded engine and an explicit direct-open option.
-export function browserLaunchMode(url){
+export function browserLaunchMode(url,experimental=false){
  if(!allowedAddress(url))return 'unsupported';
  const host=new URL(url).hostname.toLowerCase().replace(/\.$/,'');
- return host==='roblox.com'||host.endsWith('.roblox.com')?'direct':'embedded';
+ if(host==='roblox.com'||host.endsWith('.roblox.com'))return experimental===true&&isRobloxPreview(url)?'embedded':'direct';
+ return 'embedded';
 }
 export function terminalBrowserState(data){
  return data?.error===true||/^Loaded(?:\s|$)/.test(String(data?.message||''));
@@ -22,7 +24,7 @@ export function getSession(api,{fresh=false}={}){
  if(fresh||!sessionPromise||Date.now()>=sessionExpiry||sessionMounts>=4){sessionExpiry=Date.now()+8*60*1000;sessionMounts=0;const request=api('/api/browser/session',{},20000);sessionPromise=request;request.catch(()=>{if(sessionPromise===request)sessionPromise=null;});}
  sessionMounts++;return sessionPromise;
 }
-export function mountBrowser(stage,tab,{api,account,engine:preferredEngine,onNavigate,onPopup}){
+export function mountBrowser(stage,tab,{api,account,engine:preferredEngine,onNavigate,onPopup,onExperiment}){
  const shell=document.createElement('section');shell.className='browser-surface';
  const status=document.createElement('div');status.className='browser-status';status.setAttribute('role','status');status.textContent='Opening…';
  const external=document.createElement('a');external.href=tab.url;external.target='_blank';external.rel='noopener noreferrer';external.textContent='Open in new Chroma tab';
@@ -33,16 +35,18 @@ export function mountBrowser(stage,tab,{api,account,engine:preferredEngine,onNav
  const row=document.createElement('div');row.className='browser-status-row';row.append(status,reconnect,copy,external,direct);shell.append(row);stage.append(shell);
  if(!allowedAddress(tab.url)){status.textContent='This address is not a supported public website. Use a public HTTP or HTTPS domain.';external.removeAttribute('href');external.hidden=true;direct.hidden=true;copy.disabled=true;return ()=>{};}
  direct.href=tab.url;
- if(browserLaunchMode(tab.url)==='direct'){
+ const preview=tab.robloxExperiment===true&&isRobloxPreview(tab.url);
+ if(browserLaunchMode(tab.url,preview)==='direct'){
   status.textContent='Roblox · official browser player';external.hidden=true;
   const panel=document.createElement('div');panel.className='browser-native-panel';
   const heading=document.createElement('h2');heading.textContent='Play Roblox on its official site.';
   const description=document.createElement('p');description.textContent='Web Play opens in a real Chrome tab on eligible accounts and devices. Sign in there and select Play in browser. Chroma does not handle your Roblox credentials.';
-  const launch=direct.cloneNode(true);launch.textContent='Continue to Roblox ↗';launch.className='browser-native-primary';panel.append(heading,description,launch);shell.append(panel);return ()=>{};
+  const launch=direct.cloneNode(true);launch.textContent='Continue to Roblox ↗';launch.className='browser-native-primary';panel.append(heading,description);if(isRobloxPreview(tab.url)){const tryHere=document.createElement('button');tryHere.type='button';tryHere.className='browser-native-primary';tryHere.textContent='Try in Chroma (experimental)';tryHere.onclick=()=>onExperiment?.();panel.append(tryHere);}panel.append(launch);shell.append(panel);return ()=>{};
  }
+ if(preview){const note=document.createElement('div');note.className='browser-preview-note';note.textContent='Experimental Roblox preview · Public browsing only. Use Open original site for sign-in and Web Play if required. A loaded page is not proof that the game engine works.';shell.append(note);}
  function makeFrame(){const f=document.createElement('iframe');f.title='Browser tab';f.className='browser-view';f.referrerPolicy='no-referrer';f.setAttribute('allow','fullscreen; autoplay');f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation');return f;}
  let iframe=makeFrame();shell.append(iframe);
- const engine=normalizeEngine(preferredEngine??browserEngine(account));
+ const engine=preview?'scramjet2':normalizeEngine(preferredEngine??browserEngine(account));
  let disposed=false,origin='',timer,started=false,session=null,lastPopup=0;
  function onMessage(event){if(disposed||event.source!==iframe.contentWindow||event.origin!==origin)return;const d=event.data;
   if(d?.type==='chroma-browser-ready'&&!started){started=true;if(session&&!disposed)iframe.contentWindow.postMessage({type:'chroma-browser-open',ticket:session.ticket,url:tab.url,engine},origin);}

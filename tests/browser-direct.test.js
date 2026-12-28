@@ -6,6 +6,11 @@ test('Roblox hostnames use the official browser; other public websites retain em
  for(const url of ['https://www.youtube.com/','https://www.wikipedia.org/','https://roblox.com.other.org/'])assert.equal(browserLaunchMode(url),'embedded');
  for(const url of ['http://127.0.0.1/','https://localhost/','https://user@roblox.com/','javascript:alert(1)'])assert.equal(browserLaunchMode(url),'unsupported');
 });
+test('experimental entry is limited to explicitly chosen public Roblox pages',()=>{
+ for(const url of ['https://www.roblox.com/','https://www.roblox.com/discover','https://www.roblox.com/games/42'])assert.equal(browserLaunchMode(url,true),'embedded');
+ for(const url of ['https://www.roblox.com/login','https://auth.roblox.com/','https://www.roblox.com/games/42?privateServerLinkCode=secret','https://play.roblox.com/'])assert.equal(browserLaunchMode(url,true),'direct');
+ assert.equal(browserLaunchMode('http://169.254.169.254/',true),'unsupported');
+});
 test('only explicitly marked public HTTP(S) direct links open outside Chroma',()=>{
  const link={target:'_blank',href:'https://www.wikipedia.org/',dataset:{browserDirect:'true'}};
  assert.equal(isDirectBrowserLink(link),true);

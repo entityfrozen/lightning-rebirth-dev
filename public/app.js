@@ -9,7 +9,7 @@ import {isExternalEmbed} from './embed-context.js';
 import {readPreferences,applyPreferences} from './preferences.js';
 import {mountAdmin} from './admin.js';
 import {mountApps} from './apps.js';
-import {isOfficialRobloxLaunch} from './roblox.js';
+import {isOfficialRobloxLaunch,isRobloxPreview} from './roblox.js';
 import {mountBrowser,parseAddress,pushAddress,stepAddress,browserEngine,isDirectBrowserLink} from './browser.js';
 import {allowedAddress,opensNewTab} from './browser-policy.js';
 import {mountConnections} from './connections.js';
@@ -33,11 +33,11 @@ function disposeBrowser(tab){const view=browserViews.get(tab.id);if(view){view.d
 function browserButtons(){const b=current.scene==='browser';$('#nav-back-btn').disabled=b?current.index<=0:historyIndex<=0;$('#nav-forward-btn').disabled=b?current.index>=current.entries.length-1:historyIndex>=history.length-1;}
 function setBrowserAddress(){address.hidden=current.scene!=='browser';if(!address.hidden&&document.activeElement!==addressInput)addressInput.value=current.url;browserButtons();}
 function browserLabel(tab){try{tab.label=new URL(tab.url).hostname.replace(/^www\\./,'');}catch{tab.label='Browser';}}
-function openAddress(value){if(!user)return;const url=parseAddress(value,preferences.search);if(!url)return;let tab=current;if(tab.id==='home'||!['home','browser'].includes(tab.scene)){tab={id:crypto.randomUUID(),scene:'home',label:'New tab'};tabs.push(tab);}if(tab.scene!=='browser'){tab.scene='browser';tab.entries=[];tab.index=-1;}pushAddress(tab,url);browserLabel(tab);disposeBrowser(tab);navigate(tab);addressInput.value=tab.url;homeSearch.reset();}
-function openPopup(url){
+function openAddress(value){if(!user)return;const url=parseAddress(value,preferences.search);if(!url)return;let tab=current;if(tab.id==='home'||!['home','browser'].includes(tab.scene)){tab={id:crypto.randomUUID(),scene:'home',label:'New tab'};tabs.push(tab);}if(tab.scene!=='browser'){tab.scene='browser';tab.entries=[];tab.index=-1;}if(!isRobloxPreview(url))delete tab.robloxExperiment;pushAddress(tab,url);browserLabel(tab);disposeBrowser(tab);navigate(tab);addressInput.value=tab.url;homeSearch.reset();}
+function openPopup(url,{robloxExperiment=false}={}){
  if(!ready||!user||!allowedAddress(url)||url.length>4000||tabs.length>=20)return;
  const tab={id:crypto.randomUUID(),scene:'browser',label:'Browser',entries:[],index:-1};
- pushAddress(tab,url);browserLabel(tab);tabs.push(tab);navigate(tab);
+ pushAddress(tab,url);if(robloxExperiment&&isRobloxPreview(url))tab.robloxExperiment=true;browserLabel(tab);tabs.push(tab);navigate(tab);
 }
 function routeAppLink(e){
  if(e.defaultPrevented||(e.type==='auxclick'?e.button!==1:e.button!==0))return;
@@ -46,11 +46,11 @@ function routeAppLink(e){
  if(isDirectBrowserLink(a))return;
  if(a?.dataset.robloxLaunch==='official'&&a.target==='_blank'&&isOfficialRobloxLaunch(a.href))return;
  if(!a||a.hasAttribute('download')||!opensNewTab(a.target,e)||!allowedAddress(a.href))return;
- e.preventDefault();openPopup(a.href);
+ e.preventDefault();openPopup(a.href,{robloxExperiment:a.dataset.robloxLaunch==='experimental'&&isRobloxPreview(a.href)});
 }
 document.addEventListener('click',routeAppLink);
 document.addEventListener('auxclick',routeAppLink);
-function showBrowser(tab){stage.hidden=true;browserLayer.hidden=false;for(const view of browserViews.values())view.node.hidden=true;let view=browserViews.get(tab.id);if(!view){const node=make('div',null,'browser-surface');browserLayer.append(node);const dispose=mountBrowser(node,tab,{api,account:user.id,engine:preferences.engine,onPopup:openPopup,onNavigate:url=>{pushAddress(tab,url);browserLabel(tab);paintTabs();saveWorkspace();if(current===tab)setBrowserAddress();}});view={node,dispose};browserViews.set(tab.id,view);}view.node.hidden=false;}
+function showBrowser(tab){stage.hidden=true;browserLayer.hidden=false;for(const view of browserViews.values())view.node.hidden=true;let view=browserViews.get(tab.id);if(!view){const node=make('div',null,'browser-surface');browserLayer.append(node);const dispose=mountBrowser(node,tab,{api,account:user.id,engine:preferences.engine,onExperiment:()=>{if(!isRobloxPreview(tab.url))return;tab.robloxExperiment=true;disposeBrowser(tab);render();},onPopup:url=>openPopup(url,{robloxExperiment:tab.robloxExperiment===true&&isRobloxPreview(url)}),onNavigate:url=>{pushAddress(tab,url);browserLabel(tab);paintTabs();saveWorkspace();if(current===tab)setBrowserAddress();}});view={node,dispose};browserViews.set(tab.id,view);}view.node.hidden=false;}
 function browserStep(delta){if(stepAddress(current,delta)){browserLabel(current);disposeBrowser(current);paintTabs();render();saveWorkspace();}}
 homeSearch.onsubmit=e=>{e.preventDefault();openAddress($('input',homeSearch).value);};address.onsubmit=e=>{e.preventDefault();openAddress(addressInput.value);addressInput.blur();};
 const privacyCover=createPrivacyCover($('#root'));
