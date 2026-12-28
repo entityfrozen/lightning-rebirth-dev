@@ -23,12 +23,14 @@ export function normalizeRobloxLibrary(raw){
 }
 export async function webPlayCapabilities(env=globalThis){
  const wasm=env.WebAssembly,nav=env.navigator||{},doc=env.document;
+ let gl='Unavailable';try{const canvas=doc?.createElement?.('canvas');const context=canvas?.getContext('webgl2');if(context){gl='Available';context.getExtension('WEBGL_lose_context')?.loseContext();}}catch{}
  let gpu='Unavailable';
  if(nav.gpu){try{gpu=await nav.gpu.requestAdapter()?'Available':'No adapter found';}catch{gpu='Adapter check failed';}}
  return [
   ['WebAssembly',typeof wasm?.instantiate==='function'?'Available':'Unavailable'],
   ['Promise integration (JSPI)',typeof wasm?.promising==='function'&&typeof wasm?.Suspending==='function'?'Available':'Unavailable'],
-  ['WebGPU',gpu],
+  ['WebGL 2',gl],
+  ['WebGPU (informational)',gpu],
   ['Workers',typeof env.Worker==='function'?'Available':'Unavailable'],
   ['Pointer lock',typeof doc?.documentElement?.requestPointerLock==='function'?'Available':'Unavailable']
  ];
@@ -85,7 +87,7 @@ export function mountRoblox(root,{account,onBack}={}){
   finally{checking=false;check.disabled=false;}
  });
  diagHead.append(el('h2','Browser compatibility'),check);
- diagnostics.append(diagHead,el('p','These are local capability checks, not a Roblox eligibility test. Roblox currently supports the latest Chrome on eligible Windows, Mac and Android devices.'),diag,officialLink(ROBLOX_HELP,'Official requirements and known issues ↗','roblox-hub-help'));
+ diagnostics.append(diagHead,el('p','These checks describe this browser, not Roblox eligibility. Web Play requires current Chrome on eligible Windows, Mac or Android devices. WebGPU is informational, not a requirement check.'),diag,officialLink(ROBLOX_HELP,'Official requirements and known issues ↗','roblox-hub-help'));
  const columns=el('div',null,'roblox-hub-columns'),main=el('div',null,'roblox-hub-main');main.append(launch,saved);columns.append(main,diagnostics);
  section.append(head,hero,columns);root.append(section);renderLibrary();return ()=>{disposed=true;clearTimeout(refreshTimer);section.remove();};
 }

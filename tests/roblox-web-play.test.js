@@ -18,5 +18,5 @@ test('local library deduplicates and bounds only public game URLs',()=>{
 });
 test('diagnostics distinguish local GPU API presence from an available adapter',async()=>{
  const checks=Object.fromEntries(await webPlayCapabilities({WebAssembly:{instantiate(){},promising(){},Suspending(){}},navigator:{gpu:{requestAdapter:async()=>null}},Worker:function(){},document:{documentElement:{requestPointerLock(){}}}}));
- assert.equal(checks.WebAssembly,'Available');assert.equal(checks.WebGPU,'No adapter found');assert.equal(checks['Promise integration (JSPI)'],'Available');
+ assert.equal(checks.WebAssembly,'Available');assert.equal(checks['WebGPU (informational)'],'No adapter found');assert.equal(checks['Promise integration (JSPI)'],'Available');
 });
