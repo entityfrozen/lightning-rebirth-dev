@@ -24,7 +24,8 @@ export function getSession(api,{fresh=false}={}){
  if(fresh||!sessionPromise||Date.now()>=sessionExpiry||sessionMounts>=4){sessionExpiry=Date.now()+8*60*1000;sessionMounts=0;const request=api('/api/browser/session',{},20000);sessionPromise=request;request.catch(()=>{if(sessionPromise===request)sessionPromise=null;});}
  sessionMounts++;return sessionPromise;
 }
-export function mountBrowser(stage,tab,{api,account,engine:preferredEngine,onNavigate,onPopup,onExperiment}){
+export function mountBrowser(stage,tab,{api,account,engine:preferredEngine,onNavigate,onPopup,onExperiment,runtime}){
+ const {document,window,location,loadSession,setTimeout,clearTimeout}=runtime||{document:globalThis.document,window:globalThis.window,location:globalThis.location,loadSession:getSession,setTimeout:globalThis.setTimeout.bind(globalThis),clearTimeout:globalThis.clearTimeout.bind(globalThis)};
  const shell=document.createElement('section');shell.className='browser-surface';
  const status=document.createElement('div');status.className='browser-status';status.setAttribute('role','status');status.textContent='Opening…';
  const external=document.createElement('a');external.href=tab.url;external.target='_blank';external.rel='noopener noreferrer';external.textContent='Open in new Chroma tab';
@@ -51,8 +52,14 @@ export function mountBrowser(stage,tab,{api,account,engine:preferredEngine,onNav
  function onMessage(event){if(disposed||event.source!==iframe.contentWindow||event.origin!==origin)return;const d=event.data;
   if(d?.type==='chroma-browser-ready'&&!started){started=true;if(session&&!disposed)iframe.contentWindow.postMessage({type:'chroma-browser-open',ticket:session.ticket,url:tab.url,engine},origin);}
   if(d?.type==='chroma-browser-state'){if(terminalBrowserState(d))clearTimeout(timer);status.textContent=String(d.message||'');reconnect.hidden=d.error!==true;}
-  if(d?.type==='chroma-browser-popup'&&typeof d.url==='string'&&d.url.length<=4000&&allowedAddress(d.url)&&Date.now()-lastPopup>=500){lastPopup=Date.now();onPopup?.(d.url);}
-  if(d?.type==='chroma-browser-url'&&allowedAddress(d.url)){external.href=d.url;direct.href=d.url;onNavigate(d.url);}
+  if(d?.type==='chroma-browser-popup'&&typeof d.url==='string'&&d.url.length<=4000&&allowedAddress(d.url)&&Date.now()-lastPopup>=500){if(preview&&!isRobloxPreview(d.url)){status.textContent='This preview cannot open an account or game-session link. Use the official site.';return;}lastPopup=Date.now();onPopup?.(d.url);}
+  if(d?.type==='chroma-browser-url'&&allowedAddress(d.url)){
+   if(preview&&!isRobloxPreview(d.url)){
+    // Do not put an account or session-bearing redirect into saved tab history.
+    clearTimeout(timer);origin='';session=null;started=false;iframe.src='about:blank';status.textContent='Public preview ended. Use Open original site for account access or game launch.';reconnect.hidden=false;return;
+   }
+   external.href=d.url;direct.href=d.url;onNavigate(d.url);
+  }
  }
  window.addEventListener('message',onMessage);
  function open(fresh=false){
@@ -60,7 +67,7 @@ export function mountBrowser(stage,tab,{api,account,engine:preferredEngine,onNav
   started=false;session=null;origin='';
   const next=makeFrame();iframe.replaceWith(next);iframe=next;
   timer=setTimeout(()=>{if(disposed||iframe!==next)return;status.textContent='Page is taking longer than expected. Reconnect or open the original site.';reconnect.hidden=false;},45000);
-  getSession(api,{fresh}).then(s=>{
+  loadSession(api,{fresh}).then(s=>{
    if(disposed||iframe!==next)return;
    if(!isBrowserOrigin(s.origin))throw Error('Invalid browser runtime');
    session=s;origin=s.origin;next.src=origin+enginePath(engine)+(location.origin===NEW_PAGES_APP_ORIGIN?'?parent=new-pages':location.origin===PAGES_APP_ORIGIN?'?parent=pages':'');

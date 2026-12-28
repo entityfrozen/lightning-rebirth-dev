@@ -20,7 +20,7 @@ export function isOfficialRobloxLaunch(url){
 // Only public discovery and experience pages are preview entry points.
 // Account, authentication and session-bearing links stay in the official flow.
 export function isRobloxPreview(url){
- return typeof url==='string'&&(url===ROBLOX_HOME||url===ROBLOX_DISCOVER||experienceUrl(url)===url);
+ return typeof url==='string'&&(url===ROBLOX_HOME||url===ROBLOX_DISCOVER||url==='https://www.roblox.com/charts'||(/^https:\/\//.test(url)&&experienceUrl(url)!==null));
 }
 export function normalizeRobloxLibrary(raw){
  const clean=items=>[...new Set((Array.isArray(items)?items:[]).slice(0,100).map(experienceUrl).filter(Boolean))].slice(0,24);
